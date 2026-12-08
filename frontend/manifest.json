@@ -1,0 +1,10 @@
+{
+  "name": "Khmer AI Studio — ស្លាយ និងឯកសារភាសាខ្មែរ",
+  "short_name": "Khmer AI Studio",
+  "description": "កម្មវិធី AI បង្កើតស្លាយបង្រៀន ស្លាយបទបង្ហាញ បំលែង PDF ខ្មែរ→Word និង PDF អង់គ្លេស→PPTX ខ្មែរ មិនលោតដៃលោតជើង",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f2342",
+  "lang": "km"
+}

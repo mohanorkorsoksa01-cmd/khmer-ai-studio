@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Khmer AI Studio v10.0 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0c1932" />
+  <link rel="stylesheet" href="/static/styles.css?v=10.0" />
+</head>
+<body>
+  <!-- Password Gate -->
+  <div id="login-screen" class="login-overlay">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h1>Khmer AI Studio v10.0 PRO MAX</h1>
+      <p class="muted" style="margin:6px 0 20px;">ប្រព័ន្ធការពារសុវត្ថិភាពផ្ទាល់ខ្លួន • សូមបញ្ចូលពាក្យសម្ងាត់ដើម្បីចូលប្រើប្រាស់</p>
+      <form id="form-login" class="stack">
+        <div class="field" style="text-align:left;">
+          <label for="login-password">ពាក្យសម្ងាត់ (Password)</label>
+          <div class="pw-wrap">
+            <input id="login-password" type="password" placeholder="បញ្ចូលពាក្យសម្ងាត់..." autocomplete="current-password" required />
+            <button type="button" id="btn-toggle-pw" class="btn-mini">បង្ហាញ</button>
+          </div>
+        </div>
+        <div id="login-error" class="error-text hidden"></div>
+        <button type="submit" class="btn-primary btn-lg" id="btn-login-submit">ចូលប្រើប្រាស់កម្មវិធី</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Executive App Shell -->
+  <div id="app-shell" class="app-layout hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <!-- LEFT EXECUTIVE SIDEBAR (Crisp SVG Vector Icons, Clean Grouping) -->
+    <aside id="sidebar" class="sidebar" aria-label="Module Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark">KA</div>
+        <div>
+          <div class="brand-name">Khmer AI Studio</div>
+          <div class="brand-ver">v10.0 PRO MAX • Unlimited</div>
+        </div>
+      </div>
+
+      <div class="nav-group-label">ស្លាយបទបង្ហាញ (Presentations)</div>
+      <div class="nav-list">
+        <button class="nav-item active" data-tab="teaching" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+          </span>
+          <span>ស្លាយបង្រៀនខ្មែរ</span>
+        </button>
+        <button class="nav-item" data-tab="presentation" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><path d="M7 12l3-3 2 2 5-5"/></svg>
+          </span>
+          <span>ស្លាយបទបង្ហាញវិជ្ជាជីវៈ</span>
+        </button>
+      </div>
+
+      <div class="nav-group-label">បំលែង &amp; បកប្រែ PDF</div>
+      <div class="nav-list">
+        <button class="nav-item" data-tab="pdf2docx" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </span>
+          <span>PDF ខ្មែរ → Word</span>
+        </button>
+        <button class="nav-item" data-tab="pdfen2docx" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+          </span>
+          <span>PDF អង់គ្លេស → Word ខ្មែរ</span>
+        </button>
+        <button class="nav-item" data-tab="pdf2pptx" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </span>
+          <span>PDF អង់គ្លេស → PPTX ខ្មែរ</span>
+        </button>
+      </div>
+
+      <div class="nav-group-label">អាជីព ទំនាក់ទំនង &amp; អត្ថបទ</div>
+      <div class="nav-list">
+        <button class="nav-item" data-tab="cv" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/></svg>
+          </span>
+          <span>CV &amp; Cover Letter</span>
+        </button>
+        <button class="nav-item" data-tab="email" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </span>
+          <span>E-mail ការទូត &amp; បកប្រែ</span>
+        </button>
+        <button class="nav-item" data-tab="editor" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </span>
+          <span>កែអក្ខរាវិរុទ្ធ &amp; សង្ខេប</span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="unlimited-pill">∞ គ្មានដែនកំណត់ទំព័រ • ១០០% ឥតគិតថ្លៃ</div>
+      </div>
+    </aside>
+
+    <!-- RIGHT MAIN AREA -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="topbar-title" class="page-heading">ស្លាយបង្រៀនភាសាខ្មែរឆ្លាតវៃ</h1>
+            <p class="page-sub">Khmer OS Muol Light &amp; Siemreap • មិនលោតដៃ មិនលោតជើង • ដំណើរការ PC &amp; Mobile</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="ai-status-pill" class="status-badge"><span class="status-dot"></span>Free AI + Khmer OCR</span>
+          <button id="btn-open-telegram" class="btn-outline" type="button">Telegram Bot</button>
+          <button id="btn-open-history" class="btn-outline" type="button">ប្រវត្តិឯកសារ</button>
+          <button id="btn-open-settings" class="btn-outline" type="button">កំណត់ AI</button>
+          <button id="btn-logout" class="btn-outline" type="button">ចាកចេញ</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <!-- LEFT COLUMN: ACTIVE MODULE FORM -->
+        <section class="card">
+
+          <!-- MODULE 1 & 2: Slide Generator -->
+          <div id="panel-slides" class="tab-content active">
+            <div class="card-hdr">
+              <h2 id="slides-heading">បង្កើតស្លាយបង្រៀនភាសាខ្មែរ</h2>
+              <p id="slides-desc">បញ្ចូលឯកសារ Word (.docx), PDF ឬប្រធានបទ — រៀបចំស្លាយស្តង់ដារខ្ពស់ មាន Animation, តុក្កតា &amp; រូបភាព Animation, ក្បាច់ខ្មែរទំនើប និង Workflow/Diagram ស្វ័យប្រវត្តិ។</p>
+            </div>
+
+            <form id="form-slides" class="stack">
+              <div class="field">
+                <label for="slide-topic">ប្រធានបទមេរៀន ឬចំណងជើងបទបង្ហាញ</label>
+                <input id="slide-topic" type="text" placeholder="ឧ. ការវិភាគវាយតម្លៃសមិទ្ធកម្មសវនកម្មផ្ទៃក្នុង ឬ នីតិប្រតិបត្តិការដែលមានកិច្ចធានា..." />
+              </div>
+
+              <div class="field">
+                <label>ឯកសារមេរៀន / របាយការណ៍ (Word .docx ឬ PDF .pdf — គ្មានដែនកំណត់ទំព័រ)</label>
+                <div class="dropzone" id="drop-slide-file">
+                  <input type="file" id="slide-file" accept=".docx,.pdf,.txt" hidden />
+                  <div class="drop-text" id="slide-file-label">ចុច ឬអូសឯកសារ Word / PDF មកដាក់ទីនេះ</div>
+                  <div class="drop-hint">បើក 300 DPI Khmer OCR ស្វ័យប្រវត្តិសម្រាប់ PDF ខូចជើង ឬស្កេន</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="slide-source-text">ឬបិទភ្ជាប់ខ្លឹមសារអត្ថបទ (ស្រេចចិត្ត)</label>
+                <textarea id="slide-source-text" rows="2" placeholder="បិទភ្ជាប់ខ្លឹមសារដែលបងចង់ឱ្យរៀបចំជាស្លាយ..."></textarea>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label class="row-between">
+                    <span>ចំនួនស្លាយ (∞ គ្មានដែនកំណត់)</span>
+                    <label class="mini-check"><input type="checkbox" id="opt-auto-slides" checked /> Auto តាមឯកសារ</label>
+                  </label>
+                  <input id="slide-count" type="number" min="3" max="500" value="10" disabled />
+                </div>
+                <div class="field">
+                  <label for="slide-audience">ក្រុមគោលដៅ / កម្រិតថ្នាក់</label>
+                  <input id="slide-audience" type="text" value="សិស្ស-និស្សិត និងអ្នកជំនាញ" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="slide-domain">វិស័យប្រធានបទ (សម្រាប់ Animation &amp; Visuals)</label>
+                  <select id="slide-domain">
+                    <option value="audit_eval">ការវិភាគវាយតម្លៃទិន្នន័យ និងព័ត៌មាន / សវនកម្ម</option>
+                    <option value="law">នីតិសាស្ត្រ និងច្បាប់ (Law)</option>
+                    <option value="economics">សេដ្ឋកិច្ច (Economics)</option>
+                    <option value="accounting">គណនេយ្យ (Accounting)</option>
+                    <option value="finance">ហិរញ្ញវត្ថុ (Finance)</option>
+                    <option value="management">គ្រប់គ្រង (Management)</option>
+                    <option value="marketing">ទីផ្សារ (Marketing)</option>
+                    <option value="data_analysis">វិភាគទិន្នន័យ និងព័ត៌មាន</option>
+                    <option value="data_evaluation">វាយតម្លៃទិន្នន័យ និងព័ត៌មាន</option>
+                    <option value="education">អប់រំ និងគរុកោសល្យ</option>
+                    <option value="tech">បច្ចេកវិទ្យា IT</option>
+                    <option value="medical">វេជ្ជសាស្ត្រ</option>
+                    <option value="general">ទូទៅ / ផ្លូវការ</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="slide-anim-style">រចនាបថ Animation PowerPoint</label>
+                  <select id="slide-anim-style">
+                    <option value="modern_smooth">ទំនើបរលូនស្វ័យប្រវត្តិ (Modern Smooth)</option>
+                    <option value="executive_crisp">ផ្លូវការស្ថាប័ន-សវនកម្ម (Executive Crisp)</option>
+                    <option value="dynamic_story">រស់រវើកទាក់ទាញខ្ពស់ (Dynamic Story)</option>
+                    <option value="teaching_step">បង្រៀនបង្ហាញម្តងមួយចំណុច (Click-by-Click)</option>
+                    <option value="none">គ្មាន Animation (Static)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="row-between" style="margin-bottom:6px;">
+                  <label style="margin:0;">រចនាបថស្លាយ (១៤ ស្តង់ដារក្នុងស្រុក &amp; អន្តរជាតិ)</label>
+                  <div class="filter-pills">
+                    <button type="button" class="fpill active" data-filter="all">ទាំងអស់ (14)</button>
+                    <button type="button" class="fpill" data-filter="local">ក្នុងស្រុក (8)</button>
+                    <button type="button" class="fpill" data-filter="international">អន្តរជាតិ (6)</button>
+                  </div>
+                </div>
+                <div id="theme-grid" class="theme-grid"></div>
+              </div>
+
+              <div class="field section-box">
+                <div class="row-between" style="margin-bottom:6px;">
+                  <label style="margin:0;">គំរូស្លាយផ្ទាល់ខ្លួន (.pptx — រក្សាទម្រង់ ឡូហ្គោ ផ្ទៃក្រោយដើម ១០០%)</label>
+                  <button type="button" id="btn-upload-tpl" class="btn-mini">+ បន្ថែមគំរូ .pptx</button>
+                  <input type="file" id="tpl-file-input" accept=".pptx" hidden />
+                </div>
+                <div class="row-between">
+                  <select id="custom-template-select" style="flex:1;">
+                    <option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (14 Themes)</option>
+                  </select>
+                  <button type="button" id="btn-del-tpl" class="btn-mini hidden">លុប</button>
+                </div>
+              </div>
+
+              <div class="toggle-grid">
+                <label class="toggle"><input type="checkbox" id="opt-animations" checked /><span>Animation PowerPoint ពិតៗ</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-mascot" checked /><span>តុក្កតា Animation តាមប្រធានបទ</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-anim-visuals" checked /><span>រូបភាព Animation តាមប្រធានបទ</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-khmer-motifs" checked /><span>ក្បាច់ម៉ូតខ្មែរកែច្នៃទំនើបកម្ម</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-diagrams" checked /><span>Workflow / Flowchart / KPI / តារាង</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-notes" checked /><span>កំណត់ចំណាំគ្រូ/អ្នកបង្ហាញ</span></label>
+              </div>
+              <input type="checkbox" id="opt-images" checked hidden />
+
+              <button type="submit" class="btn-primary btn-lg" id="btn-gen-slides">បង្កើតស្លាយភាសាខ្មែរ (.pptx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 3: Khmer PDF -> Word -->
+          <div id="panel-pdf2docx" class="tab-content">
+            <div class="card-hdr">
+              <h2>បំលែង PDF ភាសាខ្មែរ → Word (.docx)</h2>
+              <p>គ្មានដែនកំណត់ទំព័រ • រក្សាទម្រង់ រូបភាព និងតារាងដើម + បើក 300 DPI Khmer OCR ស្វ័យប្រវត្តិសម្រាប់ PDF ខូចជើង ឬស្កេន។</p>
+            </div>
+            <form id="form-pdf2docx" class="stack">
+              <div class="dropzone" id="drop-pdf2docx">
+                <input type="file" id="pdf2docx-file" accept=".pdf" hidden />
+                <div class="drop-text" id="pdf2docx-label">ចុច ឬអូសឯកសារ PDF ភាសាខ្មែរមកទីនេះ</div>
+                <div class="drop-hint">ស្គាល់ទាំង Unicode PDF, PDF ខូច CMap, Limon PDF និង PDF ស្កេន</div>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="opt-force-ocr" />
+                <span>បង្ខំប្រើ 300 DPI Khmer OCR គ្រប់ទំព័រទាំងអស់ (១០០% ឥតគិតថ្លៃ)</span>
+              </label>
+              <button type="submit" class="btn-primary btn-lg">បំលែងទៅជាឯកសារ Word (.docx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 4: English PDF -> Khmer Word (3-Pass) -->
+          <div id="panel-pdfen2docx" class="tab-content">
+            <div class="card-hdr">
+              <h2>បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)</h2>
+              <p>∞ គ្មានដែនកំណត់ទំព័រ • ប្រព័ន្ធបកប្រែ ៣ ដំណាក់កាល (Glossary ពេញឯកសារ + បរិបទ + កែលម្អឃ្លាខ្មែរកុំឱ្យឆ្គង) រក្សារូបភាព និងតារាងដើម។</p>
+            </div>
+            <form id="form-pdfen2docx" class="stack">
+              <div class="dropzone" id="drop-pdfen2docx">
+                <input type="file" id="pdfen2docx-file" accept=".pdf" hidden />
+                <div class="drop-text" id="pdfen2docx-label">ចុច ឬអូសឯកសារ PDF ភាសាអង់គ្លេសមកទីនេះ</div>
+                <div class="drop-hint">បកប្រែ ៣ ដំណាក់កាល ស្តង់ដារក្រសួង/រាជបណ្ឌិត្យសភា → Word (.docx)</div>
+              </div>
+              <div class="field">
+                <label for="docx-domain">វិស័យឯកសារ (ជ្រើសពាក្យបច្ចេកទេសខ្មែរឱ្យត្រូវស្តង់ដារ)</label>
+                <select id="docx-domain">
+                  <option value="audit_eval">ការវិភាគវាយតម្លៃទិន្នន័យ និងព័ត៌មាន / សវនកម្ម</option>
+                  <option value="law">នីតិសាស្ត្រ និងច្បាប់ (Legal Khmer)</option>
+                  <option value="economics">សេដ្ឋកិច្ច (Economics)</option>
+                  <option value="accounting">គណនេយ្យ (Accounting &amp; CIFRS)</option>
+                  <option value="finance">ហិរញ្ញវត្ថុ (Finance &amp; Banking)</option>
+                  <option value="management">គ្រប់គ្រង និងអភិបាលកិច្ច</option>
+                  <option value="marketing">ទីផ្សារ (Marketing)</option>
+                  <option value="data_analysis">វិភាគទិន្នន័យ និងព័ត៌មាន</option>
+                  <option value="data_evaluation">វាយតម្លៃទិន្នន័យ និងព័ត៌មាន</option>
+                  <option value="education">អប់រំ និងគរុកោសល្យ</option>
+                  <option value="tech">បច្ចេកវិទ្យា IT និងវិស្វកម្ម</option>
+                  <option value="medical">វេជ្ជសាស្ត្រ និងសុខាភិបាល</option>
+                  <option value="general">ទូទៅ / សិក្សាស្រាវជ្រាវ</option>
+                </select>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle"><input type="checkbox" id="opt-docx-3pass" checked /><span>បើកដំណាក់កាលទី ៣៖ ត្រួតពិនិត្យកែលម្អអត្ថន័យ និងឃ្លាខ្មែរកុំឱ្យឆ្គង (ណែនាំ)</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-docx-keep-terms" checked /><span>រក្សាពាក្យបច្ចេកទេសអង់គ្លេសក្នុងវង់ក្រចកលើកដំបូង</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-docx-bilingual" /><span>បង្ហាញឃ្លាអង់គ្លេសដើមក្រោមឃ្លាខ្មែរសម្រាប់ផ្ទៀងផ្ទាត់ (Bilingual Review)</span></label>
+              </div>
+              <button type="submit" class="btn-primary btn-lg">បកប្រែ ៣ ដំណាក់កាល → Word ខ្មែរ (.docx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 5: English PDF -> Khmer PPTX (3-Pass) -->
+          <div id="panel-pdf2pptx" class="tab-content">
+            <div class="card-hdr">
+              <h2>បំលែង PDF អង់គ្លេស → PowerPoint ភាសាខ្មែរ (.pptx)</h2>
+              <p>∞ គ្មានដែនកំណត់ទំព័រ • បកប្រែ ៣ ដំណាក់កាល រក្សាប្លង់ រូបភាព និងតារាងដើម + Khmer OS Muol Light &amp; Siemreap។</p>
+            </div>
+            <form id="form-pdf2pptx" class="stack">
+              <div class="dropzone" id="drop-pdf2pptx">
+                <input type="file" id="pdf2pptx-file" accept=".pdf" hidden />
+                <div class="drop-text" id="pdf2pptx-label">ចុច ឬអូសឯកសារ PDF ស្លាយភាសាអង់គ្លេសមកទីនេះ</div>
+                <div class="drop-hint">បកប្រែពេញលេញ ៣ ដំណាក់កាល → PowerPoint (.pptx) កែបាន ១០០%</div>
+              </div>
+              <div class="field">
+                <label for="pptx-domain">វិស័យឯកសារ</label>
+                <select id="pptx-domain">
+                  <option value="audit_eval">ការវិភាគវាយតម្លៃទិន្នន័យ និងព័ត៌មាន / សវនកម្ម</option>
+                  <option value="law">នីតិសាស្ត្រ និងច្បាប់</option>
+                  <option value="economics">សេដ្ឋកិច្ច</option>
+                  <option value="accounting">គណនេយ្យ</option>
+                  <option value="finance">ហិរញ្ញវត្ថុ</option>
+                  <option value="management">គ្រប់គ្រង</option>
+                  <option value="marketing">ទីផ្សារ</option>
+                  <option value="data_analysis">វិភាគទិន្នន័យ និងព័ត៌មាន</option>
+                  <option value="data_evaluation">វាយតម្លៃទិន្នន័យ និងព័ត៌មាន</option>
+                  <option value="education">អប់រំ</option>
+                  <option value="tech">បច្ចេកវិទ្យា IT</option>
+                  <option value="medical">វេជ្ជសាស្ត្រ</option>
+                  <option value="general">ទូទៅ</option>
+                </select>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle"><input type="checkbox" id="opt-pptx-3pass" checked /><span>បើកដំណាក់កាលទី ៣៖ ត្រួតពិនិត្យកែលម្អឃ្លាខ្មែរកុំឱ្យឆ្គង</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-keep-terms" checked /><span>រក្សាពាក្យបច្ចេកទេសអង់គ្លេសក្នុងវង់ក្រចក</span></label>
+              </div>
+              <button type="submit" class="btn-primary btn-lg">បកប្រែ ៣ ដំណាក់កាល → PowerPoint ខ្មែរ (.pptx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 6: 25 Modern 2025/2026 Canva / Novoresume / Enhancv / UN CV & Cover Letter Studio -->
+          <div id="panel-cv" class="tab-content">
+            <div class="card-hdr">
+              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារទំនើប ២៥ គំរូ (Canva / Novoresume / UN 2026)</h2>
+              <p>ជ្រើសរើសពី ២៥ គំរូទំនើបចុងក្រោយ (គ្មានគំរូស៊េរីចាស់!) • ∞ គ្មានដែនកំណត់ទំព័រ • តម្រឹមរូបថតស្តង់ដារស្វ័យប្រវត្តិក្នុង .docx • ប្រអប់អ្នកធានាបើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV ឡើយ។</p>
+            </div>
+            <form id="form-cv" class="stack">
+              <div class="field">
+                <label for="cv-language">ភាសា CV &amp; Cover Letter</label>
+                <select id="cv-language">
+                  <option value="both">ទាំងភាសាខ្មែរ និងភាសាអង់គ្លេស (២ ភាសា — លឿន Parallel)</option>
+                  <option value="km">ភាសាខ្មែរសុទ្ធ (ស្តង់ដារផ្លូវការ)</option>
+                  <option value="en">ភាសាអង់គ្លេសសុទ្ធ (International ATS)</option>
+                </select>
+              </div>
+
+              <!-- Visual 25 Modern CV Template Gallery -->
+              <div class="field">
+                <div class="row-between" style="margin-bottom:6px;">
+                  <label style="margin:0;">ជ្រើសរើសគំរូ CV ទំនើប ២០២៥–២០២៦ (២៥ គំរូស្តង់ដារអន្តរជាតិ)</label>
+                  <div class="filter-pills" id="cv-filter-pills">
+                    <button type="button" class="fpill cv-fpill active" data-cvfilter="all">ទាំងអស់ (25)</button>
+                    <button type="button" class="fpill cv-fpill" data-cvfilter="executive">Executive</button>
+                    <button type="button" class="fpill cv-fpill" data-cvfilter="canva_modern">Canva 2026</button>
+                    <button type="button" class="fpill cv-fpill" data-cvfilter="novoresume">Novoresume</button>
+                    <button type="button" class="fpill cv-fpill" data-cvfilter="diplomatic_ats">UN / ATS</button>
+                    <button type="button" class="fpill cv-fpill" data-cvfilter="creative_tech">Tech &amp; Data</button>
+                  </div>
+                </div>
+                <div id="cv-theme-grid" class="theme-grid"></div>
+              </div>
+
+              <!-- Compact Filename-Only Photo Uploader (NO Giant Image!) -->
+              <div class="field section-box">
+                <label style="margin-bottom:6px;">រូបថតដាក់ក្នុង CV (ស្រេចចិត្ត — កម្មវិធីនឹងកាត់តម្រឹមស្តង់ដារស្វ័យប្រវត្តិក្នុង .docx)</label>
+                <div class="file-chip-row">
+                  <input type="file" id="cv-photo" accept="image/*" hidden />
+                  <button type="button" id="btn-pick-cv-photo" class="btn-outline">ជ្រើសរើសរូបថត (JPG / PNG)</button>
+                  <span id="cv-photo-chip" class="file-chip hidden">
+                    <span id="cv-photo-filename"></span>
+                    <button type="button" id="btn-clear-cv-photo" title="ដករូបថតចេញ">✕</button>
+                  </span>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-name">ឈ្មោះពេញ (Full Name) *</label>
+                  <input id="cv-name" type="text" placeholder="ឧ. សុខ សំណាង / SOK SAMNANG" required />
+                </div>
+                <div class="field">
+                  <label for="cv-title">មុខតំណែងបច្ចុប្បន្ន / មុខតំណែងស្នើសុំ</label>
+                  <input id="cv-title" type="text" placeholder="ឧ. មន្ត្រីសវនកម្មជាន់ខ្ពស់ / Senior Auditor" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-target-org">ក្រសួង / ស្ថាប័ន / ក្រុមហ៊ុនគោលដៅ (សម្រាប់ Cover Letter)</label>
+                  <input id="cv-target-org" type="text" placeholder="ឧ. អាជ្ញាធរសេវាហិរញ្ញវត្ថុ / World Bank" />
+                </div>
+                <div class="field">
+                  <label for="cv-phone">លេខទូរសព្ទ (Phone)</label>
+                  <input id="cv-phone" type="text" placeholder="+855 12 345 678" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-email">អ៊ីមែល (Email)</label>
+                  <input id="cv-email" type="text" placeholder="example@gmail.com" />
+                </div>
+                <div class="field">
+                  <label for="cv-address">អាសយដ្ឋាន (Address)</label>
+                  <input id="cv-address" type="text" placeholder="រាជធានីភ្នំពេញ, កម្ពុជា" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="cv-summary">សង្ខេបប្រវត្តិវិជ្ជាជីវៈ (ទុកទទេឱ្យ AI សរសេរជូនក៏បាន)</label>
+                <textarea id="cv-summary" rows="2" placeholder="សង្ខេបខ្លីពីបទពិសោធន៍ និងគុណសម្បត្តិលេចធ្លោ..."></textarea>
+              </div>
+
+              <div class="field">
+                <label for="cv-experience">បទពិសោធន៍ការងារ (មួយជួរមួយតួនាទី៖ តួនាទី | ស្ថាប័ន | ឆ្នាំ | ស្នាដៃ)</label>
+                <textarea id="cv-experience" rows="3" placeholder="មន្ត្រីសវនកម្មផ្ទៃក្នុង | អ.ស.ហ. | 2022–បច្ចុប្បន្ន | វិភាគទិន្នន័យ និងរៀបចំរបាយការណ៍សវនកម្ម"></textarea>
+              </div>
+
+              <div class="field">
+                <label for="cv-education">កម្រិតវប្បធម៌ និងការសិក្សា (សញ្ញាបត្រ | សាកលវិទ្យាល័យ | ឆ្នាំ)</label>
+                <textarea id="cv-education" rows="2" placeholder="បរិញ្ញាបត្រជាន់ខ្ពស់នីតិសាស្ត្រ | សាកលវិទ្យាល័យភូមិន្ទនីតិសាស្ត្រ | 2020–2022"></textarea>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-skills">ជំនាញឯកទេស (ដាក់សញ្ញា , បំបែក)</label>
+                  <input id="cv-skills" type="text" placeholder="សវនកម្ម, វិភាគទិន្នន័យ, នីតិសាស្ត្រ, Excel Pro" />
+                </div>
+                <div class="field">
+                  <label for="cv-languages">ភាសា (ដាក់សញ្ញា , បំបែក)</label>
+                  <input id="cv-languages" type="text" value="ភាសាខ្មែរ (ភាសាកំណើត), ភាសាអង់គ្លេស (ល្អប្រសើរ)" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-certs">វិញ្ញាបនបត្រ / វគ្គបណ្តុះបណ្តាល (ស្រេចចិត្ត)</label>
+                  <input id="cv-certs" type="text" placeholder="បើមិនមានទុកទទេ" />
+                </div>
+                <div class="field">
+                  <label for="cv-refs">អ្នកធានា / References (បើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV)</label>
+                  <input id="cv-refs" type="text" placeholder="ទុកទទេ បើមិនចង់ដាក់អ្នកធានាក្នុង CV" />
+                </div>
+              </div>
+
+              <label class="toggle">
+                <input type="checkbox" id="opt-cv-cover" checked />
+                <span>បង្កើត Cover Letter ភ្ជាប់មកជាមួយដោយស្វ័យប្រវត្តិ (ស៊ីគ្នានឹងរចនាបថ CV)</span>
+              </label>
+
+              <button type="submit" class="btn-primary btn-lg">បង្កើត CV &amp; Cover Letter (.docx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 7: Diplomatic & Official E-mail Architect (Full Header + Paragraphs + Signature!) -->
+          <div id="panel-email" class="tab-content">
+            <div class="card-hdr">
+              <h2>សរសេរ E-mail ការទូត-ផ្លូវការ &amp; បកប្រែ E-mail</h2>
+              <p>ទម្រង់ស្តង់ដារការទូតអន្តរជាតិពេញលេញ (ក្បាល To/Subject, គារវកិច្ច, ខ្លឹមសារបែងចែកកថាខណ្ឌច្បាស់ និង Signature ផ្លូវការ) + បកប្រែជាភាសាខ្មែរ ១០០% មិនខុសន័យដើម!</p>
+            </div>
+
+            <div class="subtab-row">
+              <button type="button" class="subtab-btn active" data-emmode="compose">សរសេរ E-mail ថ្មី (UN / ការទូត)</button>
+              <button type="button" class="subtab-btn" data-emmode="translate" style="border:1px solid #0d7a86;">ប្រអប់បកប្រែ E-mail គេផ្ញើមក + ឆ្លើយតប</button>
+            </div>
+
+            <!-- Always-Visible Quick Box to Translate Incoming Email from Others -->
+            <div class="section-box" id="quick-incoming-banner" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#eff6ff;border-color:#bfdbfe;">
+              <div style="font-size:0.81rem;color:#0f2342;">
+                <strong>មាន E-mail អង់គ្លេសគេផ្ញើមកចង់បកប្រែជាខ្មែរ ឬព្រាងឆ្លើយតប?</strong>
+              </div>
+              <button type="button" id="btn-jump-incoming-email" class="btn-action-sm">បើកប្រអប់បកប្រែ E-mail គេផ្ញើមក</button>
+            </div>
+
+            <form id="form-email-compose" class="stack">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-rec-type">ប្រភេទស្ថាប័នអ្នកទទួល</label>
+                  <select id="em-rec-type">
+                    <option value="ministry">ក្រសួង / ស្ថាប័នរដ្ឋ (Ministry / Gov)</option>
+                    <option value="diplomatic">ស្ថានទូត / បេសកកម្មការទូត (Embassy)</option>
+                    <option value="ngo_un">អង្គការជាតិ &amp; អន្តរជាតិ (UN / NGO)</option>
+                    <option value="company">ក្រុមហ៊ុន / វិស័យឯកជន (Company)</option>
+                    <option value="association">សមាគមន៍ / សភាពាណិជ្ជកម្ម (Association)</option>
+                    <option value="university">សាកលវិទ្យាល័យ / វិទ្យាស្ថាន (University)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="em-scope">វិសាលភាព</label>
+                  <select id="em-scope">
+                    <option value="international">ក្រៅស្រុក / អន្តរជាតិ (International)</option>
+                    <option value="local">ក្នុងស្រុក (Cambodia Domestic)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-purpose">គោលបំណងនៃ E-mail</label>
+                  <select id="em-purpose">
+                    <option value="fee_waiver_training">ស្នើសុំចូលរួមវគ្គបណ្តុះបណ្តាល (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="fee_waiver_workshop">ស្នើសុំចូលរួមសិក្ខាសាលា (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="fee_waiver_assembly">ស្នើសុំចូលរួមមហាសន្និបាត (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="fee_waiver_conference">ស្នើសុំចូលរួមសន្និសីទ (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="fee_waiver_outreach">ស្នើសុំចូលរួមកម្មវិធីផ្សព្វផ្សាយ (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="fee_waiver_annual_meeting">ស្នើសុំចូលរួមប្រជុំប្រចាំឆ្នាំ (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="diplomatic_protocol">លិខិតការទូតផ្លូវការ (Diplomatic Protocol)</option>
+                    <option value="official_institutional">លិខិតផ្លូវការស្ថាប័ន-ក្រុមហ៊ុន (Formal Official)</option>
+                    <option value="gratitude_thank_you">លិខិតថ្លែងអំណរគុណ និងដឹងគុណ (Formal Thank-You)</option>
+                    <option value="relationship_building">រក្សាទំនាក់ទំនងល្អ &amp; កិច្ចសហប្រតិបត្តិការ</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="em-tone">កម្រិតវេយ្យាករណ៍ &amp; ភាសា</label>
+                  <select id="em-tone">
+                    <option value="diplomatic">ភាសាការទូតកម្រិតខ្ពស់ (High Diplomatic)</option>
+                    <option value="formal_official">ភាសាផ្លូវការស្ថាប័ន (Formal Official)</option>
+                    <option value="warm_relationship">ភាសាទំនាក់ទំនងល្អ (Executive Courtesy)</option>
+                    <option value="gratitude">ភាសាថ្លែងអំណរគុណ និងដឹងគុណ</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-rec-name">ឈ្មោះ / តួនាទីអ្នកទទួល</label>
+                  <input id="em-rec-name" type="text" placeholder="ឧ. H.E. Ambassador / Organizing Committee" />
+                </div>
+                <div class="field">
+                  <label for="em-rec-org">ឈ្មោះក្រសួង / ស្ថាប័ន / អង្គការ / ក្រុមហ៊ុនគោលដៅ</label>
+                  <input id="em-rec-org" type="text" placeholder="ឧ. ASEAN Secretariat / ADB / Embassy of..." />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-topic">ឈ្មោះកម្មវិធី / វគ្គសិក្សា / ប្រធានបទ</label>
+                  <input id="em-topic" type="text" placeholder="ឧ. International Audit & Governance Summit 2026" />
+                </div>
+                <div class="field">
+                  <label for="em-date-loc">កាលបរិច្ឆេទ &amp; ទីកន្លែង (ស្រេចចិត្ត)</label>
+                  <input id="em-date-loc" type="text" placeholder="ឧ. 15–17 October 2026, Singapore" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-sender-name">ឈ្មោះអ្នកផ្ញើ (Sender Name)</label>
+                  <input id="em-sender-name" type="text" placeholder="ឧ. Sok Samnang" />
+                </div>
+                <div class="field">
+                  <label for="em-sender-title">តួនាទី និងស្ថាប័ន (Position &amp; Organization)</label>
+                  <input id="em-sender-title" type="text" placeholder="ឧ. Senior Audit Officer, Internal Audit Unit" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-sender-email">អ៊ីមែលទំនាក់ទំនង (ស្រេចចិត្ត)</label>
+                  <input id="em-sender-email" type="text" placeholder="ទុកទទេបើមិនចាំបាច់" />
+                </div>
+                <div class="field">
+                  <label for="em-sender-phone">លេខទូរសព្ទ (ស្រេចចិត្ត)</label>
+                  <input id="em-sender-phone" type="text" placeholder="ទុកទទេបើមិនចាំបាច់" />
+                </div>
+              </div>
+              <input id="em-sender-org" type="hidden" value="" />
+
+              <div class="field">
+                <label for="em-extra">ព័ត៌មានបន្ថែម ឬហេតុផលស្នើសុំ (សរសេរខ្មែរ ឬអង់គ្លេសក៏បាន)</label>
+                <textarea id="em-extra" rows="2" placeholder="ឧ. ស្នើសុំចូលរួមដោយមិនគិតថ្លៃចុះឈ្មោះ ព្រោះជាមន្ត្រីជំនាញពីកម្ពុជា..."></textarea>
+              </div>
+
+              <button type="submit" class="btn-primary btn-lg">បង្កើត E-mail ការទូត (អង់គ្លេស + បកប្រែខ្មែរ)</button>
+            </form>
+
+            <form id="form-email-translate" class="stack hidden">
+              <div class="field">
+                <label for="em-incoming">បិទភ្ជាប់ E-mail អង់គ្លេស (ឬខ្មែរ) ដែលបងទទួលបាន</label>
+                <textarea id="em-incoming" rows="6" placeholder="បិទភ្ជាប់ខ្លឹមសារ E-mail ទីនេះ — កម្មវិធីនឹងបកប្រែជាភាសាខ្មែរត្រឹមត្រូវ ១០០% + សង្ខេបចំណុចសំខាន់ + ព្រាងសារឆ្លើយតបការទូតពេញទម្រង់!"></textarea>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="em-reply-intent">គោលបំណងចង់ឆ្លើយតប (សរសេរខ្មែរក៏បាន)</label>
+                  <input id="em-reply-intent" type="text" placeholder="ឧ. ថ្លែងអំណរគុណ និងបញ្ជាក់ការចូលរួម" />
+                </div>
+                <div class="field">
+                  <label for="em-reply-sender">ឈ្មោះអ្នកឆ្លើយតប</label>
+                  <input id="em-reply-sender" type="text" placeholder="ឈ្មោះពេញរបស់បង" />
+                </div>
+              </div>
+              <button type="submit" class="btn-primary btn-lg">បកប្រែ E-mail &amp; ព្រាងសារឆ្លើយតបការទូត</button>
+            </form>
+          </div>
+
+          <!-- MODULE 8: Evidence-Backed Bilingual Proofreader, Deep Summarizer & 3-Part Exam Studio -->
+          <div id="panel-editor" class="tab-content">
+            <div class="card-hdr">
+              <h2>កែអក្ខរាវិរុទ្ធ &amp; ខ្លឹមសារ (ខ្មែរ/អង់គ្លេស), សង្ខេបរបាយការណ៍ &amp; វិញ្ញាសាប្រឡង ៣ ផ្នែក</h2>
+              <p>បញ្ជាក់ភស្តុតាងពាក្យខុស-ត្រូវតាមវចនានុក្រមជួនណាត/វេយ្យាករណ៍ • សង្ខេបរបាយការណ៍វែងៗគ្មានដែនកំណត់ • វិញ្ញាសាប្រឡងមានពហុចម្លើយ, អនុវត្តខ្លី/វែង និងករណីសិក្សា ៥ ជំហាន (៦ ចំណុចវិវាទ)!</p>
+            </div>
+            <form id="form-editor" class="stack">
+              <div class="field">
+                <label for="ed-action">ជ្រើសរើសមុខងារ</label>
+                <select id="ed-action">
+                  <option value="proofread_polish">កែអក្ខរាវិរុទ្ធ &amp; សម្រួលខ្លឹមសារកុំឱ្យឆ្គងឃ្លា/អត្ថន័យ (+ តារាងបញ្ជាក់ភស្តុតាង)</option>
+                  <option value="summarize_doc">សង្ខេបរបាយការណ៍ &amp; ឯកសារវែងៗ (ខ្មែរ ឬអង់គ្លេស — គ្មានដែនកំណត់)</option>
+                  <option value="exam_from_lesson">ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែកពេញលេញ (ពហុចម្លើយ + អនុវត្តខ្លី/វែង + ករណីសិក្សា ៥ ជំហាន)</option>
+                  <option value="fix_broken_khmer">ជួសជុលអក្សរខ្មែរលោតដៃ-លោតជើង / Limon ភ្លាមៗ (0.1 វិនាទី)</option>
+                </select>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="ed-lang">ភាសាលទ្ធផល</label>
+                  <select id="ed-lang">
+                    <option value="auto">ស្វ័យប្រវត្តិតាមអត្ថបទដើម (ខ្មែរ / អង់គ្លេស)</option>
+                    <option value="km">ភាសាខ្មែរស្តង់ដារផ្លូវការ (ជួនណាត)</option>
+                    <option value="en">ភាសាអង់គ្លេសស្តង់ដារ (Oxford / Academic)</option>
+                    <option value="both">ទាំងភាសាខ្មែរ និងភាសាអង់គ្លេស (សម្រាប់សង្ខេប)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ed-tone">កម្រិតភាសា</label>
+                  <select id="ed-tone">
+                    <option value="formal_official">ភាសាផ្លូវការក្រសួង / ស្ថាប័ន / នីតិសាស្ត្រ</option>
+                    <option value="academic">ភាសាសិក្សាស្រាវជ្រាវ / សាកលវិទ្យាល័យ</option>
+                    <option value="concise_clear">ខ្លី ច្បាស់លាស់ ងាយយល់</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>បញ្ចូលឯកសារ Word (.docx) ឬ PDF (.pdf) — ស្រេចចិត្ត (គ្មានដែនកំណត់ទំព័រ)</label>
+                <div class="dropzone" id="drop-ed-file">
+                  <input type="file" id="ed-file" accept=".docx,.pdf,.txt" hidden />
+                  <div class="drop-text" id="ed-file-label">ចុច ឬអូសឯកសារ Word / PDF មកទីនេះ (ស្រេចចិត្ត)</div>
+                  <div class="drop-hint">សង្ខេបរបាយការណ៍វែងៗ ឬចេញវិញ្ញាសាប្រឡងផ្ទាល់ពីសៀវភៅមេរៀន</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="ed-text">អត្ថបទមេរៀន / អត្ថបទដែលចង់កែអក្ខរាវិរុទ្ធ ជួសជុល ឬសង្ខេប</label>
+                <textarea id="ed-text" rows="5" placeholder="បិទភ្ជាប់អត្ថបទមេរៀន ឬអត្ថបទខ្មែរ/អង់គ្លេសនៅទីនេះ (ឬ Upload ឯកសារ Word/PDF ខាងលើ)..."></textarea>
+              </div>
+
+              <div class="field">
+                <label for="ed-custom-prompt">បញ្ជាបន្ថែមរបស់គ្រូ / Custom Prompt (ស្រេចចិត្ត — កម្មវិធីនឹងអនុវត្តតាម ១០០%)</label>
+                <textarea id="ed-custom-prompt" rows="2" placeholder="ឧ. ចេញ ១២ សំណួរពហុចម្លើយលំបាកខ្លាំង, ផ្នែកទី២ ប្រៀបធៀបមាត្រា ៤ និង ៨, ផ្នែកទី៣ ករណីសិក្សាពិតអំពីទ្រព្យធានា..."></textarea>
+              </div>
+
+              <div id="ed-exam-options" class="section-box hidden">
+                <div class="field" style="margin-bottom:10px;">
+                  <label for="ed-exam-difficulty">កម្រិតលំបាកនៃសំណួរពហុចម្លើយ (MCQ Difficulty)</label>
+                  <select id="ed-exam-difficulty">
+                    <option value="medium_very_hard" selected>កម្រិតមធ្យម + លំបាកខ្លាំងមែនទែន (Bloom's L3–L6 • ណែនាំ)</option>
+                    <option value="hard_only">កម្រិតលំបាកខ្លាំងសុទ្ធសាធ (ប្រឡងថ្នាក់ឧត្តម / ប្រកួតប្រជែង)</option>
+                    <option value="standard">កម្រិតស្តង់ដារសាកលវិទ្យាល័យ</option>
+                  </select>
+                </div>
+                <label style="margin-bottom:6px;display:block;">ប្រភេទសំណួរអនុវត្តផ្នែកទី ២ (ជ្រើសរើសបានទាំង ៤ ប្រភេទ)</label>
+                <div class="toggle-grid">
+                  <label class="toggle"><input type="checkbox" id="ed-app-lesson" checked /><span>សំណួរបែបមេរៀន</span></label>
+                  <label class="toggle"><input type="checkbox" id="ed-app-compare" checked /><span>សំណួរប្រៀបធៀប</span></label>
+                  <label class="toggle"><input type="checkbox" id="ed-app-analyze" checked /><span>សំណួរវិភាគស៊ីជម្រៅ</span></label>
+                  <label class="toggle"><input type="checkbox" id="ed-app-explain" checked /><span>សំណួរបកស្រាយពន្យល់</span></label>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary btn-lg">ដំណើរការភ្លាម (ចម្លងប្រើ &amp; ទាញយក Word .docx)</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: LIVE PREVIEW & EXPORT -->
+        <section class="card preview-card">
+          <div class="preview-hdr">
+            <div>
+              <h3>ផ្ទាំងមើលលទ្ធផលជាមុន (Live Preview)</h3>
+              <p class="muted" id="preview-subtitle">លទ្ធផលស្លាយ ឯកសារ CV និង E-mail នឹងបង្ហាញនៅទីនេះដោយពុម្ពអក្សរ Khmer OS ពិតៗ</p>
+            </div>
+            <a id="btn-download" class="btn-success hidden" href="#" download>ទាញយកឯកសារ</a>
+          </div>
+
+          <div id="loading-box" class="loading-box hidden">
+            <div class="spinner"></div>
+            <p id="loading-msg" style="font-weight:600;color:#0f2342;">កំពុងដំណើរការ...</p>
+            <p id="loading-timer" class="muted" style="margin-top:6px;">0 វិនាទី</p>
+          </div>
+
+          <div id="empty-preview" class="empty-preview">
+            <div class="empty-badge">Khmer AI Studio v10.0 PRO MAX • ∞ គ្មានដែនកំណត់</div>
+            <h4>ត្រៀមរួចរាល់សម្រាប់ការប្រើប្រាស់ផ្លូវការ</h4>
+            <ul class="feature-checklist">
+              <li>• <strong>ស្លាយបង្រៀន &amp; បទបង្ហាញ៖</strong> 14 Themes, Animation PowerPoint ពិតៗ, តុក្កតា &amp; រូបភាព Animation, ក្បាច់ខ្មែរទំនើប</li>
+              <li>• <strong>បំលែង &amp; បកប្រែ PDF ៣ ដំណាក់កាល៖</strong> 300 DPI Khmer OCR + កែលម្អឃ្លាខ្មែរមិនឱ្យឆ្គង គ្មានដែនកំណត់ទំព័រ</li>
+              <li>• <strong>CV &amp; Cover Letter ស្តង់ដារ Canva៖</strong> ខ្មែរ &amp; អង់គ្លេស តម្រឹមរូបថតស្វ័យប្រវត្តិ (រត់ Parallel លឿនទ្វេដង)</li>
+              <li>• <strong>E-mail ការទូត-ផ្លូវការ៖</strong> ពេញទម្រង់ក្បាល-កថាខណ្ឌ-Signature ទាំងអង់គ្លេស &amp; បកប្រែខ្មែរ ១០០%</li>
+              <li>• <strong>កែអក្ខរាវិរុទ្ធ &amp; សង្ខេបឯកសារ៖</strong> កែអក្ខរាវិរុទ្ធ ជួសជុលអក្សរលោតជើង សង្ខេបរបាយការណ៍ &amp; ចេញវិញ្ញាសាប្រឡង</li>
+            </ul>
+          </div>
+
+          <!-- Bilingual E-mail / Khmer Editor Result Cards -->
+          <div id="rich-result-area" class="hidden">
+            <div id="rich-summary" class="summary-banner"></div>
+            <div id="rich-cards-container" class="result-cards-stack"></div>
+          </div>
+
+          <!-- Slide / Docx Result Preview -->
+          <div id="result-area" class="hidden">
+            <div id="result-summary" class="summary-banner"></div>
+            <div id="result-warnings" class="warning-box hidden"></div>
+            <div class="stats-grid" id="result-stats"></div>
+
+            <div class="slide-stage-wrap">
+              <div id="slide-stage" class="slide-stage"></div>
+              <div class="slide-controls">
+                <button id="btn-prev-slide" class="btn-outline" type="button">◀ មុន</button>
+                <span id="slide-counter" style="font-weight:600;color:#0f2342;">1 / 1</span>
+                <button id="btn-next-slide" class="btn-outline" type="button">បន្ទាប់ ▶</button>
+              </div>
+              <div id="speaker-note-box" class="speaker-note hidden"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Recent History Modal -->
+  <div id="history-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h3>ប្រវត្តិឯកសារដែលបានបង្កើត</h3>
+        <button id="btn-close-history" class="btn-mini" type="button">បិទ</button>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- Telegram Bot Modal -->
+  <div id="telegram-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3>ភ្ជាប់ Telegram Bot (ប្រើលើទូរសព្ទ Wi-Fi &amp; 4G/5G)</h3>
+        <button id="btn-close-telegram" class="btn-mini" type="button">បិទ</button>
+      </div>
+      <div id="tg-status-banner" class="summary-banner" style="margin-bottom:12px;">កំពុងពិនិត្យស្ថានភាព Telegram Bot...</div>
+      <p class="muted" style="margin-bottom:12px;font-size:0.84rem;">
+        <strong>របៀបបង្កើត Bot ឥតគិតថ្លៃ ១០០% (១ នាទី)៖</strong><br/>
+        ១. បើក Telegram ស្វែងរក <strong>@BotFather</strong> → វាយ <code>/newbot</code> → ដាក់ឈ្មោះ Bot របស់បង។<br/>
+        ២. ចម្លង <strong>Bot Token</strong> មកបិទភ្ជាប់ខាងក្រោម រួចចុច <strong>«ភ្ជាប់ &amp; បើកដំណើរការ Bot»</strong>។<br/>
+        ៣. បើក Bot របស់បងក្នុង Telegram វាយ <code>/login Mohanorkor@108</code> — ប្រើបានគ្រប់មុខងារលើទូរសព្ទ (Wi-Fi &amp; 4G/5G)!
+      </p>
+      <div class="stack">
+        <div class="field">
+          <label for="tg-bot-token">Telegram Bot Token (ពី @BotFather)</label>
+          <input id="tg-bot-token" type="password" placeholder="1234567890:AAHxxxxxxxxxxxxxxxxxxxxxxxx" />
+        </div>
+        <div class="row-between" style="gap:8px;">
+          <button id="btn-save-telegram" class="btn-primary" type="button" style="flex:1;">ភ្ជាប់ &amp; បើកដំណើរការ Bot</button>
+          <button id="btn-stop-telegram" class="btn-outline" type="button">បិទ Bot</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Settings Modal -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3>ការកំណត់ម៉ាស៊ីន AI (ឥតគិតថ្លៃ)</h3>
+        <button id="btn-close-settings" class="btn-mini" type="button">បិទ</button>
+      </div>
+      <p class="muted" style="margin-bottom:14px;">
+        កម្មវិធីភ្ជាប់ <strong>Free AI + Local 300 DPI Khmer OCR</strong> ស្រាប់ដោយឥតគិតថ្លៃជាអចិន្ត្រៃយ៍ (មិនបាច់ដាក់ API Key ក៏ប្រើបានពេញលេញ)។ បើបងមាន Google Gemini Free Key (aistudio.google.com) ដាក់ចូលនឹងលឿនរឹតតែខ្លាំង (២–៤ វិនាទី)!
+      </p>
+      <div class="stack">
+        <div class="field">
+          <label for="cfg-provider">ជ្រើសរើស AI Provider</label>
+          <select id="cfg-provider">
+            <option value="free_auto">ឥតគិតថ្លៃស្វ័យប្រវត្តិ (Zero-Key Free AI + Smart Local + OCR • ណែនាំ)</option>
+            <option value="gemini">Google Gemini Free (1,500 ដង/ថ្ងៃ ឥតគិតថ្លៃ • aistudio.google.com)</option>
+            <option value="groq">Groq Free (14,400 ដង/ថ្ងៃ ឥតគិតថ្លៃ • console.groq.com)</option>
+            <option value="openrouter">OpenRouter (ម៉ូដែល :free ឥតគិតថ្លៃ)</option>
+            <option value="openai">OpenAI / Compatible API</option>
+            <option value="ollama">Ollama (Local ១០០% ឥតគិតថ្លៃ គ្មានកំណត់)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cfg-apikey">API Key (ទុកទទេដើម្បីប្រើ Free AI ស្វ័យប្រវត្តិ)</label>
+          <input id="cfg-apikey" type="password" placeholder="AIzaSy... ឬទុកទទេ" />
+        </div>
+        <div class="field">
+          <label for="cfg-model">ឈ្មោះ Model (ស្រេចចិត្ត)</label>
+          <input id="cfg-model" type="text" placeholder="ឧ. gemini-2.5-flash" />
+        </div>
+        <button id="btn-save-settings" class="btn-primary" type="button">រក្សាទុកការកំណត់</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=10.0"></script>
+</body>
+</html>

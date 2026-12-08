@@ -1,0 +1,1052 @@
+/**
+ * Khmer AI Studio v6.0 PRO — 8-Module Executive Controller
+ */
+const TAB_TITLES = {
+  teaching: "ស្លាយបង្រៀនភាសាខ្មែរឆ្លាតវៃ",
+  presentation: "ស្លាយបទបង្ហាញវិជ្ជាជីវៈភាសាខ្មែរ",
+  pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
+  pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
+  pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
+  cv: "បង្កើត CV & Cover Letter ស្តង់ដារ Canva / អន្តរជាតិ",
+  email: "សរសេរ E-mail ការទូត-ផ្លូវការ & បកប្រែ E-mail",
+  editor: "កែអក្ខរាវិរុទ្ធ សម្រួលឃ្លាខ្មែរ & សង្ខេបឯកសារ",
+};
+
+const state = {
+  activeTab: "teaching",
+  selectedTheme: "khmer_audit_exec",
+  themeFilter: "all",
+  themes: [],
+  cvTemplates: [],
+  selectedCvTemplate: "canva_navy_sidebar",
+  cvFilter: "all",
+  previewSlides: [],
+  currentSlideIdx: 0,
+  timerInterval: null,
+  authToken: localStorage.getItem("khmer_ai_token") || "",
+  aiConfig: JSON.parse(localStorage.getItem("khmer_ai_config") || '{"provider":"free_auto","api_key":"","model":""}'),
+};
+
+const $ = (id) => document.getElementById(id);
+
+async function safeJson(resp) {
+  const txt = await resp.text();
+  try {
+    return JSON.parse(txt);
+  } catch {
+    return { detail: txt.slice(0, 240) || `HTTP ${resp.status}` };
+  }
+}
+
+function authHeaders(extra = {}) {
+  const h = { ...extra };
+  if (state.authToken) h["X-Auth-Token"] = state.authToken;
+  return h;
+}
+
+async function apiFetch(url, options = {}) {
+  const opts = {
+    ...options,
+    headers: authHeaders(options.headers || {}),
+    credentials: "same-origin",
+  };
+  const resp = await fetch(url, opts);
+  if (resp.status === 401) {
+    showLoginScreen();
+    throw new Error("សម័យប្រើប្រាស់បានផុតកំណត់ សូមបញ្ចូលពាក្យសម្ងាត់ម្តងទៀត!");
+  }
+  return resp;
+}
+
+async function init() {
+  bindLogin();
+  bindNavigation();
+  bindDropzones();
+  bindForms();
+  bindSettings();
+  bindTelegramBot();
+  bindHistory();
+  bindSlideControls();
+
+  try {
+    const r = await fetch("/api/auth/status", { headers: authHeaders(), credentials: "same-origin" });
+    const data = await safeJson(r);
+    if (data.authenticated) {
+      enterApp();
+    } else {
+      showLoginScreen();
+    }
+  } catch {
+    showLoginScreen();
+  }
+}
+
+function showLoginScreen() {
+  $("login-screen").classList.remove("hidden");
+  $("app-shell").classList.add("hidden");
+  $("login-password").focus();
+}
+
+function enterApp() {
+  $("login-screen").classList.add("hidden");
+  $("app-shell").classList.remove("hidden");
+  loadThemesAndTemplates();
+  refreshStatusPill();
+}
+
+function bindLogin() {
+  $("btn-toggle-pw").addEventListener("click", () => {
+    const inp = $("login-password");
+    const isPw = inp.type === "password";
+    inp.type = isPw ? "text" : "password";
+    $("btn-toggle-pw").textContent = isPw ? "លាក់" : "បង្ហាញ";
+  });
+
+  $("form-login").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = $("login-error");
+    errEl.classList.add("hidden");
+    const pw = $("login-password").value;
+    try {
+      const resp = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ password: pw }),
+      });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "ពាក្យសម្ងាត់មិនត្រឹមត្រូវ!");
+      state.authToken = data.token || "";
+      localStorage.setItem("khmer_ai_token", state.authToken);
+      $("login-password").value = "";
+      enterApp();
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove("hidden");
+    }
+  });
+
+  $("btn-logout").addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    state.authToken = "";
+    localStorage.removeItem("khmer_ai_token");
+    showLoginScreen();
+  });
+}
+
+function closeMobileSidebar() {
+  $("sidebar").classList.remove("open");
+  $("sidebar-backdrop").classList.remove("open");
+}
+
+function bindNavigation() {
+  $("btn-mobile-menu").addEventListener("click", () => {
+    $("sidebar").classList.toggle("open");
+    $("sidebar-backdrop").classList.toggle("open");
+  });
+  $("sidebar-backdrop").addEventListener("click", closeMobileSidebar);
+
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const tab = btn.dataset.tab;
+      state.activeTab = tab;
+      $("topbar-title").textContent = TAB_TITLES[tab] || "Khmer AI Studio";
+      closeMobileSidebar();
+
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+      if (tab === "teaching" || tab === "presentation") {
+        $("panel-slides").classList.add("active");
+        if (tab === "teaching") {
+          $("slides-heading").textContent = "បង្កើតស្លាយបង្រៀនភាសាខ្មែរ";
+          $("slides-desc").textContent =
+            "បញ្ចូលឯកសារមេរៀន Word (.docx), PDF ឬប្រធានបទ — រៀបចំគោលបំណងមេរៀន, Workflow, ដ្យាក្រាម, Animation និងសំណួរពិភាក្សាស្វ័យប្រវត្តិ។";
+        } else {
+          $("slides-heading").textContent = "បង្កើតស្លាយបទបង្ហាញវិជ្ជាជីវៈ";
+          $("slides-desc").textContent =
+            "បញ្ចូលឯកសាររបាយការណ៍ Word/PDF — រៀបចំស្លាយស្តង់ដារស្ថាប័ន-អន្តរជាតិ មាន KPI Cards, Roadmap, Chart, Animation និងក្បាច់ខ្មែរកែច្នៃ។";
+        }
+      } else {
+        const panel = $(`panel-${tab}`);
+        if (panel) panel.classList.add("active");
+      }
+    });
+  });
+
+  function setEmailMode(mode) {
+    document.querySelectorAll(".subtab-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.emmode === mode);
+    });
+    $("form-email-compose").classList.toggle("hidden", mode !== "compose");
+    $("form-email-translate").classList.toggle("hidden", mode !== "translate");
+    $("quick-incoming-banner").classList.toggle("hidden", mode === "translate");
+  }
+
+  // Email submode switch
+  document.querySelectorAll(".subtab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setEmailMode(btn.dataset.emmode));
+  });
+  $("btn-jump-incoming-email").addEventListener("click", () => {
+    setEmailMode("translate");
+    $("em-incoming").focus();
+  });
+
+  $("opt-auto-slides").addEventListener("change", (e) => {
+    $("slide-count").disabled = e.target.checked;
+  });
+
+  document.querySelectorAll(".fpill:not(.cv-fpill)").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".fpill:not(.cv-fpill)").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.themeFilter = btn.dataset.filter;
+      renderThemeGrid();
+    });
+  });
+
+  document.querySelectorAll(".cv-fpill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cv-fpill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.cvFilter = btn.dataset.cvfilter;
+      renderCvThemeGrid();
+    });
+  });
+}
+
+function setupDropzone(zoneId, inputId, labelId) {
+  const zone = $(zoneId);
+  const input = $(inputId);
+  const label = $(labelId);
+  zone.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    if (input.files && input.files[0]) {
+      const f = input.files[0];
+      label.textContent = `បានជ្រើសរើស៖ ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+    }
+  });
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      input.files = e.dataTransfer.files;
+      const f = e.dataTransfer.files[0];
+      label.textContent = `បានជ្រើសរើស៖ ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+    }
+  });
+}
+
+function bindDropzones() {
+  setupDropzone("drop-slide-file", "slide-file", "slide-file-label");
+  setupDropzone("drop-pdf2docx", "pdf2docx-file", "pdf2docx-label");
+  setupDropzone("drop-pdfen2docx", "pdfen2docx-file", "pdfen2docx-label");
+  setupDropzone("drop-pdf2pptx", "pdf2pptx-file", "pdf2pptx-label");
+  setupDropzone("drop-ed-file", "ed-file", "ed-file-label");
+
+  // Compact CV photo chip (filename only — NO oversized image preview!)
+  $("btn-pick-cv-photo").addEventListener("click", () => $("cv-photo").click());
+  $("cv-photo").addEventListener("change", () => {
+    const f = $("cv-photo").files[0];
+    if (!f) return;
+    $("cv-photo-filename").textContent = `${f.name} (${(f.size / 1024).toFixed(0)} KB)`;
+    $("cv-photo-chip").classList.remove("hidden");
+  });
+  $("btn-clear-cv-photo").addEventListener("click", () => {
+    $("cv-photo").value = "";
+    $("cv-photo-chip").classList.add("hidden");
+  });
+
+  // Custom .pptx template upload/delete
+  $("btn-upload-tpl").addEventListener("click", () => $("tpl-file-input").click());
+  $("tpl-file-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const resp = await apiFetch("/api/templates/upload", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បញ្ចូលគំរូមិនបានជោគជ័យ");
+      renderCustomTemplates(data.templates, data.id);
+      alert("បានបញ្ចូលគំរូស្លាយ .pptx រួចរាល់!");
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  $("custom-template-select").addEventListener("change", () => {
+    $("btn-del-tpl").classList.toggle("hidden", !$("custom-template-select").value);
+  });
+
+  $("btn-del-tpl").addEventListener("click", async () => {
+    const id = $("custom-template-select").value;
+    if (!id || !confirm("តើបងពិតជាចង់លុបគំរូស្លាយនេះមែនទេ?")) return;
+    const resp = await apiFetch(`/api/templates/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (resp.ok) {
+      const data = await safeJson(resp);
+      renderCustomTemplates(data.templates, "");
+    }
+  });
+}
+
+async function loadThemesAndTemplates() {
+  try {
+    const resp = await apiFetch("/api/themes");
+    const data = await safeJson(resp);
+    state.themes = data.themes || [];
+    state.cvTemplates = data.cv_templates || [];
+    renderThemeGrid();
+    renderCvThemeGrid();
+    renderCustomTemplates(data.custom_templates || []);
+  } catch (err) {
+    console.error("Failed loading themes:", err);
+  }
+}
+
+function renderCvThemeGrid() {
+  const grid = $("cv-theme-grid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  const filtered = state.cvTemplates.filter((t) => state.cvFilter === "all" || t.category === state.cvFilter);
+  filtered.forEach((t) => {
+    const card = document.createElement("div");
+    card.className = `theme-card ${t.id === state.selectedCvTemplate ? "selected" : ""}`;
+    card.title = `${t.name_km} (${t.layout})`;
+    card.innerHTML = `
+      <div class="row-between" style="margin-bottom:4px;">
+        <div class="theme-swatches" style="margin:0;">
+          <span class="swatch" style="background:${t.primary}"></span>
+          <span class="swatch" style="background:${t.secondary}"></span>
+          <span class="swatch" style="background:${t.bg || "#f8fafc"}"></span>
+        </div>
+        <span style="font-size:0.64rem;color:#0d7a86;font-weight:700;">${escapeHtml(t.badge || "2026")}</span>
+      </div>
+      <div class="theme-name">${escapeHtml(t.name_km)}</div>
+    `;
+    card.addEventListener("click", () => {
+      state.selectedCvTemplate = t.id;
+      grid.querySelectorAll(".theme-card").forEach((el) => el.classList.remove("selected"));
+      card.classList.add("selected");
+    });
+    grid.appendChild(card);
+  });
+}
+
+function renderThemeGrid() {
+  const grid = $("theme-grid");
+  grid.innerHTML = "";
+  const filtered = state.themes.filter((t) => state.themeFilter === "all" || t.category === state.themeFilter);
+  filtered.forEach((t) => {
+    const card = document.createElement("div");
+    card.className = `theme-card ${t.id === state.selectedTheme ? "selected" : ""}`;
+    card.title = t.description_km;
+    card.innerHTML = `
+      <div class="theme-swatches">
+        <span class="swatch" style="background:${t.primary}"></span>
+        <span class="swatch" style="background:${t.secondary}"></span>
+        <span class="swatch" style="background:${t.bg}"></span>
+      </div>
+      <div class="theme-name">${escapeHtml(t.name_km)}</div>
+    `;
+    card.addEventListener("click", () => {
+      state.selectedTheme = t.id;
+      document.querySelectorAll(".theme-card").forEach((el) => el.classList.remove("selected"));
+      card.classList.add("selected");
+    });
+    grid.appendChild(card);
+  });
+}
+
+function renderCustomTemplates(list, selectId = "") {
+  const sel = $("custom-template-select");
+  sel.innerHTML = '<option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (14 Themes)</option>';
+  list.forEach((t) => {
+    const opt = document.createElement("option");
+    opt.value = t.id;
+    opt.textContent = `${t.filename} (${t.slide_count || "?"} ស្លាយ • ${t.size_kb} KB)`;
+    if (t.id === selectId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  $("btn-del-tpl").classList.toggle("hidden", !sel.value);
+}
+
+function bindSettings() {
+  $("btn-open-settings").addEventListener("click", () => {
+    $("cfg-provider").value = state.aiConfig.provider || "free_auto";
+    $("cfg-apikey").value = state.aiConfig.api_key || "";
+    $("cfg-model").value = state.aiConfig.model || "";
+    $("settings-modal").classList.remove("hidden");
+  });
+  $("btn-close-settings").addEventListener("click", () => $("settings-modal").classList.add("hidden"));
+  $("btn-save-settings").addEventListener("click", () => {
+    state.aiConfig = {
+      provider: $("cfg-provider").value,
+      api_key: $("cfg-apikey").value.trim(),
+      model: $("cfg-model").value.trim(),
+    };
+    localStorage.setItem("khmer_ai_config", JSON.stringify(state.aiConfig));
+    refreshStatusPill();
+    $("settings-modal").classList.add("hidden");
+  });
+}
+
+function bindTelegramBot() {
+  async function loadTgStatus() {
+    const banner = $("tg-status-banner");
+    try {
+      const resp = await apiFetch("/api/telegram/status");
+      const data = await safeJson(resp);
+      if (data.running && data.bot_username) {
+        banner.textContent = `កំពុងដំណើរការ Online៖ @${data.bot_username} (អ្នកប្រើអនុញ្ញាត៖ ${data.allowed_users_count})`;
+        banner.style.borderColor = "#10b981";
+      } else if (data.configured) {
+        banner.textContent = `បានកំណត់ Token (${data.token_masked}) ប៉ុន្តែមិនទាន់បើកដំណើរការ${data.last_error ? " — " + data.last_error : ""}`;
+      } else {
+        banner.textContent = "មិនទាន់បានភ្ជាប់ Telegram Bot នៅឡើយទេ — សូមបញ្ចូល Token ពី @BotFather ខាងក្រោម!";
+      }
+    } catch {
+      banner.textContent = "មិនអាចផ្ទុកស្ថានភាព Telegram Bot បានទេ។";
+    }
+  }
+
+  $("btn-open-telegram").addEventListener("click", () => {
+    $("telegram-modal").classList.remove("hidden");
+    loadTgStatus();
+  });
+  $("btn-close-telegram").addEventListener("click", () => $("telegram-modal").classList.add("hidden"));
+
+  $("btn-save-telegram").addEventListener("click", async () => {
+    const tok = $("tg-bot-token").value.trim();
+    const banner = $("tg-status-banner");
+    banner.textContent = "កំពុងផ្ទៀងផ្ទាត់ Token ជាមួយ Telegram...";
+    try {
+      const resp = await apiFetch("/api/telegram/configure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bot_token: tok || null, enabled: true, ai_config: state.aiConfig }),
+      });
+      const data = await safeJson(resp);
+      banner.textContent = data.message_km || "បានរក្សាទុក!";
+      if (data.ok) {
+        $("tg-bot-token").value = "";
+        alert(data.message_km);
+      }
+    } catch (err) {
+      banner.textContent = err.message;
+    }
+  });
+
+  $("btn-stop-telegram").addEventListener("click", async () => {
+    const resp = await apiFetch("/api/telegram/configure", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: false }),
+    });
+    const data = await safeJson(resp);
+    $("tg-status-banner").textContent = data.message_km || "បានបិទ Bot";
+  });
+}
+
+function bindHistory() {
+  $("btn-open-history").addEventListener("click", async () => {
+    $("history-modal").classList.remove("hidden");
+    const box = $("history-list");
+    box.innerHTML = '<p class="muted">កំពុងផ្ទុកប្រវត្តិឯកសារ...</p>';
+    try {
+      const resp = await apiFetch("/api/history");
+      const data = await safeJson(resp);
+      if (!data.files || !data.files.length) {
+        box.innerHTML = '<p class="muted">មិនទាន់មានឯកសារបង្កើតថ្មីនៅឡើយទេ។</p>';
+        return;
+      }
+      box.innerHTML = "";
+      data.files.forEach((f) => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        const tokParam = state.authToken ? `?token=${encodeURIComponent(state.authToken)}` : "";
+        row.innerHTML = `
+          <div style="min-width:0;">
+            <div style="font-size:0.84rem;word-break:break-word;"><strong>${escapeHtml(f.filename)}</strong></div>
+            <div class="history-meta">${f.ext.toUpperCase()} • ${f.created_at} • ${f.size_kb} KB</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <a class="btn-mini" href="${f.download_url}${tokParam}" download="${escapeHtml(f.filename)}">ទាញយក</a>
+            <button class="btn-mini" data-del="${escapeHtml(f.filename)}">លុប</button>
+          </div>
+        `;
+        row.querySelector("button[data-del]").addEventListener("click", async () => {
+          await apiFetch(`/api/history/${encodeURIComponent(f.filename)}`, { method: "DELETE" });
+          row.remove();
+        });
+        box.appendChild(row);
+      });
+    } catch (err) {
+      box.innerHTML = `<p class="error-text">${escapeHtml(err.message)}</p>`;
+    }
+  });
+  $("btn-close-history").addEventListener("click", () => $("history-modal").classList.add("hidden"));
+}
+
+function refreshStatusPill() {
+  const pill = $("ai-status-pill");
+  const prov = state.aiConfig.provider || "free_auto";
+  const hasKey = prov === "ollama" || (state.aiConfig.api_key && state.aiConfig.api_key.length > 6);
+  const label = (prov === "free_auto" || prov === "pollinations" || !hasKey)
+    ? "Free AI + Khmer OCR"
+    : `AI Live (${prov.toUpperCase()})`;
+  pill.innerHTML = `<span class="status-dot"></span>${label}`;
+}
+
+function setLoading(on, msg = "កំពុងដំណើរការ...") {
+  $("loading-msg").textContent = msg;
+  $("loading-box").classList.toggle("hidden", !on);
+  $("empty-preview").classList.add("hidden");
+  clearInterval(state.timerInterval);
+  if (on) {
+    let sec = 0;
+    $("loading-timer").textContent = "0 វិនាទី";
+    state.timerInterval = setInterval(() => {
+      sec++;
+      $("loading-timer").textContent = `${sec} វិនាទី — សូមរង់ចាំបន្តិច...`;
+    }, 1000);
+    $("result-area").classList.add("hidden");
+    $("rich-result-area").classList.add("hidden");
+    $("btn-download").classList.add("hidden");
+  }
+}
+
+function bindForms() {
+  // Module 1 & 2: Slides
+  $("form-slides").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("topic", $("slide-topic").value.trim());
+    fd.append("source_text", $("slide-source-text").value.trim());
+    fd.append("mode", state.activeTab === "presentation" ? "presentation" : "teaching");
+    const countVal = $("opt-auto-slides").checked ? "0" : String(Math.max(3, parseInt($("slide-count").value || "10", 10)));
+    fd.append("slide_count", countVal);
+    fd.append("theme_id", state.selectedTheme);
+    fd.append("custom_template_id", $("custom-template-select").value);
+    fd.append("audience", $("slide-audience").value.trim());
+    fd.append("domain", $("slide-domain").value);
+    fd.append("animation_style", $("slide-anim-style").value);
+    fd.append("include_animations", $("opt-animations").checked ? "true" : "false");
+    fd.append("include_mascot", $("opt-mascot").checked ? "true" : "false");
+    fd.append("include_animated_visuals", $("opt-anim-visuals").checked ? "true" : "false");
+    fd.append("include_khmer_motifs", $("opt-khmer-motifs").checked ? "true" : "false");
+    fd.append("include_diagrams", $("opt-diagrams").checked ? "true" : "false");
+    fd.append("include_images", $("opt-images").checked ? "true" : "false");
+    fd.append("include_speaker_notes", $("opt-notes").checked ? "true" : "false");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+    const f = $("slide-file").files[0];
+    if (f) fd.append("file", f);
+
+    setLoading(true, "កំពុងរៀបចំស្លាយ Animation, ដ្យាក្រាម និងពុម្ពអក្សរ Khmer OS...");
+    try {
+      const resp = await apiFetch("/api/slides/generate", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បង្កើតស្លាយមិនបានជោគជ័យ");
+      showResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Module 3: Khmer PDF -> Word
+  $("form-pdf2docx").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = $("pdf2docx-file").files[0];
+    if (!f) return alert("សូមជ្រើសរើសឯកសារ PDF ភាសាខ្មែរជាមុនសិន!");
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("force_ocr", $("opt-force-ocr").checked ? "true" : "false");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+
+    setLoading(true, "កំពុងបំលែង PDF ខ្មែរទៅ Word (300 DPI Khmer OCR + រូបភាព + តារាង)...");
+    try {
+      const resp = await apiFetch("/api/convert/pdf-to-docx", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បំលែង PDF ទៅ Word មិនបានជោគជ័យ");
+      showResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Module 4: English PDF -> Khmer Word
+  $("form-pdfen2docx").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = $("pdfen2docx-file").files[0];
+    if (!f) return alert("សូមជ្រើសរើសឯកសារ PDF ភាសាអង់គ្លេសជាមុនសិន!");
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("domain", $("docx-domain").value);
+    fd.append("keep_technical_terms", $("opt-docx-keep-terms").checked ? "true" : "false");
+    fd.append("high_accuracy_polish", $("opt-docx-3pass").checked ? "true" : "false");
+    fd.append("bilingual_review", $("opt-docx-bilingual").checked ? "true" : "false");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+
+    setLoading(true, "កំពុងបកប្រែ ៣ ដំណាក់កាល (Glossary + បរិបទ + កែលម្អឃ្លាខ្មែរ) → Word (.docx)...");
+    try {
+      const resp = await apiFetch("/api/convert/pdf-en-to-docx-km", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បំលែង PDF អង់គ្លេសទៅ Word ខ្មែរមិនបានជោគជ័យ");
+      showResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Module 5: English PDF -> Khmer PPTX
+  $("form-pdf2pptx").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = $("pdf2pptx-file").files[0];
+    if (!f) return alert("សូមជ្រើសរើសឯកសារ PDF ភាសាអង់គ្លេសជាមុនសិន!");
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("domain", $("pptx-domain").value);
+    fd.append("keep_technical_terms", $("opt-keep-terms").checked ? "true" : "false");
+    fd.append("high_accuracy_polish", $("opt-pptx-3pass").checked ? "true" : "false");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+
+    setLoading(true, "កំពុងបកប្រែ ៣ ដំណាក់កាល → PowerPoint ខ្មែរ (.pptx)...");
+    try {
+      const resp = await apiFetch("/api/convert/pdf-en-to-pptx-km", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បំលែង PDF អង់គ្លេសទៅ PPTX ខ្មែរមិនបានជោគជ័យ");
+      showResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Module 6: CV & Cover Letter (Parallel fast generation!)
+  $("form-cv").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("full_name", $("cv-name").value.trim());
+    fd.append("job_title", $("cv-title").value.trim());
+    fd.append("target_organization", $("cv-target-org").value.trim());
+    fd.append("email", $("cv-email").value.trim());
+    fd.append("phone", $("cv-phone").value.trim());
+    fd.append("address", $("cv-address").value.trim());
+    fd.append("summary_text", $("cv-summary").value.trim());
+    fd.append("experience_text", $("cv-experience").value.trim());
+    fd.append("education_text", $("cv-education").value.trim());
+    fd.append("skills_text", $("cv-skills").value.trim());
+    fd.append("languages_text", $("cv-languages").value.trim());
+    fd.append("certifications_text", $("cv-certs").value.trim());
+    fd.append("references_text", $("cv-refs").value.trim());
+    fd.append("language", $("cv-language").value);
+    fd.append("template_id", state.selectedCvTemplate);
+    fd.append("include_cover_letter", $("opt-cv-cover").checked ? "true" : "false");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+    const photo = $("cv-photo").files[0];
+    if (photo) fd.append("photo", photo);
+
+    setLoading(true, "កំពុងបង្កើត CV & Cover Letter ស្តង់ដារ Canva/អន្តរជាតិ...");
+    try {
+      const resp = await apiFetch("/api/cv/generate", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បង្កើត CV មិនបានជោគជ័យ");
+      showResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Module 7A: Diplomatic & Official Email Generator (Full Header + Signature!)
+  $("form-email-compose").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("recipient_type", $("em-rec-type").value);
+    fd.append("scope", $("em-scope").value);
+    fd.append("purpose", $("em-purpose").value);
+    fd.append("tone", $("em-tone").value);
+    fd.append("recipient_name", $("em-rec-name").value.trim());
+    fd.append("recipient_org", $("em-rec-org").value.trim());
+    fd.append("event_or_topic", $("em-topic").value.trim());
+    fd.append("event_date_location", $("em-date-loc").value.trim());
+    fd.append("sender_name", $("em-sender-name").value.trim());
+    fd.append("sender_title", $("em-sender-title").value.trim());
+    fd.append("sender_org", $("em-sender-org").value.trim());
+    fd.append("sender_email", $("em-sender-email").value.trim());
+    fd.append("sender_phone", $("em-sender-phone").value.trim());
+    fd.append("extra_details", $("em-extra").value.trim());
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+
+    setLoading(true, "កំពុងសរសេរ E-mail ការទូតពេញទម្រង់ (ក្បាល + ខ្លឹមសារ + Signature) និងបកប្រែខ្មែរ...");
+    try {
+      const resp = await apiFetch("/api/email/generate", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បង្កើត E-mail មិនបានជោគជ័យ");
+      showEmailResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Module 7B: Translate Incoming Email & Draft Diplomatic Reply
+  $("form-email-translate").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const incoming = $("em-incoming").value.trim();
+    if (!incoming) return alert("សូមបិទភ្ជាប់ខ្លឹមសារ E-mail ដែលបងទទួលបានជាមុនសិន!");
+    const fd = new FormData();
+    fd.append("incoming_email_text", incoming);
+    fd.append("reply_intent", $("em-reply-intent").value.trim());
+    fd.append("tone", $("em-tone").value);
+    fd.append("sender_name", $("em-reply-sender").value.trim());
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+
+    setLoading(true, "កំពុងបកប្រែ E-mail ជាភាសាខ្មែរ និងព្រាងសារឆ្លើយតបការទូត...");
+    try {
+      const resp = await apiFetch("/api/email/translate-reply", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "បកប្រែ E-mail មិនបានជោគជ័យ");
+      showEmailResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+
+  // Toggle Module 8 exam options panel when action changes
+  const toggleExamOpts = () => {
+    $("ed-exam-options").classList.toggle("hidden", $("ed-action").value !== "exam_from_lesson");
+  };
+  $("ed-action").addEventListener("change", toggleExamOpts);
+  toggleExamOpts();
+
+  // Module 8: Evidence-Backed Bilingual Proofreader, Deep Summarizer & 3-Part Exam Studio
+  $("form-editor").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("action", $("ed-action").value);
+    fd.append("tone", $("ed-tone").value);
+    fd.append("target_language", $("ed-lang").value);
+    fd.append("input_text", $("ed-text").value.trim());
+    fd.append("custom_prompt", $("ed-custom-prompt").value.trim());
+    fd.append("exam_difficulty", $("ed-exam-difficulty").value);
+    const appTypes = [];
+    if ($("ed-app-lesson").checked) appTypes.push("lesson");
+    if ($("ed-app-compare").checked) appTypes.push("compare");
+    if ($("ed-app-analyze").checked) appTypes.push("analyze");
+    if ($("ed-app-explain").checked) appTypes.push("explain");
+    fd.append("applied_types", appTypes.join(",") || "lesson,compare,analyze,explain");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+    const f = $("ed-file").files[0];
+    if (f) fd.append("file", f);
+
+    setLoading(true, "កំពុងផ្ទៀងផ្ទាត់អក្ខរាវិរុទ្ធ សង្ខេប ឬបង្កើតវិញ្ញាសា ៣ ផ្នែកពេញលេញ...");
+    try {
+      const resp = await apiFetch("/api/editor/run", { method: "POST", body: fd });
+      const data = await safeJson(resp);
+      if (!resp.ok) throw new Error(data.detail || "ដំណើរការមិនបានជោគជ័យ");
+      showEditorResult(data);
+    } catch (err) {
+      setLoading(false);
+      alert(err.message);
+    }
+  });
+}
+
+async function copyTextFeedback(btn, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    const orig = btn.textContent;
+    btn.textContent = "បានចម្លង!";
+    setTimeout(() => { btn.textContent = orig; }, 1600);
+  } catch {
+    alert("សូមចម្លងអត្ថបទដោយដៃ។");
+  }
+}
+
+function setDownloadLink(url, filename) {
+  const tokParam = state.authToken ? `?token=${encodeURIComponent(state.authToken)}` : "";
+  const dl = $("btn-download");
+  dl.href = `${url}${tokParam}`;
+  dl.download = filename;
+  dl.textContent = `ទាញយក (${filename})`;
+  dl.classList.remove("hidden");
+}
+
+function showEmailResult(data) {
+  setLoading(false);
+  $("result-area").classList.add("hidden");
+  $("rich-result-area").classList.remove("hidden");
+  setDownloadLink(data.download_url, data.filename);
+
+  $("rich-summary").textContent = data.summary_km;
+  $("preview-subtitle").textContent = "E-mail ពេញទម្រង់ស្តង់ដារការទូត-ផ្លូវការ — អាចចម្លង ផ្ញើផ្ទាល់ ឬទាញយក Word (.docx)";
+
+  const box = $("rich-cards-container");
+  box.innerHTML = "";
+
+  if (data.translated_km) {
+    const trCard = document.createElement("div");
+    trCard.className = "doc-preview-card";
+    const pts = (data.key_points_km || []).length
+      ? `<div class="doc-preview-meta"><strong>សង្ខេបចំណុចសំខាន់នៃ E-mail៖</strong>${data.key_points_km.map((p) => `<div>• ${escapeHtml(p)}</div>`).join("")}</div>`
+      : "";
+    trCard.innerHTML = `
+      <div class="doc-preview-hdr">
+        <strong>ការបកប្រែ E-mail ដែលទទួលបាន (ខ្មែរ ១០០%)</strong>
+        <button type="button" class="btn-action-sm alt" id="btn-cp-inc">ចម្លងការបកប្រែ</button>
+      </div>
+      ${pts}
+      <div class="doc-preview-body">${escapeHtml(data.translated_km)}</div>
+    `;
+    trCard.querySelector("#btn-cp-inc").addEventListener("click", (ev) => copyTextFeedback(ev.target, data.translated_km));
+    box.appendChild(trCard);
+  }
+
+  const mailtoUrl = `mailto:?subject=${encodeURIComponent(data.subject_en || "")}&body=${encodeURIComponent(data.body_en || "")}`;
+  const enCard = document.createElement("div");
+  enCard.className = "doc-preview-card";
+  enCard.innerHTML = `
+    <div class="doc-preview-hdr">
+      <strong>English Version (Diplomatic / Official Standard)</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-action-sm alt" data-cp="subj_en">ចម្លង Subject</button>
+        <button type="button" class="btn-action-sm" data-cp="body_en">ចម្លងទាំងអស់</button>
+        <a class="btn-action-sm alt" href="${mailtoUrl}">បើកផ្ញើ E-mail</a>
+      </div>
+    </div>
+    <div class="doc-preview-meta">
+      ${data.to_en ? `<div><strong>To:</strong> ${escapeHtml(data.to_en)}</div>` : ""}
+      <div><strong>Subject:</strong> ${escapeHtml(data.subject_en)}</div>
+    </div>
+    <div class="doc-preview-body">${escapeHtml(data.body_en)}</div>
+  `;
+  enCard.querySelector('[data-cp="subj_en"]').addEventListener("click", (ev) => copyTextFeedback(ev.target, data.subject_en || ""));
+  enCard.querySelector('[data-cp="body_en"]').addEventListener("click", (ev) => copyTextFeedback(ev.target, `Subject: ${data.subject_en}\n\n${data.body_en}`));
+  box.appendChild(enCard);
+
+  const kmCard = document.createElement("div");
+  kmCard.className = "doc-preview-card";
+  kmCard.innerHTML = `
+    <div class="doc-preview-hdr">
+      <strong>កំណែភាសាខ្មែរ (បកប្រែត្រឹមត្រូវ ១០០% តាមស្តង់ដារការទូត-ផ្លូវការ)</strong>
+      <button type="button" class="btn-action-sm" data-cp="body_km">ចម្លងភាសាខ្មែរ</button>
+    </div>
+    <div class="doc-preview-meta">
+      ${data.to_km ? `<div><strong>គោរពជូន៖</strong> ${escapeHtml(data.to_km)}</div>` : ""}
+      <div><strong>កម្មវត្ថុ៖</strong> ${escapeHtml(data.subject_km)}</div>
+    </div>
+    <div class="doc-preview-body">${escapeHtml(data.body_km)}</div>
+  `;
+  kmCard.querySelector('[data-cp="body_km"]').addEventListener("click", (ev) => copyTextFeedback(ev.target, `កម្មវត្ថុ៖ ${data.subject_km}\n\n${data.body_km}`));
+  box.appendChild(kmCard);
+
+  if (data.protocol_tips_km && data.protocol_tips_km.length) {
+    const tip = document.createElement("div");
+    tip.className = "speaker-note";
+    tip.innerHTML = `<strong>គន្លឹះពិធីការការទូត៖</strong><br/>${data.protocol_tips_km.map((t) => "• " + escapeHtml(t)).join("<br/>")}`;
+    box.appendChild(tip);
+  }
+}
+
+function showEditorResult(data) {
+  setLoading(false);
+  $("result-area").classList.add("hidden");
+  $("rich-result-area").classList.remove("hidden");
+  setDownloadLink(data.download_url, data.filename);
+
+  $("rich-summary").textContent = data.summary_km;
+  $("preview-subtitle").textContent = `ឯកសាររួចរាល់៖ ${data.filename}`;
+
+  const box = $("rich-cards-container");
+  box.innerHTML = "";
+
+  const mainCard = document.createElement("div");
+  mainCard.className = "doc-preview-card";
+  mainCard.innerHTML = `
+    <div class="doc-preview-hdr">
+      <strong>${escapeHtml(data.title)}</strong>
+      <button type="button" class="btn-action-sm" id="btn-cp-ed">ចម្លងអត្ថបទទាំងអស់</button>
+    </div>
+    <div class="doc-preview-body">${escapeHtml(data.result_text)}</div>
+  `;
+  mainCard.querySelector("#btn-cp-ed").addEventListener("click", (ev) => copyTextFeedback(ev.target, data.result_text || ""));
+  box.appendChild(mainCard);
+
+  // Evidence-backed Proofreader Verification Table (shows WHY every word/phrase was fixed!)
+  if (data.corrections && data.corrections.length) {
+    const corrCard = document.createElement("div");
+    corrCard.className = "doc-preview-card";
+    const rowsHtml = data.corrections
+      .map(
+        (c, i) =>
+          `<tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td style="color:#b91c1c;text-decoration:line-through;">${escapeHtml(c.original)}</td>
+            <td style="color:#047857;font-weight:700;">${escapeHtml(c.corrected)}</td>
+            <td>${escapeHtml(c.error_type)}</td>
+            <td>${escapeHtml(c.evidence)}</td>
+          </tr>`
+      )
+      .join("");
+    corrCard.innerHTML = `
+      <div class="doc-preview-hdr">
+        <strong>តារាងផ្ទៀងផ្ទាត់ភស្តុតាងពាក្យខុស-ត្រូវ (${data.corrections.length} ចំណុច)</strong>
+      </div>
+      <div style="padding:10px 12px;overflow-x:auto;">
+        <table class="stage-table">
+          <thead><tr><th>#</th><th>ពាក្យ/ឃ្លាដើម</th><th>កំណែត្រឹមត្រូវ</th><th>ប្រភេទ</th><th>ភស្តុតាងយោង (ជួនណាត/វេយ្យាករណ៍)</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    box.appendChild(corrCard);
+  }
+
+  // Separate Teacher Answer Key Card for 3-Part Exam Generator!
+  if (data.answer_key_text && data.answer_key_text.trim()) {
+    const ansCard = document.createElement("div");
+    ansCard.className = "doc-preview-card";
+    ansCard.innerHTML = `
+      <div class="doc-preview-hdr">
+        <strong>កំណែចម្លើយលម្អិត (ពហុចម្លើយ + អនុវត្តខ្លី/វែង + ករណីសិក្សា ៥ ជំហាន)</strong>
+        <button type="button" class="btn-action-sm alt" id="btn-cp-ans">ចម្លងកំណែចម្លើយ</button>
+      </div>
+      <div class="doc-preview-body">${escapeHtml(data.answer_key_text)}</div>
+    `;
+    ansCard.querySelector("#btn-cp-ans").addEventListener("click", (ev) => copyTextFeedback(ev.target, data.answer_key_text));
+    box.appendChild(ansCard);
+  }
+
+  if (data.highlights && data.highlights.length) {
+    const hlCard = document.createElement("div");
+    hlCard.className = "doc-preview-card";
+    hlCard.innerHTML = `
+      <div class="doc-preview-hdr"><strong>ចំណុចគន្លឹះសង្ខេប</strong></div>
+      <div class="doc-preview-body">${data.highlights.map((h) => "• " + escapeHtml(h)).join("\n")}</div>
+    `;
+    box.appendChild(hlCard);
+  }
+}
+
+function showResult(report) {
+  setLoading(false);
+  $("rich-result-area").classList.add("hidden");
+  $("result-area").classList.remove("hidden");
+  setDownloadLink(report.download_url, report.filename);
+
+  $("result-summary").textContent = report.summary_km;
+  $("preview-subtitle").textContent = `ឯកសាររួចរាល់៖ ${report.filename}`;
+
+  const warnBox = $("result-warnings");
+  if (report.warnings && report.warnings.length > 0) {
+    warnBox.textContent = report.warnings.join(" ");
+    warnBox.classList.remove("hidden");
+  } else {
+    warnBox.classList.add("hidden");
+  }
+
+  $("result-stats").innerHTML = `
+    <div class="stat-chip"><div class="stat-val">${report.pages_processed}</div><div class="stat-lbl">ទំព័រ/ស្លាយ</div></div>
+    <div class="stat-chip"><div class="stat-val">${report.tables_preserved}</div><div class="stat-lbl">តារាង</div></div>
+    <div class="stat-chip"><div class="stat-val">${report.images_preserved}</div><div class="stat-lbl">រូបភាព/Visual</div></div>
+    <div class="stat-chip"><div class="stat-val">${Math.round(report.khmer_quality_score * 100)}%</div><div class="stat-lbl">គុណភាពអក្សរខ្មែរ</div></div>
+  `;
+
+  state.previewSlides = report.preview_slides || [];
+  state.currentSlideIdx = 0;
+  renderCurrentSlide();
+}
+
+function bindSlideControls() {
+  $("btn-prev-slide").addEventListener("click", () => {
+    if (state.currentSlideIdx > 0) {
+      state.currentSlideIdx--;
+      renderCurrentSlide();
+    }
+  });
+  $("btn-next-slide").addEventListener("click", () => {
+    if (state.currentSlideIdx < state.previewSlides.length - 1) {
+      state.currentSlideIdx++;
+      renderCurrentSlide();
+    }
+  });
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderCurrentSlide() {
+  const stage = $("slide-stage");
+  if (!state.previewSlides.length) {
+    stage.innerHTML = "<p>គ្មានទិន្នន័យមើលជាមុនទេ។</p>";
+    return;
+  }
+  const s = state.previewSlides[state.currentSlideIdx];
+  $("slide-counter").textContent = `${state.currentSlideIdx + 1} / ${state.previewSlides.length}`;
+  stage.className = "slide-stage" + (s.layout_type === "cover" ? " cover" : "");
+
+  let bodyHtml = "";
+  if (s.workflow_steps && s.workflow_steps.length) {
+    bodyHtml += `<div class="stage-workflow">${s.workflow_steps
+      .map((st, idx) => `<div class="wf-step"><strong>${idx + 1}. ${escapeHtml(st.title)}</strong><span>${escapeHtml(st.description)}</span></div>`)
+      .join("")}</div>`;
+  } else if (s.flowchart_nodes && s.flowchart_nodes.length) {
+    bodyHtml += `<div class="stage-workflow">${s.flowchart_nodes
+      .map((nd) => `<div class="wf-step"><strong>[${escapeHtml(nd.node_type.toUpperCase())}] ${escapeHtml(nd.label)}</strong></div>`)
+      .join("")}</div>`;
+  } else if (s.comparison_columns && s.comparison_columns.length) {
+    bodyHtml += `<div class="stage-workflow">${s.comparison_columns
+      .map((col) => `<div class="wf-step"><strong>${escapeHtml(col.title)}</strong>${col.points.map((p) => `<div>• ${escapeHtml(p)}</div>`).join("")}</div>`)
+      .join("")}</div>`;
+  } else if (s.table && (s.table.headers?.length || s.table.rows?.length)) {
+    const hdr = s.table.headers?.length ? `<thead><tr>${s.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>` : "";
+    const rows = (s.table.rows || []).map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("");
+    bodyHtml += `<table class="stage-table">${hdr}<tbody>${rows}</tbody></table>`;
+  } else if (s.chart && s.chart.categories?.length) {
+    const maxV = Math.max(...s.chart.values, 1);
+    bodyHtml += `<div class="stack" style="gap:6px;margin-top:8px;">${s.chart.categories
+      .map((cat, i) => {
+        const val = s.chart.values[i] || 0;
+        const pct = Math.round((val / maxV) * 100);
+        return `<div style="font-size:0.78rem;"><div>${escapeHtml(cat)} — <strong>${val}</strong></div><div style="height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:#0f2342;"></div></div></div>`;
+      })
+      .join("")}</div>`;
+  } else if (s.layout_type === "kpi_cards" && s.bullets && s.bullets.length) {
+    const kh = ["ក", "ខ", "គ", "ឃ", "ង"];
+    bodyHtml += `<div class="stage-workflow">${s.bullets
+      .slice(0, 5)
+      .map((b, i) => `<div class="wf-step" style="border:1.5px dashed #0d7a86;text-align:center;"><div>${escapeHtml(b)}</div><div style="margin-top:6px;display:inline-block;padding:2px 10px;border-radius:999px;background:#0a2a72;color:#fff;font-weight:700;">${kh[i % 5]}</div></div>`)
+      .join("")}</div>`;
+  } else if (s.bullets && s.bullets.length) {
+    bodyHtml += `<ul class="stage-bullets">${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>`;
+  }
+
+  const animBadge = s.has_animation ? `<span class="stage-badge" style="background:#059669;margin-left:6px;">ANIMATED</span>` : "";
+  stage.innerHTML = `
+    <div>
+      <span class="stage-badge">${escapeHtml(s.layout_type || "slide").toUpperCase()}</span>${animBadge}
+      <div class="stage-title">${escapeHtml(s.title)}</div>
+      ${s.subtitle ? `<div class="stage-sub">${escapeHtml(s.subtitle)}</div>` : ""}
+      ${bodyHtml}
+    </div>
+    ${s.callout_text ? `<div style="margin-top:10px;padding:6px 10px;border-radius:8px;background:#fefce8;border:1px solid #fde68a;color:#854d0e;font-size:0.78rem;">${escapeHtml(s.callout_text)}</div>` : ""}
+  `;
+
+  const noteBox = $("speaker-note-box");
+  if (s.teacher_note) {
+    noteBox.textContent = "កំណត់ចំណាំអ្នកបង្រៀន/អ្នកបង្ហាញ៖ " + s.teacher_note;
+    noteBox.classList.remove("hidden");
+  } else {
+    noteBox.classList.add("hidden");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", init);
