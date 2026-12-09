@@ -140,7 +140,7 @@ def _export_email_docx(
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if (justify and len(txt.strip()) >= 60) else WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.space_after = Pt(after)
         p.paragraph_format.line_spacing = 1.42
-        clean = prepare_khmer_for_office(txt, segment_words=justify) if is_km else txt
+        clean = prepare_khmer_for_office(txt, segment_words=(not heading)) if is_km else txt
         r = p.add_run(clean)
         if is_km:
             set_docx_khmer_font(r, FONT_KHMER_HEADING if heading else FONT_KHMER_BODY, size_pt=size, bold=(bold if not heading else False), color_rgb=rgb)

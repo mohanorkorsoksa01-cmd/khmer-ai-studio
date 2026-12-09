@@ -281,7 +281,7 @@ def _add_styled_para(
     p.paragraph_format.space_before = Pt(space_before)
     p.paragraph_format.space_after = Pt(space_after)
     p.paragraph_format.line_spacing = line_spacing
-    clean = prepare_khmer_for_office(text, segment_words=(align == WD_ALIGN_PARAGRAPH.JUSTIFY)) if is_khmer else text.strip()
+    clean = prepare_khmer_for_office(text, segment_words=(not is_heading)) if is_khmer else text.strip()
     run = p.add_run(clean)
     if is_khmer:
         set_docx_khmer_font(

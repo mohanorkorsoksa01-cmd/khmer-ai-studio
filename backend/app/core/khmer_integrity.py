@@ -246,10 +246,46 @@ def normalize_khmer(text: str, repair_pdf_visual_order: bool = True) -> str:
 
     s = _KHMER_CLUSTER_RE.sub(_normalize_cluster, s)
     s = re.sub(r"\u17D2(?![\u1780-\u17A2])", "", s)
-    # Remove impossible floating dependent vowels/signs after space
-    s = re.sub(r"(?<=[\s])[\u17B6-\u17D3\u17DD]+", "", s)
+    # Remove impossible floating dependent vowels/signs at start of text, after space, or after opening quotes/brackets
+    s = re.sub(r"(?:^|(?<=[\s«(\[\"'—–\-]))[\u17B6-\u17D3\u17DD]+", "", s)
     s = re.sub(r"[ \t]{2,}", " ", s)
     return s
+
+
+# Deterministic Khmer Syllable Regex (keeps consonant + coengs + vowel + coda consonant intact!)
+# Prevents breaking words mid-syllable (e.g., never splits 'ប្រាស់' into 'ប្រា'+'ស់' or 'ច្បាប់' into 'ច្បា'+'ប់')
+_KHMER_SYLLABLE_RE = re.compile(
+    r"[\u1780-\u17B3]"                                     # Base consonant / independent vowel
+    r"(?:\u17D2[\u1780-\u17A2])*"                          # 0+ subscript coengs
+    r"[\u17B6-\u17D1\u17D3\u17DD]*"                        # Dependent vowels & signs
+    r"(?:[\u1780-\u17A2][\u17CB\u17CD\u17CE\u17CF\u17D0\u17D1]?"  # Optional final coda consonant (e.g., ស់, ប់, ក់, ន៍, ង, ម)
+    r"(?![\u17B6-\u17C5\u17D2]))?"                         # ...only if NOT followed by its own vowel or coeng!
+)
+
+
+def _segment_khmer_syllables_zwsp(line: str) -> str:
+    """
+    Zero-dependency Khmer syllable-boundary ZWSP inserter for MS Word & PowerPoint.
+    Guarantees razor-sharp justified Khmer margins (`w:jc w:val="both"`) with ZERO giant
+    stretched spaces and ZERO broken coengs/syllables even when `khmernltk` is not installed!
+    """
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if "\u1780" <= ch <= "\u17B3":
+            m = _KHMER_SYLLABLE_RE.match(line, i)
+            if m:
+                tok = m.group(0)
+                out.append(tok)
+                i = m.end()
+                if i < n and "\u1780" <= line[i] <= "\u17B3":
+                    out.append(ZWSP)
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def insert_khmer_zwsp(text: str) -> str:
@@ -281,7 +317,8 @@ def insert_khmer_zwsp(text: str) -> str:
                 continue
             except Exception:
                 pass
-        out_lines.append(line)
+        # Deterministic syllable-safe ZWSP fallback so MS Word NEVER creates huge justified gaps!
+        out_lines.append(_segment_khmer_syllables_zwsp(line))
     return "\n".join(out_lines)
 
 

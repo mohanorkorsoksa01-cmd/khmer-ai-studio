@@ -336,8 +336,8 @@ class AIClient:
                     if system_prompt:
                         messages.append({"role": "system", "content": system_prompt})
                     messages.append({"role": "user", "content": safe_prompt})
-                    payload = {"model": model, "messages": messages, "temperature": 0.2}
-                    for attempt in range(2):
+                    payload = {"model": model, "messages": messages, "temperature": 0.25}
+                    for attempt in range(3):
                         resp = await client.post(base_url, json=payload)
                         if resp.status_code == 200:
                             data = resp.json()
@@ -353,7 +353,7 @@ class AIClient:
                             )
                             return None
                         if resp.status_code in (429, 500, 502, 503, 504):
-                            await asyncio.sleep(1.5 * (attempt + 1))
+                            await asyncio.sleep(1.8 * (attempt + 1))
                             continue
                         break
                     return None
