@@ -29,6 +29,7 @@ Engineered to meet the highest Cambodian academic, legal, audit, and official st
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -331,6 +332,9 @@ async def run_khmer_editor_or_summarizer(
     custom_prompt: str = "",
     doc_category: str = "auto",  # "auto" | "report" | "book" | "law_statute" | "audit_policy"
     exam_parts: str = "mcq,applied,case_study",  # Teacher selects ANY combination!
+    mcq_count: int = 10,          # 1..200 (supports 100+ questions smoothly via parallel batching!)
+    applied_count: int = 4,       # 1..60
+    case_study_count: int = 1,    # 1..15
     exam_difficulty: str = "medium_very_hard",
     applied_types: str = "lesson,compare,analyze,explain",
     uploaded_bytes: Optional[bytes] = None,
@@ -554,27 +558,27 @@ async def run_khmer_editor_or_summarizer(
         }
 
     # -------------------------------------------------------------------------
-    # ACTION 4: Modular Selective Exam Studio (Teacher picks ANY 1, 2, or all 3 parts!)
-    #   - `mcq`: Medium & VERY HARD MCQs (Bloom's L3–L6) + Answer Key
-    #   - `applied`: Applied Questions (Lesson, Compare, Analyze, Explain) + Answer Key
-    #   - `case_study`: Case Study + Full 5-Step Model Answer (5–6+ Issues)
+    # ACTION 4: Modular Selective Exam Studio with Custom Question Counts & Parallel Batching!
+    #   - Teacher picks ANY 1, 2, or all 3 parts AND exact question count per part
+    #     (e.g., 10, 30, 50, or 100 MCQs + full explanations -> fast Word .docx export!)
     # -------------------------------------------------------------------------
     cleaned_src = clean_extracted_khmer_document(raw_content)
     selected_parts = [p.strip() for p in (exam_parts or "mcq,applied,case_study").split(",") if p.strip() in ("mcq", "applied", "case_study")]
     if not selected_parts:
         selected_parts = ["mcq", "applied", "case_study"]
 
+    eff_mcq = max(1, min(int(mcq_count or 10), 200))
+    eff_applied = max(1, min(int(applied_count or 4), 60))
+    eff_case = max(1, min(int(case_study_count or 1), 15))
+
     part_names_km = {
-        "mcq": "សំណួរពហុចម្លើយ",
-        "applied": "សំណួរអនុវត្ត",
-        "case_study": "ករណីសិក្សា ៥ ជំហាន",
+        "mcq": f"សំណួរពហុចម្លើយ ({_to_kh_num(eff_mcq)} សំណួរ)",
+        "applied": f"សំណួរអនុវត្ត ({_to_kh_num(eff_applied)} សំណួរ)",
+        "case_study": f"ករណីសិក្សា ៥ ជំហាន ({_to_kh_num(eff_case)} ករណី)",
     }
     selected_label_km = " + ".join(part_names_km[p] for p in selected_parts)
     exam_lang = "English (University Law/Academic Standard)" if target_language == "en" else "Formal Cambodian Khmer (ស្តង់ដារសាកលវិទ្យាល័យ និងនីតិសាស្ត្រកម្ពុជា)"
     exam_title = f"វិញ្ញាសាប្រឡង ({selected_label_km}) + កំណែចម្លើយលម្អិត"
-    exam_sheet_text = ""
-    answer_key_text = ""
-    highlights = []
 
     diff_desc = (
         "MEDIUM (កម្រិតមធ្យម — 40%) AND VERY HARD / CHALLENGING (កម្រិតលំបាកខ្លាំងមែនទែន — 60%, Bloom's Analysis/Evaluation, subtle legal/technical nuances, tricky plausible distractors — ZERO easy/obvious questions!)"
@@ -582,88 +586,72 @@ async def run_khmer_editor_or_summarizer(
         else "Balanced University Standard (កម្រិតមធ្យម និងលំបាក)"
     )
     req_applied = [t.strip() for t in (applied_types or "lesson,compare,analyze,explain").split(",") if t.strip()]
-    applied_labels_map = {
-        "lesson": "សំណួរបែបមេរៀន (Lesson Knowledge & Direct Application — សំណួរខ្លី-ចម្លើយខ្លីចំគោលដៅ)",
-        "compare": "សំណួរប្រៀបធៀប (Comparative Analysis — ប្រៀបធៀបភាពដូចគ្នា និងភាពខុសគ្នារវាងគោលគំនិត/មាត្រាពីរ)",
-        "analyze": "សំណួរវិភាគស៊ីជម្រៅ (Deep Critical Analysis — វិភាគមូលហេតុ ផលប៉ះពាល់ ឬលក្ខខណ្ឌអនុវត្ត)",
-        "explain": "សំណួរបកស្រាយពន្យល់លម្អិត (Detailed Explanatory Essay — បកស្រាយពន្យល់វែងដោយមានអំណះអំណាង និងឧទាហរណ៍)",
-    }
-    applied_block = "\n   - ".join(applied_labels_map[k] for k in req_applied if k in applied_labels_map) or "\n   - ".join(applied_labels_map.values())
-    teacher_prompt_block = (
-        f"\nMANDATORY TEACHER CUSTOM INSTRUCTIONS (OBEY 100% EXACTLY):\n{custom_prompt.strip()}\n"
-        if custom_prompt and custom_prompt.strip()
-        else ""
-    )
+    if not req_applied:
+        req_applied = ["lesson", "compare", "analyze", "explain"]
 
-    # Build dynamic section instructions for ONLY the parts the teacher selected!
-    dynamic_parts_prompt: list[str] = []
-    sec_num = 1
+    exam_blocks: list[str] = []
+    ans_blocks: list[str] = []
+    highlights: list[str] = []
+    part_idx = 1
+
+    if custom_prompt and custom_prompt.strip():
+        exam_blocks.append(f"(កំណត់សម្គាល់តាមបញ្ជាគ្រូ៖ {custom_prompt.strip()})")
+
     if "mcq" in selected_parts:
-        dynamic_parts_prompt.append(
-            f"• ផ្នែកទី {sec_num}៖ សំណួរពហុចម្លើយ (Multiple Choice — 8 to 12 rigorous questions with options ក, ខ, គ, ឃ; explicitly tag each question [កម្រិតមធ្យម] or [កម្រិតលំបាកខ្លាំង]; use realistic scenario traps and subtle distinctions!) -> In `answer_key`, give exact correct letter + precise explanation referencing the lesson."
-        )
-        sec_num += 1
-    if "applied" in selected_parts:
-        dynamic_parts_prompt.append(
-            f"• ផ្នែកទី {sec_num}៖ សំណួរអនុវត្ត (Applied Questions covering ALL requested sub-types):\n"
-            f"   - {applied_block}\n"
-            "   -> In `answer_key`, provide complete, structured model answers for EVERY question (concise for Lesson, comparative table/points for Compare, deep reasoning for Analyze & Detailed Explanation)."
-        )
-        sec_num += 1
-    if "case_study" in selected_parts:
-        dynamic_parts_prompt.append(
-            f"• ផ្នែកទី {sec_num}៖ ករណីសិក្សា (Realistic, complex multi-fact Case Study scenario grounded directly in the lesson!):\n"
-            "   -> In `answer_key`, the model answer MUST strictly follow ALL 5 MANDATORY SECTIONS:\n"
-            "      ១. សង្ខេបអង្គហេតុ (Summary of Facts)\n"
-            "      ២. វិភាគអង្គហេតុ (Deep Analysis of Facts)\n"
-            "      ៣. កំណត់ចំណុចវិវាទ (Identify AT LEAST 5 to 6 distinct legal/analytical issues: ចំណុចវិវាទទី ១ ដល់ទី ៦!)\n"
-            "      ៤. ដោះស្រាយចំណុចវិវាទ (Detailed step-by-step resolution of EACH of the 5–6 issues separately referencing the lesson!)\n"
-            "      ៥. សេចក្តីសន្និដ្ឋាន (Conclusion presenting clear strategic Options / ជម្រើស និងដំណោះស្រាយជាក់ស្តែង!)"
-        )
-
-    if ai.has_live_ai():
-        sys_p = (
-            f"You are a Senior Cambodian University Law, Economics & Audit Professor designing a rigorous formal exam in {exam_lang}.\n"
-            "STRICT ZERO-HALLUCINATION RULE: Ground 100% of EVERY question, legal article, definition, and answer STRICTLY in the teacher's uploaded Lesson Material! NEVER invent fake articles or facts contradicting the lesson.\n"
-            "STRICT SECTION SELECTION RULE: Generate ONLY the requested exam parts listed below (do NOT add unselected parts!).\n"
-            f"MCQ DIFFICULTY REQUIREMENT: {diff_desc}\n"
-            f"{teacher_prompt_block}"
-            "REQUIRED EXAM PARTS IN BOTH `exam_sheet` (questions for students) AND `answer_key` (complete teacher model answers):\n"
-            + "\n".join(dynamic_parts_prompt)
-            + '\nReturn STRICT JSON ONLY: {"title":"...","exam_sheet":"...","answer_key":"...","highlights":["..."]}'
-        )
-        raw = await ai.generate_text(
-            f"Generate the requested Formal Exam Paper ({selected_label_km}) + Full Teacher Answer Key strictly from this Lesson Material:\n\n{cleaned_src[:7200]}",
-            system_prompt=sys_p,
-            expect_json=True,
-            timeout_sec=75.0,
-        )
-        if raw:
-            p = _extract_json(raw)
-            if p and p.get("exam_sheet") and p.get("answer_key"):
-                exam_title = normalize_khmer(str(p.get("title") or exam_title), False)
-                exam_sheet_text = normalize_khmer(str(p["exam_sheet"]), False)
-                answer_key_text = normalize_khmer(str(p["answer_key"]), False)
-                highlights = [normalize_khmer(str(x), False) for x in (p.get("highlights") or []) if str(x).strip()]
-
-    if not exam_sheet_text:
-        exam_sheet_text, answer_key_text = _build_fallback_modular_exam(
-            cleaned_src or "ប្រធានបទមេរៀន",
-            selected_parts=selected_parts,
-            applied_types=req_applied,
+        p_kh = _to_kh_num(part_idx)
+        q_blk, a_blk = await _generate_mcq_part_batched(
+            ai=ai,
+            lesson_text=cleaned_src or "ប្រធានបទមេរៀន",
+            count=eff_mcq,
+            part_kh=p_kh,
+            exam_lang=exam_lang,
+            diff_desc=diff_desc,
             custom_prompt=custom_prompt,
         )
-        highlights = []
-        if "mcq" in selected_parts:
-            highlights.append("សំណួរពហុចម្លើយ (កម្រិតមធ្យម & លំបាកខ្លាំង — ក ខ គ ឃ) ភ្ជាប់ចម្លើយត្រឹមត្រូវ និងមូលហេតុ")
-        if "applied" in selected_parts:
-            highlights.append("សំណួរអនុវត្តតាមប្រភេទដែលគ្រូជ្រើសរើស (មេរៀន, ប្រៀបធៀប, វិភាគ, បកស្រាយពន្យល់) ភ្ជាប់ចម្លើយលម្អិត")
-        if "case_study" in selected_parts:
-            highlights.append("ករណីសិក្សា ៥ ជំហានពេញលេញ (សង្ខេបអង្គហេតុ, វិភាគអង្គហេតុ, កំណត់ចំណុចវិវាទ ៦ ចំណុច, ដោះស្រាយលម្អិត, សន្និដ្ឋានផ្តល់ជម្រើស-ដំណោះស្រាយ)")
-        if custom_prompt and custom_prompt.strip():
-            highlights.append(f"បញ្ជាបន្ថែមរបស់គ្រូដែលបានភ្ជាប់៖ {truncate_khmer_clean(custom_prompt.strip(), 110)}")
+        exam_blocks.append(q_blk)
+        ans_blocks.append(a_blk)
+        highlights.append(f"ផ្នែកទី {p_kh}៖ សំណួរពហុចម្លើយចំនួន {_to_kh_num(eff_mcq)} សំណួរ (កម្រិតមធ្យម & លំបាកខ្លាំង — ក ខ គ ឃ) + កំណែចម្លើយភ្ជាប់ការពន្យល់គ្រប់សំណួរ")
+        part_idx += 1
+
+    if "applied" in selected_parts:
+        p_kh = _to_kh_num(part_idx)
+        q_blk, a_blk = await _generate_applied_part_batched(
+            ai=ai,
+            lesson_text=cleaned_src or "ប្រធានបទមេរៀន",
+            count=eff_applied,
+            part_kh=p_kh,
+            applied_types=req_applied,
+            exam_lang=exam_lang,
+            custom_prompt=custom_prompt,
+        )
+        exam_blocks.append(q_blk)
+        ans_blocks.append(a_blk)
+        highlights.append(f"ផ្នែកទី {p_kh}៖ សំណួរអនុវត្តចំនួន {_to_kh_num(eff_applied)} សំណួរ (មេរៀន, ប្រៀបធៀប, វិភាគ, បកស្រាយពន្យល់) + កំណែចម្លើយលម្អិត")
+        part_idx += 1
+
+    if "case_study" in selected_parts:
+        p_kh = _to_kh_num(part_idx)
+        q_blk, a_blk = await _generate_case_study_part_batched(
+            ai=ai,
+            lesson_text=cleaned_src or "ប្រធានបទមេរៀន",
+            count=eff_case,
+            part_kh=p_kh,
+            exam_lang=exam_lang,
+            custom_prompt=custom_prompt,
+        )
+        exam_blocks.append(q_blk)
+        ans_blocks.append(a_blk)
+        highlights.append(f"ផ្នែកទី {p_kh}៖ ករណីសិក្សាចំនួន {_to_kh_num(eff_case)} ករណី + កំណែចម្លើយ ៥ ជំហានពេញលេញ (៦ ចំណុចវិវាទ + ជម្រើស-ដំណោះស្រាយ)")
+        part_idx += 1
+
+    if custom_prompt and custom_prompt.strip():
+        highlights.append(f"បញ្ជាបន្ថែមរបស់គ្រូដែលបានភ្ជាប់៖ {truncate_khmer_clean(custom_prompt.strip(), 110)}")
+
+    exam_sheet_text = "\n\n".join(exam_blocks)
+    answer_key_text = "\n\n".join(ans_blocks)
 
     fname, dl_url = _save_rich_docx(exam_title, exam_sheet_text, highlights, answer_key_text=answer_key_text)
+    total_q = (eff_mcq if "mcq" in selected_parts else 0) + (eff_applied if "applied" in selected_parts else 0) + (eff_case if "case_study" in selected_parts else 0)
     return {
         "action": act,
         "title": exam_title,
@@ -674,7 +662,8 @@ async def run_khmer_editor_or_summarizer(
         "filename": fname,
         "download_url": dl_url,
         "ocr_pages": ocr_pages,
-        "summary_km": f"បានបង្កើតវិញ្ញាសាប្រឡង ({selected_label_km}) + កំណែចម្លើយលម្អិតជា Word (.docx) ស្មើគែមក្រដាសល្អ រួចរាល់!",
+        "total_questions": total_q,
+        "summary_km": f"បានបង្កើតវិញ្ញាសាប្រឡងសរុប {_to_kh_num(total_q)} សំណួរ/ករណី ({selected_label_km}) + កំណែចម្លើយលម្អិតជាឯកសារ Word (.docx) ស្មើគែមក្រដាសល្អ រួចរាល់!",
     }
 
 
@@ -856,123 +845,355 @@ def _build_structured_local_summary(
     return title_out, "\n\n".join(sections), highlights
 
 
-def _build_fallback_modular_exam(
+def _to_kh_num(n: int) -> str:
+    return str(n).translate(str.maketrans("0123456789", "០១២៣៤៥៦៧៨៩"))
+
+
+def _extract_lesson_fact_pool(lesson_text: str) -> tuple[str, list[str]]:
+    """Extract clean, deduplicated substantive sentences/clauses across the ENTIRE lesson material."""
+    raw_lines = [ln.strip() for ln in (lesson_text or "").splitlines() if len(ln.strip()) >= 10]
+    topic = truncate_khmer_clean(raw_lines[0], 95) if raw_lines else "ប្រធានបទមេរៀន"
+    facts: list[str] = []
+    seen: set[str] = set()
+    for ln in raw_lines:
+        # Split long paragraphs into individual Khmer/English sentences so even short lessons yield rich unique facts
+        for seg in re.split(r"(?<=[។?!.])\s+|\n+", ln):
+            s = seg.strip()
+            if len(s) >= 16 and s[:55] not in seen:
+                seen.add(s[:55])
+                facts.append(truncate_khmer_clean(s, 170))
+    if not facts:
+        facts = [
+            f"គោលការណ៍គ្រឹះ និងបទប្បញ្ញត្តិស្នូលនៃ {topic}",
+            f"នីតិវិធីអនុវត្ត និងលក្ខខណ្ឌគតិយុត្តក្នុង {topic}",
+            f"ការការពារសិទ្ធិ កាតព្វកិច្ចភាគី និងយន្តការដោះស្រាយវិវាទក្នុង {topic}",
+            f"ប្រព័ន្ធត្រួតពិនិត្យផ្ទៃក្នុង អនុលោមភាព និងការទទួលខុសត្រូវក្នុង {topic}",
+        ]
+    return topic, facts
+
+
+def _slice_lesson_for_batch(lesson_text: str, batch_idx: int, total_batches: int, max_chars: int = 4600) -> str:
+    """Give each parallel AI batch a distinct stratified slice of the lesson so 100 questions cover the ENTIRE book with zero duplicates!"""
+    if not lesson_text or len(lesson_text) <= max_chars or total_batches <= 1:
+        return (lesson_text or "")[:max_chars]
+    total_len = len(lesson_text)
+    span = max(max_chars, total_len // total_batches)
+    start = int((total_len - min(span, total_len)) * (batch_idx / max(total_batches - 1, 1)))
+    return lesson_text[start : start + max_chars]
+
+
+def _build_local_mcq_batch(lesson_text: str, start_num: int, count: int) -> tuple[str, str]:
+    """Generate EXACTLY `count` numbered MCQs (start_num..start_num+count-1) grounded in lesson facts."""
+    topic, facts = _extract_lesson_fact_pool(lesson_text)
+    q_lines: list[str] = []
+    a_lines: list[str] = []
+
+    for offset in range(count):
+        qno = start_num + offset
+        qkh = _to_kh_num(qno)
+        fact = facts[(qno - 1) % len(facts)]
+        style = (qno - 1) % 6
+        if style == 0:
+            q_lines.append(
+                f"{qkh}. [កម្រិតមធ្យម] យោងតាមខ្លឹមសារមេរៀន «{topic}» តើសេចក្តីថ្លែងការណ៍ណាមួយត្រឹមត្រូវបំផុត?\n"
+                f"   ក. {fact}\n"
+                "   ខ. ការអនុវត្តអាចរំលងលក្ខខណ្ឌទម្រង់ និងភស្តុតាងគាំទ្រទាំងស្រុង\n"
+                "   គ. គ្មានកាតព្វកិច្ចគតិយុត្ត ឬការទទួលខុសត្រូវចំពោះភាគីពាក់ព័ន្ធឡើយ\n"
+                "   ឃ. អាចសម្រេចដោយឯកតោភាគីផ្ទុយពីគោលការណ៍ក្នុងមេរៀន"
+            )
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ក) [កម្រិតមធ្យម] — ផ្អែកដោយផ្ទាល់លើខ្លឹមសារមេរៀន៖ «{fact}»។")
+        elif style == 1:
+            q_lines.append(
+                f"{qkh}. [កម្រិតមធ្យម] ក្នុងក្របខ័ណ្ឌ «{topic}» តើលក្ខខណ្ឌគន្លឹះណាមួយធានាសុពលភាព និងអនុលោមភាពនៃការអនុវត្ត?\n"
+                "   ក. ការអនុវត្តតាមទម្លាប់ផ្ទាល់មាត់ដោយមិនចាំបាច់មានឯកសារគាំទ្រ\n"
+                f"   ខ. ការគោរព និងអនុវត្តពេញលេញតាមខ្លឹមសារ៖ {fact}\n"
+                "   គ. ការរំលងដំណាក់កាលផ្ទៀងផ្ទាត់ដើម្បីសន្សំពេលវេលា\n"
+                "   ឃ. ការផ្អាកកាតព្វកិច្ចរាយការណ៍ និងតម្លាភាព"
+            )
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ខ) [កម្រិតមធ្យម] — សុពលភាព និងអនុលោមភាពទាមទារឱ្យអនុវត្តត្រឹមត្រូវតាម៖ «{fact}»។")
+        elif style == 2:
+            q_lines.append(
+                f"{qkh}. [កម្រិតលំបាកខ្លាំង] ប្រសិនបើភាគីមួយអនុវត្តផ្ទុយពីគោលការណ៍ «{truncate_khmer_clean(fact, 110)}» ដោយខ្វះលក្ខខណ្ឌសារធាតុ ឬសមត្ថភាពស្របច្បាប់ តើផលវិបាកគតិយុត្តនឹងទៅជាយ៉ាងណា?\n"
+                "   ក. កិច្ចប្រតិបត្តិការមានអានុភាពពេញលេញដោយស្វ័យប្រវត្តិប្រឆាំងតតិយជន\n"
+                "   ខ. ភាគីបំពានទទួលបានអាទិភាពខ្ពស់ជាងភាគីសុចរិត\n"
+                "   គ. អាចត្រូវបានចាត់ទុកជាមោឃៈ ឬមិនអាចតតាំងប្រឆាំងតតិយជនបានឡើយ និងត្រូវផ្ទៀងផ្ទាត់ការទទួលខុសត្រូវឡើងវិញ\n"
+                "   ឃ. ស្ថាប័នត្រួតពិនិត្យគ្មានសិទ្ធិស្នើសុំកែតម្រូវឡើយ"
+            )
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (គ) [កម្រិតលំបាកខ្លាំង] — កង្វះលក្ខខណ្ឌសារធាតុ ឬការបំពានគោលការណ៍មេរៀនធ្វើឱ្យបាត់បង់អានុភាពតតាំងតតិយជន និងអាចមោឃៈ។")
+        elif style == 3:
+            q_lines.append(
+                f"{qkh}. [កម្រិតលំបាកខ្លាំង] នៅពេលមានវិវាទពាក់ព័ន្ធនឹង «{truncate_khmer_clean(fact, 100)}» ហើយមានភាពផ្ទុយគ្នារវាងកិច្ចព្រមព្រៀងឯកជន និងបទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈ តើត្រូវដោះស្រាយយ៉ាងណា?\n"
+                "   ក. អនុវត្តតាមកិច្ចព្រមព្រៀងឯកជនជានិច្ចដោយមិនគិតពីច្បាប់\n"
+                "   ខ. បទប្បញ្ញត្តិច្បាប់សណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាង ហើយខដែលផ្ទុយត្រូវទុកជាមោឃៈ\n"
+                "   គ. ផ្អាកការអនុវត្តទាំងស្រុងដោយគ្មានយន្តការដោះស្រាយ\n"
+                "   ឃ. ផ្តល់អាទិភាពដល់ភាគីដែលចុះហត្ថលេខាក្រោយគេ"
+            )
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ខ) [កម្រិតលំបាកខ្លាំង] — បទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាងកិច្ចព្រមព្រៀងឯកជនដែលផ្ទុយច្បាប់។")
+        elif style == 4:
+            q_lines.append(
+                f"{qkh}. [កម្រិតលំបាកខ្លាំង] ដើម្បីបង្ការហានិភ័យវិវាទ និងការពារសិទ្ធិភាគីសុចរិតក្នុងករណី «{truncate_khmer_clean(fact, 100)}» តើវិធានការណាមួយមានប្រសិទ្ធភាពខ្ពស់បំផុត?\n"
+                "   ក. ប្រគល់សិទ្ធិរៀបចំ ត្រួតពិនិត្យ និងអនុម័តឱ្យបុគ្គលតែម្នាក់\n"
+                "   ខ. ពឹងផ្អែកតែលើការធានាផ្ទាល់មាត់ដោយគ្មានការផ្ទៀងផ្ទាត់\n"
+                "   គ. ពន្យារពេលរក្សាទុកឯកសារភស្តុតាងរហូតដល់មានបណ្តឹង\n"
+                "   ឃ. បំពេញនីតិវិធីតម្កល់/ផ្សព្វផ្សាយឱ្យត្រឹមត្រូវ បំបែកភារកិច្ចត្រួតពិនិត្យ និងរក្សាភស្តុតាងជាប្រព័ន្ធ"
+            )
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ឃ) [កម្រិតលំបាកខ្លាំង] — ការបំបែកភារកិច្ច ការបំពេញនីតិវិធីតម្កល់/ផ្សព្វផ្សាយ និងការរក្សាភស្តុតាងជាប្រព័ន្ធជាយន្តការបង្ការហានិភ័យស្នូល។")
+        else:
+            q_lines.append(
+                f"{qkh}. [កម្រិតលំបាកខ្លាំង] ចំណុចណាមួយខាងក្រោម **មិនមែន** ជាគោលការណ៍ត្រឹមត្រូវក្នុង «{topic}» (យោង៖ {truncate_khmer_clean(fact, 90)})?\n"
+                "   ក. ការផ្ទៀងផ្ទាត់លក្ខខណ្ឌទម្រង់ និងសារធាតុមុនការអនុម័ត\n"
+                "   ខ. ការធានាតម្លាភាព គណនេយ្យភាព និងការការពារសិទ្ធិភាគីសុចរិត\n"
+                "   គ. ការអនុញ្ញាតឱ្យរំលងនីតិវិធីច្បាប់ និងលាក់បាំងភស្តុតាងសំខាន់ៗពីស្ថាប័នត្រួតពិនិត្យ\n"
+                "   ឃ. ការអនុវត្តតាមបទប្បញ្ញត្តិ និងលក្ខខណ្ឌគតិយុត្តជាធរមាន"
+            )
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (គ) [កម្រិតលំបាកខ្លាំង] — ការរំលងនីតិវិធីច្បាប់ និងការលាក់បាំងភស្តុតាងផ្ទុយទាំងស្រុងនឹងគោលការណ៍មេរៀន។")
+
+    return "\n".join(q_lines), "\n".join(a_lines)
+
+
+def _build_local_applied_batch(lesson_text: str, start_num: int, count: int, applied_types: list[str]) -> tuple[str, str]:
+    """Generate EXACTLY `count` numbered Applied Questions rotating across teacher-selected sub-types."""
+    topic, facts = _extract_lesson_fact_pool(lesson_text)
+    active = applied_types or ["lesson", "compare", "analyze", "explain"]
+    q_lines: list[str] = []
+    a_lines: list[str] = []
+
+    for offset in range(count):
+        qno = start_num + offset
+        qkh = _to_kh_num(qno)
+        sub = active[offset % len(active)]
+        fact = facts[(qno - 1) % len(facts)]
+        fact_next = facts[qno % len(facts)]
+        if sub == "lesson":
+            q_lines.append(f"{qkh}. [សំណួរបែបមេរៀន] ចូររៀបរាប់ឱ្យបានច្បាស់លាស់អំពីគោលគំនិតស្នូល លក្ខខណ្ឌបង្កើត និងនីតិវិធីអនុវត្តទាក់ទងនឹង៖ «{truncate_khmer_clean(fact, 115)}»។")
+            a_lines.append(f"{qkh}. [កំណែសំណួរបែបមេរៀន] ផ្អែកតាមមេរៀន «{topic}» ចំណុចស្នូលរួមមាន៖ {fact} និងត្រូវបំពេញលក្ខខណ្ឌភ្ជាប់ជាមួយ៖ {fact_next}។")
+        elif sub == "compare":
+            q_lines.append(f"{qkh}. [សំណួរប្រៀបធៀប] ចូរប្រៀបធៀបភាពដូចគ្នា និងភាពខុសគ្នាសំខាន់ៗរវាងគោលការណ៍ «{truncate_khmer_clean(fact, 90)}» និងយន្តការប្រពៃណី ឬនីតិវិធីពាក់ព័ន្ធក្នុង «{topic}» (តាមលក្ខខណ្ឌ, សិទ្ធិ-កាតព្វកិច្ច, និងប្រសិទ្ធភាព)។")
+            a_lines.append(f"{qkh}. [កំណែសំណួរប្រៀបធៀប] ភាពដូចគ្នា៖ សុទ្ធតែសំដៅធានាអនុលោមភាព ការពារសិទ្ធិភាគី និងពង្រឹងទំនុកចិត្ត។ ភាពខុសគ្នា៖ យន្តការក្នុងមេរៀន ({fact}) មានតម្លាភាព វិសាលភាពទូលាយ និងប្រសិទ្ធភាពខ្ពស់ជាងទម្រង់ប្រពៃណីទាំងផ្នែកនីតិវិធី និងអានុភាពតតាំងតតិយជន។")
+        elif sub == "analyze":
+            q_lines.append(f"{qkh}. [សំណួរវិភាគស៊ីជម្រៅ] ចូរវិភាគពីមូលហេតុឫសគល់នៃហានិភ័យ ឬចន្លោះប្រហោងដែលអាចកើតមានក្នុងការអនុវត្ត «{truncate_khmer_clean(fact, 100)}» និងផលប៉ះពាល់ចំពោះភាគីពាក់ព័ន្ធ។")
+            a_lines.append(f"{qkh}. [កំណែសំណួរវិភាគ] មូលហេតុឫសគល់រួមមាន៖ (ក) កង្វះការផ្ទៀងផ្ទាត់លក្ខខណ្ឌទម្រង់-សារធាតុតាម «{fact}», (ខ) ការមិនបំបែកភារកិច្ចត្រួតពិនិត្យផ្ទៃក្នុង, និង (គ) កង្វះភស្តុតាងតម្កល់ជាប្រព័ន្ធ ដែលនាំឱ្យមានវិវាទ និងការខាតបង់ផ្នែកច្បាប់-ហិរញ្ញវត្ថុ។")
+        else:
+            q_lines.append(f"{qkh}. [សំណួរបកស្រាយពន្យល់] ចូរបកស្រាយពន្យល់យ៉ាងលម្អិតអំពីសារៈសំខាន់ យន្តការការពារសិទ្ធិភាគីសុចរិត និងវិធានការកែលម្អជាក់ស្តែងលើ៖ «{truncate_khmer_clean(fact, 105)}» ព្រមទាំងលើកឧទាហរណ៍ជាក់ស្តែងមកបញ្ជាក់។")
+            a_lines.append(f"{qkh}. [កំណែសំណួរបកស្រាយពន្យល់] ការបកស្រាយលម្អិតគ្របដណ្តប់ ៣ ផ្នែក៖ (១) មូលដ្ឋានគតិយុត្ត និងនីតិវិធីតាមមេរៀន ({fact}), (២) យន្តការការពារភាគីសុចរិតតាមរយៈតម្លាភាព និងលំដាប់អាទិភាព ({fact_next}), និង (៣) វិធានការកែលម្អជាក់ស្តែងដូចជាបញ្ជីផ្ទៀងផ្ទាត់ (Checklist) និងការតាមដានត្រួតពិនិត្យជាប្រចាំ។")
+    return "\n".join(q_lines), "\n".join(a_lines)
+
+
+def _build_local_case_study_item(lesson_text: str, case_num: int) -> tuple[str, str]:
+    """Generate 1 complete realistic Case Study + Full 5-Step Model Answer (6 distinct issues!)."""
+    topic, facts = _extract_lesson_fact_pool(lesson_text)
+    f1 = facts[(case_num * 2 - 2) % len(facts)]
+    f2 = facts[(case_num * 2 - 1) % len(facts)]
+    ckh = _to_kh_num(case_num)
+
+    q_txt = (
+        f"ករណីសិក្សាទី {ckh}៖ អង្គភាព និងភាគីពាក់ព័ន្ធមួយក្រុមបានអនុវត្តកិច្ចប្រតិបត្តិការក្នុងក្របខ័ណ្ឌ «{topic}» ដោយផ្អែកលើខ្លឹមសារ៖ ({f1}) និង ({f2})។ "
+        "ក្រោយមក មានភាគីតតិយជនបានតវ៉ាដោយអះអាងថា នីតិវិធីអនុម័ត ការផ្សព្វផ្សាយ/តម្កល់លិខិតជូនដំណឹង ការផ្ទៀងផ្ទាត់សមត្ថភាព និងឯកសារគាំទ្រមិនបានបំពេញគ្រប់លក្ខខណ្ឌតាមច្បាប់ និងបទប្បញ្ញត្តិឡើយ។ "
+        "ចូរវិភាគ និងដោះស្រាយករណីសិក្សានេះតាម ៥ ជំហានពេញលេញ (សង្ខេបអង្គហេតុ, វិភាគអង្គហេតុ, កំណត់ចំណុចវិវាទ ៥–៦+, ដោះស្រាយចំណុចវិវាទ, និងសេចក្តីសន្និដ្ឋានផ្តល់ជម្រើស-ដំណោះស្រាយ)។"
+    )
+    a_txt = (
+        f"កំណែវិភាគករណីសិក្សាទី {ckh} (៥ ជំហានពេញលេញ)\n"
+        "១. សង្ខេបអង្គហេតុ៖\n"
+        f"ភាគីពាក់ព័ន្ធបានអនុវត្តប្រតិបត្តិការក្នុងក្របខ័ណ្ឌ «{topic}» (ពាក់ព័ន្ធនឹង៖ {f1}) ដោយពុំទាន់បំពេញគ្រប់លក្ខខណ្ឌនីតិវិធី ការផ្ទៀងផ្ទាត់សមត្ថភាព និងឯកសារគាំទ្រ ដែលនាំឱ្យមានការតវ៉ាពីតតិយជន។\n\n"
+        "២. វិភាគអង្គហេតុ៖\n"
+        f"តាមអង្គហេតុ ភាពខ្វះចន្លោះកើតចេញពីការមិនផ្ទៀងផ្ទាត់លក្ខខណ្ឌទម្រង់ និងសារធាតុមុនអនុម័ត ការខកខានបំពេញនីតិវិធីផ្សព្វផ្សាយ/តម្កល់ព័ត៌មាន ({f2}) និងកង្វះប្រព័ន្ធត្រួតពិនិត្យផ្ទៃក្នុង។\n\n"
+        "៣. កំណត់ចំណុចវិវាទ (៦ ចំណុច)៖\n"
+        "- ចំណុចវិវាទទី ១៖ សុពលភាពផ្លូវច្បាប់នៃកិច្ចប្រតិបត្តិការ និងឯកសារគតិយុត្ត។\n"
+        "- ចំណុចវិវាទទី ២៖ សមត្ថភាពស្របច្បាប់ និងសិទ្ធិអនុម័តរបស់ភាគីចុះហត្ថលេខា។\n"
+        "- ចំណុចវិវាទទី ៣៖ អានុភាពប្រឆាំងតតិយជន និងការបំពេញនីតិវិធីផ្សព្វផ្ទាត់/តម្កល់។\n"
+        "- ចំណុចវិវាទទី ៤៖ ភាពត្រឹមត្រូវ និងភាពពេញលេញនៃភស្តុតាងគាំទ្រ និងការបែងចែកភារកិច្ច។\n"
+        "- ចំណុចវិវាទទី ៥៖ ការទទួលខុសត្រូវផ្នែកច្បាប់ រដ្ឋបាល និងហិរញ្ញវត្ថុរបស់ភាគីបំពាន។\n"
+        "- ចំណុចវិវាទទី ៦៖ ហានិភ័យផលប៉ះពាល់ដល់ភាគីសុចរិត និងកេរ្តិ៍ឈ្មោះស្ថាប័ន។\n\n"
+        "៤. ដោះស្រាយចំណុចវិវាទនីមួយៗលម្អិត៖\n"
+        "- ដំណោះស្រាយចំណុចទី ១៖ ផ្ទៀងផ្ទាត់លក្ខខណ្ឌបង្កើតតាមមេរៀន និងតម្រូវឱ្យកែតម្រូវ/បំពេញបន្ថែមលក្ខខណ្ឌគតិយុត្តឱ្យបានពេញលេញ។\n"
+        "- ដំណោះស្រាយចំណុចទី ២៖ ត្រួតពិនិត្យដែនសមត្ថកិច្ច និងធ្វើសច្ចាប័នឡើងវិញដោយអ្នកមានសិទ្ធិស្របច្បាប់។\n"
+        "- ដំណោះស្រាយចំណុចទី ៣៖ បំពេញនីតិវិធីតម្កល់/ផ្សព្វផ្សាយជាសាធារណៈដើម្បីកំណត់លំដាប់អាទិភាពច្បាស់លាស់។\n"
+        "- ដំណោះស្រាយចំណុចទី ៤៖ បំបែកភារកិច្ចអ្នករៀបចំ អ្នកត្រួតពិនិត្យ និងអ្នកអនុម័ត ព្រមទាំងរក្សាទុកភស្តុតាងជាប្រព័ន្ធ។\n"
+        "- ដំណោះស្រាយចំណុចទី ៥៖ កំណត់ការទទួលខុសត្រូវជាក់លាក់តាមកម្រិតកំហុស និងអនុវត្តសំណង ឬវិធានការកែតម្រូវ។\n"
+        "- ដំណោះស្រាយចំណុចទី ៦៖ ការពារសិទ្ធិភាគីសុចរិតតាមច្បាប់ និងដាក់ចេញផែនការគ្រប់គ្រងហានិភ័យប្រចាំត្រីមាស។\n\n"
+        "៥. សេចក្តីសន្និដ្ឋាន (ជម្រើស និងដំណោះស្រាយជាក់ស្តែង)៖\n"
+        "- ជម្រើសទី ១ (ដំណោះស្រាយបន្ទាន់រយៈពេលខ្លី)៖ ផ្អាកប្រតិបត្តិការដែលខ្វះលក្ខខណ្ឌ ផ្ទៀងផ្ទាត់ឯកសារឡើងវិញ និងសម្របសម្រួលជាមួយតតិយជនក្នុងរយៈពេល ១៥ ថ្ងៃ។\n"
+        "- ជម្រើសទី ២ (ដំណោះស្រាយជាប្រព័ន្ធ — ណែនាំ)៖ ធ្វើបច្ចុប្បន្នភាពនីតិវិធីស្តង់ដារ (SOP), បណ្តុះបណ្តាលមន្ត្រីអនុវត្ត និងដាក់ប្រព័ន្ធត្រួតពិនិត្យអនុលោមភាពមុនអនុម័តដើម្បីបង្ការវិវាទនាពេលអនាគត។"
+    )
+    return q_txt, a_txt
+
+
+async def _generate_mcq_part_batched(
+    ai: AIClient,
     lesson_text: str,
-    selected_parts: list[str],
-    applied_types: list[str],
+    count: int,
+    part_kh: str,
+    exam_lang: str,
+    diff_desc: str,
     custom_prompt: str = "",
 ) -> tuple[str, str]:
-    """Lesson-grounded Modular Exam generator supporting ANY teacher-selected subset of the 3 parts."""
-    lines = [ln.strip() for ln in (lesson_text or "").splitlines() if len(ln.strip()) >= 12]
-    topic = truncate_khmer_clean(lines[0], 95) if lines else "ប្រធានបទមេរៀន"
-    fact1 = truncate_khmer_clean(lines[1], 140) if len(lines) > 1 else f"គោលការណ៍គ្រឹះ និងបទប្បញ្ញត្តិស្នូលនៃ {topic}"
-    fact2 = truncate_khmer_clean(lines[2], 140) if len(lines) > 2 else f"នីតិវិធីអនុវត្ត និងលក្ខខណ្ឌគតិយុត្តក្នុង {topic}"
-    fact3 = truncate_khmer_clean(lines[3], 140) if len(lines) > 3 else f"ការការពារសិទ្ធិ កាតព្វកិច្ចភាគី និងយន្តការដោះស្រាយវិវាទក្នុង {topic}"
-    prompt_note = f"(កំណត់សម្គាល់តាមបញ្ជាគ្រូ៖ {custom_prompt.strip()})\n\n" if custom_prompt and custom_prompt.strip() else ""
+    """Parallel batched MCQ engine (10 questions/batch, up to 4 concurrent) — handles 10 to 200 MCQs cleanly!"""
+    hdr_q = f"ផ្នែកទី {part_kh}៖ សំណួរពហុចម្លើយ — ចំនួន {_to_kh_num(count)} សំណួរ (កម្រិតមធ្យម និងលំបាកខ្លាំង)"
+    hdr_a = f"ផ្នែកទី {part_kh}៖ កំណែសំណួរពហុចម្លើយ — ចំនួន {_to_kh_num(count)} សំណួរ (ភ្ជាប់ការពន្យល់)"
 
-    exam_blocks: list[str] = []
-    ans_blocks: list[str] = []
-    kh_digits = {1: "១", 2: "២", 3: "៣", 4: "៤"}
-    part_idx = 1
+    batch_size = 10
+    batches: list[tuple[int, int]] = []
+    cur = 1
+    while cur <= count:
+        sz = min(batch_size, count - cur + 1)
+        batches.append((cur, sz))
+        cur += sz
 
-    if "mcq" in selected_parts:
-        p_kh = kh_digits.get(part_idx, str(part_idx))
-        exam_blocks.append(
-            f"ផ្នែកទី {p_kh}៖ សំណួរពហុចម្លើយ — កម្រិតមធ្យម និងលំបាកខ្លាំង\n"
-            f"១. [កម្រិតមធ្យម] យោងតាមខ្លឹមសារមេរៀន «{topic}» តើលក្ខខណ្ឌគន្លឹះណាមួយដែលធានាសុពលភាព និងអនុលោមភាពនៃការអនុវត្ត?\n"
-            "   ក. ការបំពេញគ្រប់លក្ខខណ្ឌនីតិវិធី និងឯកសារគតិយុត្តជាលាយលក្ខណ៍អក្សរតាមមេរៀន\n"
-            "   ខ. ការអនុវត្តតាមទម្លាប់ផ្ទាល់មាត់ដោយមិនចាំបាច់មានភស្តុតាងគាំទ្រ\n"
-            "   គ. ការរំលងដំណាក់កាលផ្ទៀងផ្ទាត់ដើម្បីសន្សំពេលវេលា\n"
-            "   ឃ. ការសម្រេចដោយឯកតោភាគីដោយគ្មានការយល់ព្រមពីភាគីពាក់ព័ន្ធ\n"
-            f"២. [កម្រិតមធ្យម] ក្នុងចំណោមខ្លឹមសារខាងក្រោម តើចំណុចណាឆ្លុះបញ្ចាំងត្រឹមត្រូវបំផុតអំពី «{topic}»?\n"
-            "   ក. មិនចាំបាច់កំណត់វិសាលភាព និងការទទួលខុសត្រូវរបស់ភាគីឡើយ\n"
-            f"   ខ. {fact1}\n"
-            "   គ. អនុវត្តតែចំពោះករណីលើកលែងប៉ុណ្ណោះ\n"
-            "   ឃ. គ្មានផលវិបាកតាមផ្លូវច្បាប់នៅពេលបំពានកាតព្វកិច្ច\n"
-            "៣. [កម្រិតលំបាកខ្លាំង] ប្រសិនបើភាគីមួយបានបំពេញលក្ខខណ្ឌផ្នែកទម្រង់ ប៉ុន្តែខ្វះលក្ខខណ្ឌផ្នែកសារធាតុ ឬសមត្ថភាពស្របច្បាប់ តើផលវិបាកគតិយុត្ត និងការអនុវត្តនឹងទៅជាយ៉ាងណា?\n"
-            "   ក. កិច្ចប្រតិបត្តិការមានអានុភាពពេញលេញដោយស្វ័យប្រវត្តិប្រឆាំងតតិយជន\n"
-            "   ខ. អាចត្រូវបានចាត់ទុកជាមោឃៈ ឬមិនអាចតតាំងប្រឆាំងតតិយជនបានឡើយ និងត្រូវផ្ទៀងផ្ទាត់ការទទួលខុសត្រូវឡើងវិញ\n"
-            "   គ. ភាគីបំពានទទួលបានអាទិភាពខ្ពស់ជាងភាគីសុចរិត\n"
-            "   ឃ. ស្ថាប័នត្រួតពិនិត្យគ្មានសិទ្ធិស្នើសុំកែតម្រូវឡើយ\n"
-            f"៤. [កម្រិតលំបាកខ្លាំង] នៅពេលមានវិវាទពាក់ព័ន្ធនឹង «{topic}» ហើយមានភាពផ្ទុយគ្នារវាងកិច្ចព្រមព្រៀងឯកជន និងបទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈ តើត្រូវដោះស្រាយតាមគោលការណ៍ណា?\n"
-            "   ក. អនុវត្តតាមកិច្ចព្រមព្រៀងឯកជនជានិច្ចដោយមិនគិតពីច្បាប់\n"
-            "   ខ. បទប្បញ្ញត្តិច្បាប់សណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាង ហើយខដែលផ្ទុយត្រូវទុកជាមោឃៈ\n"
-            "   គ. ផ្អាកការអនុវត្តទាំងស្រុងដោយគ្មានដំណោះស្រាយ\n"
-            "   ឃ. ផ្តល់អាទិភាពដល់ភាគីដែលចុះហត្ថលេខាក្រោយគេ"
-        )
-        ans_blocks.append(
-            f"ផ្នែកទី {p_kh}៖ កំណែសំណួរពហុចម្លើយ (ភ្ជាប់ការពន្យល់)\n"
-            "១. ចម្លើយត្រឹមត្រូវ៖ (ក) — ការបំពេញគ្រប់លក្ខខណ្ឌនីតិវិធី និងឯកសារជាលាយលក្ខណ៍អក្សរជាមូលដ្ឋានចាំបាច់ដើម្បីធានាសុពលភាព។\n"
-            f"២. ចម្លើយត្រឹមត្រូវ៖ (ខ) — ផ្អែកដោយផ្ទាល់លើខ្លឹមសារមេរៀន៖ «{fact1}»។\n"
-            "៣. ចម្លើយត្រឹមត្រូវ៖ (ខ) [កម្រិតលំបាកខ្លាំង] — កង្វះលក្ខខណ្ឌសារធាតុ ឬសមត្ថភាពស្របច្បាប់ធ្វើឱ្យកិច្ចប្រតិបត្តិការអាចមោឃៈ ឬមិនអាចតតាំងតតិយជនបាន។\n"
-            "៤. ចម្លើយត្រឹមត្រូវ៖ (ខ) [កម្រិតលំបាកខ្លាំង] — បទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាងកិច្ចព្រមព្រៀងឯកជនដែលផ្ទុយនឹងច្បាប់។"
-        )
-        part_idx += 1
+    if not ai.has_live_ai():
+        q_all, a_all = _build_local_mcq_batch(lesson_text, 1, count)
+        return f"{hdr_q}\n{q_all}", f"{hdr_a}\n{a_all}"
 
-    if "applied" in selected_parts:
-        p_kh = kh_digits.get(part_idx, str(part_idx))
-        active_app = applied_types or ["lesson", "compare", "analyze", "explain"]
-        app_q_lines: list[str] = [f"ផ្នែកទី {p_kh}៖ សំណួរអនុវត្ត"]
-        app_a_lines: list[str] = [f"ផ្នែកទី {p_kh}៖ កំណែសំណួរអនុវត្ត"]
-        q_num = 1
-        if "lesson" in active_app:
-            app_q_lines.append("• សំណួរបែបមេរៀន (Lesson Recall & Direct Application)៖")
-            app_q_lines.append(f"{q_num}. ចូររៀបរាប់ឱ្យបានច្បាស់លាស់អំពីគោលគំនិតស្នូល លក្ខខណ្ឌបង្កើត និងនីតិវិធីអនុវត្តនៃ «{topic}» តាមខ្លឹមសារមេរៀន។")
-            app_a_lines.append("• កំណែសំណួរបែបមេរៀន៖")
-            app_a_lines.append(f"{q_num}. គោលគំនិតស្នូល និងនីតិវិធីចាំបាច់ផ្អែកលើមេរៀន «{topic}» រួមមាន៖ {fact1} និង {fact2}។")
-            q_num += 1
-        if "compare" in active_app:
-            app_q_lines.append("• សំណួរប្រៀបធៀប (Comparison)៖")
-            app_q_lines.append(f"{q_num}. ចូរប្រៀបធៀបភាពដូចគ្នា និងភាពខុសគ្នាសំខាន់ៗរវាងយន្តការស្នូល និងយន្តការប្រពៃណី ឬគោលគំនិតពីរដែលពាក់ព័ន្ធក្នុង «{topic}» (លក្ខខណ្ឌ, សិទ្ធិ-កាតព្វកិច្ច, និងប្រសិទ្ធភាព)។")
-            app_a_lines.append("• កំណែសំណួរប្រៀបធៀប៖")
-            app_a_lines.append(f"{q_num}. ភាពដូចគ្នា៖ សុទ្ធតែមានគោលបំណងធានាអនុលោមភាព ការពារសិទ្ធិភាគី និងបង្កើនទំនុកចិត្ត។ ភាពខុសគ្នា៖ យន្តការទំនើបក្នុង «{topic}» មានភាពបត់បែន តម្លាភាព វិសាលភាពទូលាយ និងប្រសិទ្ធភាពខ្ពស់ជាងទម្រង់ប្រពៃណីទាំងផ្នែកនីតិវិធី និងពេលវេលាអនុវត្ត។")
-            q_num += 1
-        if "analyze" in active_app:
-            app_q_lines.append("• សំណួរវិភាគ (Critical Analysis)៖")
-            app_q_lines.append(f"{q_num}. ចូរវិភាគពីមូលហេតុឫសគល់នៃហានិភ័យ ឬចន្លោះប្រហោងដែលតែងកើតមានក្នុងការអនុវត្ត «{topic}» និងផលប៉ះពាល់ចំពោះភាគីពាក់ព័ន្ធទាំងអស់។")
-            app_a_lines.append("• កំណែសំណួរវិភាគ៖")
-            app_a_lines.append(f"{q_num}. មូលហេតុឫសគល់រួមមាន៖ (ក) ការមិនបំបែកភារកិច្ច និងកង្វះការត្រួតពិនិត្យផ្ទៃក្នុង, (ខ) កង្វះការផ្ទៀងផ្ទាត់សមត្ថភាព និងលក្ខខណ្ឌគតិយុត្តមុនអនុម័ត, និង (គ) ការមិនតម្កល់ភស្តុតាងជាប្រព័ន្ធ ដែលបង្កហានិភ័យវិវាទដល់ភាគីពាក់ព័ន្ធ។")
-            q_num += 1
-        if "explain" in active_app:
-            app_q_lines.append("• សំណួរបកស្រាយពន្យល់ (Detailed Explanation)៖")
-            app_q_lines.append(f"{q_num}. ចូរបកស្រាយពន្យល់យ៉ាងលម្អិតអំពីសារៈសំខាន់ យន្តការការពារសិទ្ធិភាគីសុចរិត និងវិធានការកែលម្អជាក់ស្តែងក្នុង «{topic}» ព្រមទាំងលើកឧទាហរណ៍ជាក់ស្តែងមកបញ្ជាក់។")
-            app_a_lines.append("• កំណែសំណួរបកស្រាយពន្យល់៖")
-            app_a_lines.append(f"{q_num}. ការបកស្រាយលម្អិតត្រូវគ្របដណ្តប់លើ ៣ ផ្នែក៖ (ក) មូលដ្ឋានគតិយុត្ត និងនីតិវិធីស្តង់ដារតាមមេរៀន ({fact3}), (ខ) យន្តការការពារសិទ្ធិភាគីសុចរិតតាមរយៈតម្លាភាពព័ត៌មាន និងលំដាប់អាទិភាព, និង (គ) វិធានការកែលម្អជាក់ស្តែងដូចជា Checklist និងការត្រួតពិនិត្យជាប្រចាំ។")
-        exam_blocks.append("\n".join(app_q_lines))
-        ans_blocks.append("\n".join(app_a_lines))
-        part_idx += 1
+    sem = asyncio.Semaphore(4)
+    teacher_note = f"\nTEACHER CUSTOM PROMPT (OBEY 100%): {custom_prompt.strip()}\n" if custom_prompt and custom_prompt.strip() else ""
 
-    if "case_study" in selected_parts:
-        p_kh = kh_digits.get(part_idx, str(part_idx))
-        exam_blocks.append(
-            f"ផ្នែកទី {p_kh}៖ ករណីសិក្សា (Case Study — វិភាគ ៥ ជំហាន)\n"
-            f"ករណីសិក្សា៖ អង្គភាព និងភាគីពាក់ព័ន្ធមួយក្រុមបានចុះកិច្ចប្រតិបត្តិការពាក់ព័ន្ធនឹង «{topic}» ដោយផ្អែកលើខ្លឹមសារ៖ ({fact2}) និង ({fact3})។ "
-            "ក្រោយមក មានភាគីតតិយជនបានតវ៉ាដោយអះអាងថា នីតិវិធីអនុម័ត ការផ្សព្វផ្សាយ/តម្កល់លិខិតជូនដំណឹង ការផ្ទៀងផ្ទាត់សមត្ថភាព និងឯកសារគាំទ្រមិនបានបំពេញគ្រប់លក្ខខណ្ឌតាមច្បាប់ និងបទប្បញ្ញត្តិឡើយ។ "
-            "ចូរវិភាគ និងដោះស្រាយករណីសិក្សានេះតាម ៥ ជំហានពេញលេញ (សង្ខេបអង្គហេតុ, វិភាគអង្គហេតុ, កំណត់ចំណុចវិវាទ ៥–៦+, ដោះស្រាយចំណុចវិវាទ, និងសេចក្តីសន្និដ្ឋានផ្តល់ជម្រើស-ដំណោះស្រាយ)។"
-        )
-        ans_blocks.append(
-            f"ផ្នែកទី {p_kh}៖ កំណែវិភាគករណីសិក្សាពេញលេញ (៥ ជំហាន)\n"
-            "១. សង្ខេបអង្គហេតុ៖\n"
-            f"ភាគីពាក់ព័ន្ធបានអនុវត្តប្រតិបត្តិការក្នុងក្របខ័ណ្ឌ «{topic}» ដោយពុំទាន់បំពេញគ្រប់លក្ខខណ្ឌនីតិវិធី ការផ្ទៀងផ្ទាត់សមត្ថភាព និងឯកសារគាំទ្រ ដែលនាំឱ្យមានការតវ៉ាពីតតិយជន។\n\n"
-            "២. វិភាគអង្គហេតុ៖\n"
-            "តាមអង្គហេតុ ភាពខ្វះចន្លោះកើតចេញពីការមិនផ្ទៀងផ្ទាត់លក្ខខណ្ឌទម្រង់ និងសារធាតុមុនអនុម័ត ការខកខានបំពេញនីតិវិធីផ្សព្វផ្សាយ/តម្កល់ព័ត៌មាន និងកង្វះប្រព័ន្ធត្រួតពិនិត្យផ្ទៃក្នុង។\n\n"
-            "៣. កំណត់ចំណុចវិវាទ (៦ ចំណុច)៖\n"
-            "- ចំណុចវិវាទទី ១៖ សុពលភាពផ្លូវច្បាប់នៃកិច្ចប្រតិបត្តិការ និងឯកសារគតិយុត្ត។\n"
-            "- ចំណុចវិវាទទី ២៖ សមត្ថភាពស្របច្បាប់ និងសិទ្ធិអនុម័តរបស់ភាគីចុះហត្ថលេខា។\n"
-            "- ចំណុចវិវាទទី ៣៖ អានុភាពប្រឆាំងតតិយជន និងការបំពេញនីតិវិធីផ្សព្វផ្សាយ/តម្កល់។\n"
-            "- ចំណុចវិវាទទី ៤៖ ភាពត្រឹមត្រូវ និងភាពពេញលេញនៃភស្តុតាងគាំទ្រ និងការបែងចែកភារកិច្ច។\n"
-            "- ចំណុចវិវាទទី ៥៖ ការទទួលខុសត្រូវផ្នែកច្បាប់ រដ្ឋបាល និងហិរញ្ញវត្ថុរបស់ភាគីបំពាន។\n"
-            "- ចំណុចវិវាទទី ៦៖ ហានិភ័យផលប៉ះពាល់ដល់ភាគីសុចរិត និងកេរ្តិ៍ឈ្មោះស្ថាប័ន។\n\n"
-            "៤. ដោះស្រាយចំណុចវិវាទនីមួយៗលម្អិត៖\n"
-            "- ដំណោះស្រាយចំណុចទី ១៖ ផ្ទៀងផ្ទាត់លក្ខខណ្ឌបង្កើតតាមមេរៀន និងតម្រូវឱ្យកែតម្រូវ/បំពេញបន្ថែមលក្ខខណ្ឌគតិយុត្តឱ្យបានពេញលេញ។\n"
-            "- ដំណោះស្រាយចំណុចទី ២៖ ត្រួតពិនិត្យដែនសមត្ថកិច្ច និងធ្វើសច្ចាប័នឡើងវិញដោយអ្នកមានសិទ្ធិស្របច្បាប់។\n"
-            "- ដំណោះស្រាយចំណុចទី ៣៖ បំពេញនីតិវិធីតម្កល់/ផ្សព្វផ្សាយជាសាធារណៈដើម្បីកំណត់លំដាប់អាទិភាពច្បាស់លាស់។\n"
-            "- ដំណោះស្រាយចំណុចទី ៤៖ បំបែកភារកិច្ចអ្នករៀបចំ អ្នកត្រួតពិនិត្យ និងអ្នកអនុម័ត ព្រមទាំងរក្សាទុកភស្តុតាងជាប្រព័ន្ធ។\n"
-            "- ដំណោះស្រាយចំណុចទី ៥៖ កំណត់ការទទួលខុសត្រូវជាក់លាក់តាមកម្រិតកំហុស និងអនុវត្តសំណង ឬវិធានការកែតម្រូវ។\n"
-            "- ដំណោះស្រាយចំណុចទី ៦៖ ការពារសិទ្ធិភាគីសុចរិតតាមច្បាប់ និងដាក់ចេញផែនការគ្រប់គ្រងហានិភ័យប្រចាំត្រីមាស។\n\n"
-            "៥. សេចក្តីសន្និដ្ឋាន (ជម្រើស និងដំណោះស្រាយជាក់ស្តែង)៖\n"
-            "- ជម្រើសទី ១ (ដំណោះស្រាយបន្ទាន់រយៈពេលខ្លី)៖ ផ្អាកប្រតិបត្តិការដែលខ្វះលក្ខខណ្ឌ ផ្ទៀងផ្ទាត់ឯកសារឡើងវិញ និងសម្របសម្រួលជាមួយតតិយជនក្នុងរយៈពេល ១៥ ថ្ងៃ។\n"
-            "- ជម្រើសទី ២ (ដំណោះស្រាយជាប្រព័ន្ធ — ណែនាំ)៖ ធ្វើបច្ចុប្បន្នភាពនីតិវិធីស្តង់ដារ (SOP), បណ្តុះបណ្តាលមន្ត្រីអនុវត្ត និងដាក់ប្រព័ន្ធត្រួតពិនិត្យអនុលោមភាពមុនអនុម័តដើម្បីបង្ការវិវាទនាពេលអនាគត។"
-        )
+    async def _run_batch(b_idx: int, start_no: int, sz: int) -> tuple[str, str]:
+        end_no = start_no + sz - 1
+        lesson_slice = _slice_lesson_for_batch(lesson_text, b_idx, len(batches))
+        async with sem:
+            sys_p = (
+                f"You are a Senior University Professor writing Multiple-Choice Questions in {exam_lang}.\n"
+                f"DIFFICULTY: {diff_desc}\n"
+                f"{teacher_note}"
+                f"TASK: Write EXACTLY {sz} unique, non-overlapping MCQs numbered from {start_no} to {end_no} (using Khmer digits if Khmer) with 4 options (ក, ខ, គ, ឃ) and tag each [កម្រិតមធ្យម] or [កម្រិតលំបាកខ្លាំង].\n"
+                "Ground 100% strictly in the provided Lesson Slice — ZERO fabricated facts!\n"
+                'Return STRICT JSON ONLY: {"questions_text":"...","answers_text":"..."}'
+            )
+            raw = await ai.generate_text(
+                f"Generate MCQs #{start_no} to #{end_no} ({sz} questions + complete answer key with concise lesson rationales) from this Lesson Slice:\n\n{lesson_slice}",
+                system_prompt=sys_p,
+                expect_json=True,
+                timeout_sec=50.0,
+            )
+        if raw:
+            p = _extract_json(raw)
+            if p and p.get("questions_text") and p.get("answers_text") and len(str(p["questions_text"])) >= sz * 45:
+                return (
+                    normalize_khmer(str(p["questions_text"]).strip(), False),
+                    normalize_khmer(str(p["answers_text"]).strip(), False),
+                )
+        return _build_local_mcq_batch(lesson_slice or lesson_text, start_no, sz)
 
-    return prompt_note + "\n\n".join(exam_blocks), "\n\n".join(ans_blocks)
+    results = await asyncio.gather(*[_run_batch(i, st, sz) for i, (st, sz) in enumerate(batches)])
+    q_body = "\n".join(r[0] for r in results)
+    a_body = "\n".join(r[1] for r in results)
+    return f"{hdr_q}\n{q_body}", f"{hdr_a}\n{a_body}"
+
+
+async def _generate_applied_part_batched(
+    ai: AIClient,
+    lesson_text: str,
+    count: int,
+    part_kh: str,
+    applied_types: list[str],
+    exam_lang: str,
+    custom_prompt: str = "",
+) -> tuple[str, str]:
+    """Parallel batched Applied Questions engine (6 questions/batch, up to 4 concurrent)."""
+    hdr_q = f"ផ្នែកទី {part_kh}៖ សំណួរអនុវត្ត — ចំនួន {_to_kh_num(count)} សំណួរ"
+    hdr_a = f"ផ្នែកទី {part_kh}៖ កំណែសំណួរអនុវត្ត — ចំនួន {_to_kh_num(count)} សំណួរ"
+
+    if not ai.has_live_ai():
+        q_all, a_all = _build_local_applied_batch(lesson_text, 1, count, applied_types)
+        return f"{hdr_q}\n{q_all}", f"{hdr_a}\n{a_all}"
+
+    applied_labels_map = {
+        "lesson": "សំណួរបែបមេរៀន (Lesson Recall & Direct Application)",
+        "compare": "សំណួរប្រៀបធៀប (Comparative Analysis)",
+        "analyze": "សំណួរវិភាគស៊ីជម្រៅ (Deep Critical Analysis)",
+        "explain": "សំណួរបកស្រាយពន្យល់លម្អិត (Detailed Explanatory Essay)",
+    }
+    sub_desc = ", ".join(applied_labels_map[k] for k in applied_types if k in applied_labels_map) or ", ".join(applied_labels_map.values())
+    teacher_note = f"\nTEACHER CUSTOM PROMPT (OBEY 100%): {custom_prompt.strip()}\n" if custom_prompt and custom_prompt.strip() else ""
+
+    batch_size = 6
+    batches: list[tuple[int, int]] = []
+    cur = 1
+    while cur <= count:
+        sz = min(batch_size, count - cur + 1)
+        batches.append((cur, sz))
+        cur += sz
+
+    sem = asyncio.Semaphore(4)
+
+    async def _run_batch(b_idx: int, start_no: int, sz: int) -> tuple[str, str]:
+        end_no = start_no + sz - 1
+        lesson_slice = _slice_lesson_for_batch(lesson_text, b_idx, len(batches))
+        async with sem:
+            sys_p = (
+                f"You are a Senior University Professor writing Applied Exam Questions in {exam_lang}.\n"
+                f"REQUIRED QUESTION SUB-TYPES (distribute evenly and label each question clearly): {sub_desc}\n"
+                f"{teacher_note}"
+                f"TASK: Write EXACTLY {sz} rigorous applied questions numbered from {start_no} to {end_no} + complete structured model answers grounded 100% in the Lesson Slice!\n"
+                'Return STRICT JSON ONLY: {"questions_text":"...","answers_text":"..."}'
+            )
+            raw = await ai.generate_text(
+                f"Generate Applied Questions #{start_no} to #{end_no} ({sz} questions + complete model answers) from this Lesson Slice:\n\n{lesson_slice}",
+                system_prompt=sys_p,
+                expect_json=True,
+                timeout_sec=55.0,
+            )
+        if raw:
+            p = _extract_json(raw)
+            if p and p.get("questions_text") and p.get("answers_text") and len(str(p["questions_text"])) >= sz * 35:
+                return (
+                    normalize_khmer(str(p["questions_text"]).strip(), False),
+                    normalize_khmer(str(p["answers_text"]).strip(), False),
+                )
+        return _build_local_applied_batch(lesson_slice or lesson_text, start_no, sz, applied_types)
+
+    results = await asyncio.gather(*[_run_batch(i, st, sz) for i, (st, sz) in enumerate(batches)])
+    q_body = "\n".join(r[0] for r in results)
+    a_body = "\n".join(r[1] for r in results)
+    return f"{hdr_q}\n{q_body}", f"{hdr_a}\n{a_body}"
+
+
+async def _generate_case_study_part_batched(
+    ai: AIClient,
+    lesson_text: str,
+    count: int,
+    part_kh: str,
+    exam_lang: str,
+    custom_prompt: str = "",
+) -> tuple[str, str]:
+    """Parallel Case Study engine (1 deep case per call, up to 3 concurrent) — every case gets full 5-Step Model Answer (6+ issues!)."""
+    hdr_q = f"ផ្នែកទី {part_kh}៖ ករណីសិក្សា — ចំនួន {_to_kh_num(count)} ករណី (វិភាគ ៥ ជំហានពេញលេញ)"
+    hdr_a = f"ផ្នែកទី {part_kh}៖ កំណែវិភាគករណីសិក្សា — ចំនួន {_to_kh_num(count)} ករណី (៥ ជំហាន + ៦ ចំណុចវិវាទ)"
+
+    if not ai.has_live_ai():
+        items = [_build_local_case_study_item(lesson_text, i) for i in range(1, count + 1)]
+        return f"{hdr_q}\n" + "\n\n".join(x[0] for x in items), f"{hdr_a}\n" + "\n\n".join(x[1] for x in items)
+
+    sem = asyncio.Semaphore(3)
+    teacher_note = f"\nTEACHER CUSTOM PROMPT (OBEY 100%): {custom_prompt.strip()}\n" if custom_prompt and custom_prompt.strip() else ""
+
+    async def _run_case(case_no: int) -> tuple[str, str]:
+        lesson_slice = _slice_lesson_for_batch(lesson_text, case_no - 1, count)
+        async with sem:
+            sys_p = (
+                f"You are a Senior Law, Audit & Economics University Professor writing Case Study #{case_no} in {exam_lang}.\n"
+                f"{teacher_note}"
+                "MANDATORY 5-STEP MODEL ANSWER STRUCTURE (NEVER SKIP ANY STEP!):\n"
+                "  ១. សង្ខេបអង្គហេតុ (Summary of Facts)\n"
+                "  ២. វិភាគអង្គហេតុ (Deep Analysis of Facts)\n"
+                "  ៣. កំណត់ចំណុចវិវាទ (AT LEAST 5 to 6 distinct legal/analytical issues: ចំណុចវិវាទទី ១ ដល់ទី ៦!)\n"
+                "  ៤. ដោះស្រាយចំណុចវិវាទ (Detailed step-by-step resolution of EACH of the 5–6 issues separately referencing the lesson!)\n"
+                "  ៥. សេចក្តីសន្និដ្ឋាន (Conclusion presenting clear strategic Options / ជម្រើស និងដំណោះស្រាយជាក់ស្តែង!)\n"
+                'Return STRICT JSON ONLY: {"case_question":"...","case_answer":"..."}'
+            )
+            raw = await ai.generate_text(
+                f"Design realistic multi-fact Case Study #{case_no} + Full 5-Step Model Answer grounded strictly in this Lesson:\n\n{lesson_slice}",
+                system_prompt=sys_p,
+                expect_json=True,
+                timeout_sec=60.0,
+            )
+        if raw:
+            p = _extract_json(raw)
+            if p and p.get("case_question") and p.get("case_answer") and len(str(p["case_answer"])) >= 200:
+                return (
+                    normalize_khmer(str(p["case_question"]).strip(), False),
+                    normalize_khmer(str(p["case_answer"]).strip(), False),
+                )
+        return _build_local_case_study_item(lesson_slice or lesson_text, case_no)
+
+    results = await asyncio.gather(*[_run_case(i) for i in range(1, count + 1)])
+    return f"{hdr_q}\n" + "\n\n".join(r[0] for r in results), f"{hdr_a}\n" + "\n\n".join(r[1] for r in results)

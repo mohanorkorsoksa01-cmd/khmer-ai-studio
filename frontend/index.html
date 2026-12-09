@@ -678,11 +678,32 @@
               </div>
 
               <div id="ed-exam-options" class="section-box hidden">
-                <label style="margin-bottom:6px;display:block;font-weight:700;color:#0f2342;">ជ្រើសរើសផ្នែកវិញ្ញាសាដែលគ្រូចង់បង្កើត (រើសតែ ១, ២ ឬទាំង ៣ ផ្នែកក៏បាន — រហ័សទាន់ចិត្ត!)</label>
-                <div class="toggle-grid" style="margin-bottom:12px;">
-                  <label class="toggle"><input type="checkbox" id="ed-part-mcq" checked /><span>ផ្នែកទី ១៖ សំណួរពហុចម្លើយ + ចម្លើយ</span></label>
-                  <label class="toggle"><input type="checkbox" id="ed-part-applied" checked /><span>ផ្នែកទី ២៖ សំណួរអនុវត្ត + ចម្លើយ</span></label>
-                  <label class="toggle"><input type="checkbox" id="ed-part-case" checked /><span>ផ្នែកទី ៣៖ ករណីសិក្សា ៥ ជំហាន + ចម្លើយ</span></label>
+                <label style="margin-bottom:8px;display:block;font-weight:700;color:#0f2342;">ជ្រើសរើសផ្នែកវិញ្ញាសា &amp; កំណត់ចំនួនសំណួរតាមចិត្តគ្រូ (គាំទ្រដល់ ១០០–២០០ សំណួរ → Export ជា Word .docx!)</label>
+                <div class="stack" style="gap:8px;margin-bottom:12px;">
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ed-part-mcq" checked /><span><strong>ផ្នែកទី ១៖</strong> សំណួរពហុចម្លើយ + ចម្លើយ</span></label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <label for="ed-mcq-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនសំណួរ៖</label>
+                      <input id="ed-mcq-count" type="number" min="1" max="200" value="10" style="width:76px;padding:4px 8px;" />
+                    </div>
+                  </div>
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ed-part-applied" checked /><span><strong>ផ្នែកទី ២៖</strong> សំណួរអនុវត្ត + ចម្លើយ</span></label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <label for="ed-applied-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនសំណួរ៖</label>
+                      <input id="ed-applied-count" type="number" min="1" max="60" value="4" style="width:76px;padding:4px 8px;" />
+                    </div>
+                  </div>
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ed-part-case" checked /><span><strong>ផ្នែកទី ៣៖</strong> ករណីសិក្សា ៥ ជំហាន + ចម្លើយ</span></label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <label for="ed-case-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនករណី៖</label>
+                      <input id="ed-case-count" type="number" min="1" max="15" value="1" style="width:76px;padding:4px 8px;" />
+                    </div>
+                  </div>
+                </div>
+                <div id="ed-exam-estimate" class="muted" style="font-size:0.79rem;margin-bottom:10px;padding:6px 10px;background:#eff6ff;border-radius:6px;color:#0f2342;">
+                  ប៉ាន់ស្មាន៖ ~១៥ សំណួរ/ករណី • ប្រមាណ ៤–៦ ទំព័រ A4 (វិញ្ញាសាសិស្ស + កំណែចម្លើយគ្រូក្នុង Word .docx តែមួយ)
                 </div>
 
                 <div class="field" style="margin-bottom:10px;">

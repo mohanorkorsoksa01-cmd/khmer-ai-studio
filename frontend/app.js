@@ -719,7 +719,30 @@ function bindForms() {
     }
   });
 
-  // Toggle Module 8 summary & exam options panels when action changes
+  // Toggle Module 8 summary & exam options panels + live page/speed estimate!
+  const updateExamEstimate = () => {
+    const useMcq = $("ed-part-mcq").checked;
+    const useApp = $("ed-part-applied").checked;
+    const useCase = $("ed-part-case").checked;
+    const nMcq = useMcq ? Math.max(1, Math.min(200, parseInt($("ed-mcq-count").value || "10", 10))) : 0;
+    const nApp = useApp ? Math.max(1, Math.min(60, parseInt($("ed-applied-count").value || "4", 10))) : 0;
+    const nCase = useCase ? Math.max(1, Math.min(15, parseInt($("ed-case-count").value || "1", 10))) : 0;
+    $("ed-mcq-count").disabled = !useMcq;
+    $("ed-applied-count").disabled = !useApp;
+    $("ed-case-count").disabled = !useCase;
+    const total = nMcq + nApp + nCase;
+    const estPages = Math.max(1, Math.round(nMcq * 0.22 + nApp * 0.75 + nCase * 2.2));
+    $("ed-exam-estimate").textContent =
+      total === 0
+        ? "សូមធីកជ្រើសរើសយ៉ាងហោចណាស់ ១ ផ្នែក!"
+        : `ប៉ាន់ស្មាន៖ សរុប ${total} សំណួរ/ករណី • ប្រមាណ ${estPages}–${estPages + 3} ទំព័រ A4 (វិញ្ញាសា + កំណែចម្លើយពេញលេញ Export ជា Word .docx)`;
+  };
+  ["ed-part-mcq", "ed-part-applied", "ed-part-case", "ed-mcq-count", "ed-applied-count", "ed-case-count"].forEach((id) => {
+    $(id).addEventListener("change", updateExamEstimate);
+    $(id).addEventListener("input", updateExamEstimate);
+  });
+  updateExamEstimate();
+
   const toggleEditorOpts = () => {
     const act = $("ed-action").value;
     $("ed-summary-options").classList.toggle("hidden", act !== "summarize_doc");
@@ -749,6 +772,9 @@ function bindForms() {
       return alert("សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ ផ្នែកនៃវិញ្ញាសា (ពហុចម្លើយ, អនុវត្ត, ឬករណីសិក្សា)!");
     }
     fd.append("exam_parts", examParts.join(",") || "mcq,applied,case_study");
+    fd.append("mcq_count", String(Math.max(1, Math.min(200, parseInt($("ed-mcq-count").value || "10", 10)))));
+    fd.append("applied_count", String(Math.max(1, Math.min(60, parseInt($("ed-applied-count").value || "4", 10)))));
+    fd.append("case_study_count", String(Math.max(1, Math.min(15, parseInt($("ed-case-count").value || "1", 10)))));
 
     const appTypes = [];
     if ($("ed-app-lesson").checked) appTypes.push("lesson");
