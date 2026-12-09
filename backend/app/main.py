@@ -61,8 +61,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v10.0 PRO MAX — 8-in-1 Executive Workspace + Telegram Bot",
-    version="10.0.0",
+    title="Khmer AI Studio v11.0 PRO MAX — 8-in-1 Executive Workspace + Telegram Bot",
+    version="11.0.0",
     lifespan=_lifespan,
 )
 
@@ -125,7 +125,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "10.0.0",
+        "version": "11.0.0",
         "modules_count": 8,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -467,6 +467,8 @@ async def api_run_khmer_editor(
     tone: str = Form("formal_official"),
     target_language: str = Form("auto"),
     custom_prompt: str = Form(""),
+    doc_category: str = Form("auto"),
+    exam_parts: str = Form("mcq,applied,case_study"),
     exam_difficulty: str = Form("medium_very_hard"),
     applied_types: str = Form("lesson,compare,analyze,explain"),
     ai_config_json: str = Form("{}"),
@@ -485,6 +487,8 @@ async def api_run_khmer_editor(
         tone=tone,
         target_language=target_language,
         custom_prompt=custom_prompt,
+        doc_category=doc_category,
+        exam_parts=exam_parts,
         exam_difficulty=exam_difficulty,
         applied_types=applied_types,
         uploaded_bytes=uploaded_bytes,

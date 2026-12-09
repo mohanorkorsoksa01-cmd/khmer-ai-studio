@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Khmer AI Studio v10.0 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
+  <title>Khmer AI Studio v11.0 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0c1932" />
-  <link rel="stylesheet" href="/static/styles.css?v=10.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=11.0" />
 </head>
 <body>
   <!-- Password Gate -->
@@ -15,7 +15,7 @@
       <div class="login-logo">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
-      <h1>Khmer AI Studio v10.0 PRO MAX</h1>
+      <h1>Khmer AI Studio v11.0 PRO MAX</h1>
       <p class="muted" style="margin:6px 0 20px;">ប្រព័ន្ធការពារសុវត្ថិភាពផ្ទាល់ខ្លួន • សូមបញ្ចូលពាក្យសម្ងាត់ដើម្បីចូលប្រើប្រាស់</p>
       <form id="form-login" class="stack">
         <div class="field" style="text-align:left;">
@@ -41,7 +41,7 @@
         <div class="brand-mark">KA</div>
         <div>
           <div class="brand-name">Khmer AI Studio</div>
-          <div class="brand-ver">v10.0 PRO MAX • Unlimited</div>
+          <div class="brand-ver">v11.0 PRO MAX • Unlimited</div>
         </div>
       </div>
 
@@ -209,11 +209,11 @@
 
               <div class="field">
                 <div class="row-between" style="margin-bottom:6px;">
-                  <label style="margin:0;">រចនាបថស្លាយ (១៤ ស្តង់ដារក្នុងស្រុក &amp; អន្តរជាតិ)</label>
+                  <label style="margin:0;">រចនាបថស្លាយទំនើប ២០២៦ (៣០ ស្តង់ដារក្នុងស្រុក &amp; អន្តរជាតិ)</label>
                   <div class="filter-pills">
-                    <button type="button" class="fpill active" data-filter="all">ទាំងអស់ (14)</button>
-                    <button type="button" class="fpill" data-filter="local">ក្នុងស្រុក (8)</button>
-                    <button type="button" class="fpill" data-filter="international">អន្តរជាតិ (6)</button>
+                    <button type="button" class="fpill active" data-filter="all">ទាំងអស់ (30)</button>
+                    <button type="button" class="fpill" data-filter="local">ក្នុងស្រុក (16)</button>
+                    <button type="button" class="fpill" data-filter="international">អន្តរជាតិ (14)</button>
                   </div>
                 </div>
                 <div id="theme-grid" class="theme-grid"></div>
@@ -227,7 +227,7 @@
                 </div>
                 <div class="row-between">
                   <select id="custom-template-select" style="flex:1;">
-                    <option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (14 Themes)</option>
+                    <option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (30 Themes ទំនើប)</option>
                   </select>
                   <button type="button" id="btn-del-tpl" class="btn-mini hidden">លុប</button>
                 </div>
@@ -247,17 +247,17 @@
             </form>
           </div>
 
-          <!-- MODULE 3: Khmer PDF -> Word -->
+          <!-- MODULE 3: Khmer/English PDF & PDF Slides -> Word -->
           <div id="panel-pdf2docx" class="tab-content">
             <div class="card-hdr">
-              <h2>បំលែង PDF ភាសាខ្មែរ → Word (.docx)</h2>
-              <p>គ្មានដែនកំណត់ទំព័រ • រក្សាទម្រង់ រូបភាព និងតារាងដើម + បើក 300 DPI Khmer OCR ស្វ័យប្រវត្តិសម្រាប់ PDF ខូចជើង ឬស្កេន។</p>
+              <h2>បំលែង PDF ឯកសារ &amp; PDF ស្លាយបទបង្ហាញ (ខ្មែរ/អង់គ្លេស) → Word (.docx)</h2>
+              <p>∞ គ្មានដែនកំណត់ទំព័រ • ស្គាល់ PDF ស្លាយស្វ័យប្រវត្តិ រៀបជាឯកសារ Word មានលំដាប់លំដាយ ស្មើគែមក្រដាសល្អ • ស្គាល់ទាំង Unicode &amp; Limon + 300 DPI Khmer OCR។</p>
             </div>
             <form id="form-pdf2docx" class="stack">
               <div class="dropzone" id="drop-pdf2docx">
                 <input type="file" id="pdf2docx-file" accept=".pdf" hidden />
-                <div class="drop-text" id="pdf2docx-label">ចុច ឬអូសឯកសារ PDF ភាសាខ្មែរមកទីនេះ</div>
-                <div class="drop-hint">ស្គាល់ទាំង Unicode PDF, PDF ខូច CMap, Limon PDF និង PDF ស្កេន</div>
+                <div class="drop-text" id="pdf2docx-label">ចុច ឬអូសឯកសារ PDF (ឯកសារ ឬ PDF ស្លាយ) មកទីនេះ</div>
+                <div class="drop-hint">ស្គាល់ទាំង Unicode PDF, PDF ខូច CMap, Limon PDF, PDF ស្លាយ និង PDF ស្កេន</div>
               </div>
               <label class="toggle">
                 <input type="checkbox" id="opt-force-ocr" />
@@ -344,11 +344,11 @@
             </form>
           </div>
 
-          <!-- MODULE 6: 25 Modern 2025/2026 Canva / Novoresume / Enhancv / UN CV & Cover Letter Studio -->
+          <!-- MODULE 6: 42 Modern 2025/2026 Canva / Novoresume / Enhancv / UN CV & Cover Letter Studio -->
           <div id="panel-cv" class="tab-content">
             <div class="card-hdr">
-              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារទំនើប ២៥ គំរូ (Canva / Novoresume / UN 2026)</h2>
-              <p>ជ្រើសរើសពី ២៥ គំរូទំនើបចុងក្រោយ (គ្មានគំរូស៊េរីចាស់!) • ∞ គ្មានដែនកំណត់ទំព័រ • តម្រឹមរូបថតស្តង់ដារស្វ័យប្រវត្តិក្នុង .docx • ប្រអប់អ្នកធានាបើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV ឡើយ។</p>
+              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារទំនើប ៤២ គំរូ (Canva / Novoresume / UN 2026)</h2>
+              <p>ជ្រើសរើសពី ៤២ គំរូទំនើប ២០២៦ (៨ រចនាសម្ព័ន្ធស្អាត គ្មានស៊េរីចាស់!) • ∞ គ្មានដែនកំណត់ទំព័រ • ស្មើគែមក្រដាសល្អ • តម្រឹមរូបថតស្វ័យប្រវត្តិ • ប្រអប់អ្នកធានាបើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV។</p>
             </div>
             <form id="form-cv" class="stack">
               <div class="field">
@@ -360,12 +360,12 @@
                 </select>
               </div>
 
-              <!-- Visual 25 Modern CV Template Gallery -->
+              <!-- Visual 42 Modern CV Template Gallery -->
               <div class="field">
                 <div class="row-between" style="margin-bottom:6px;">
-                  <label style="margin:0;">ជ្រើសរើសគំរូ CV ទំនើប ២០២៥–២០២៦ (២៥ គំរូស្តង់ដារអន្តរជាតិ)</label>
+                  <label style="margin:0;">ជ្រើសរើសគំរូ CV ទំនើប ២០២៥–២០២៦ (៤២ គំរូស្តង់ដារអន្តរជាតិ)</label>
                   <div class="filter-pills" id="cv-filter-pills">
-                    <button type="button" class="fpill cv-fpill active" data-cvfilter="all">ទាំងអស់ (25)</button>
+                    <button type="button" class="fpill cv-fpill active" data-cvfilter="all">ទាំងអស់ (42)</button>
                     <button type="button" class="fpill cv-fpill" data-cvfilter="executive">Executive</button>
                     <button type="button" class="fpill cv-fpill" data-cvfilter="canva_modern">Canva 2026</button>
                     <button type="button" class="fpill cv-fpill" data-cvfilter="novoresume">Novoresume</button>
@@ -664,7 +664,27 @@
                 <textarea id="ed-custom-prompt" rows="2" placeholder="ឧ. ចេញ ១២ សំណួរពហុចម្លើយលំបាកខ្លាំង, ផ្នែកទី២ ប្រៀបធៀបមាត្រា ៤ និង ៨, ផ្នែកទី៣ ករណីសិក្សាពិតអំពីទ្រព្យធានា..."></textarea>
               </div>
 
+              <div id="ed-summary-options" class="section-box hidden">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="ed-doc-category">ប្រភេទឯកសារដែលចង់សង្ខេប (សម្រាប់រៀបចំរចនាសម្ព័ន្ធសង្ខេបស្តង់ដារវិជ្ជាជីវៈខ្ពស់)</label>
+                  <select id="ed-doc-category">
+                    <option value="auto" selected>ស្វ័យប្រវត្តិ (ស្គាល់ច្បាប់, សៀវភៅ, សវនកម្ម, ឬរបាយការណ៍)</option>
+                    <option value="law_statute">ច្បាប់ និងលិខិតបទដ្ឋានគតិយុត្ត (ដកស្រង់ជំពូក មាត្រា សិទ្ធិ-កាតព្វកិច្ច ទោសប្បញ្ញត្តិ)</option>
+                    <option value="book">សៀវភៅសិក្សា / សៀវភៅស្រាវជ្រាវ (សង្ខេបតាមជំពូក ទ្រឹស្តី និងមេរៀនស្នូល)</option>
+                    <option value="audit_policy">របាយការណ៍សវនកម្ម / គោលនយោបាយ &amp; វិភាគទិន្នន័យ (តួលេខ KPI ហានិភ័យ អនុសាសន៍)</option>
+                    <option value="report">របាយការណ៍ទូទៅ និងឯកសារផ្លូវការ (សង្ខេបប្រតិបត្តិ ៤ ផ្នែក)</option>
+                  </select>
+                </div>
+              </div>
+
               <div id="ed-exam-options" class="section-box hidden">
+                <label style="margin-bottom:6px;display:block;font-weight:700;color:#0f2342;">ជ្រើសរើសផ្នែកវិញ្ញាសាដែលគ្រូចង់បង្កើត (រើសតែ ១, ២ ឬទាំង ៣ ផ្នែកក៏បាន — រហ័សទាន់ចិត្ត!)</label>
+                <div class="toggle-grid" style="margin-bottom:12px;">
+                  <label class="toggle"><input type="checkbox" id="ed-part-mcq" checked /><span>ផ្នែកទី ១៖ សំណួរពហុចម្លើយ + ចម្លើយ</span></label>
+                  <label class="toggle"><input type="checkbox" id="ed-part-applied" checked /><span>ផ្នែកទី ២៖ សំណួរអនុវត្ត + ចម្លើយ</span></label>
+                  <label class="toggle"><input type="checkbox" id="ed-part-case" checked /><span>ផ្នែកទី ៣៖ ករណីសិក្សា ៥ ជំហាន + ចម្លើយ</span></label>
+                </div>
+
                 <div class="field" style="margin-bottom:10px;">
                   <label for="ed-exam-difficulty">កម្រិតលំបាកនៃសំណួរពហុចម្លើយ (MCQ Difficulty)</label>
                   <select id="ed-exam-difficulty">
@@ -704,14 +724,14 @@
           </div>
 
           <div id="empty-preview" class="empty-preview">
-            <div class="empty-badge">Khmer AI Studio v10.0 PRO MAX • ∞ គ្មានដែនកំណត់</div>
-            <h4>ត្រៀមរួចរាល់សម្រាប់ការប្រើប្រាស់ផ្លូវការ</h4>
+            <div class="empty-badge">Khmer AI Studio v11.0 PRO MAX • ∞ គ្មានដែនកំណត់</div>
+            <h4>ត្រៀមរួចរាល់សម្រាប់ការប្រើប្រាស់ផ្លូវការ ២៤/៧</h4>
             <ul class="feature-checklist">
-              <li>• <strong>ស្លាយបង្រៀន &amp; បទបង្ហាញ៖</strong> 14 Themes, Animation PowerPoint ពិតៗ, តុក្កតា &amp; រូបភាព Animation, ក្បាច់ខ្មែរទំនើប</li>
-              <li>• <strong>បំលែង &amp; បកប្រែ PDF ៣ ដំណាក់កាល៖</strong> 300 DPI Khmer OCR + កែលម្អឃ្លាខ្មែរមិនឱ្យឆ្គង គ្មានដែនកំណត់ទំព័រ</li>
-              <li>• <strong>CV &amp; Cover Letter ស្តង់ដារ Canva៖</strong> ខ្មែរ &amp; អង់គ្លេស តម្រឹមរូបថតស្វ័យប្រវត្តិ (រត់ Parallel លឿនទ្វេដង)</li>
-              <li>• <strong>E-mail ការទូត-ផ្លូវការ៖</strong> ពេញទម្រង់ក្បាល-កថាខណ្ឌ-Signature ទាំងអង់គ្លេស &amp; បកប្រែខ្មែរ ១០០%</li>
-              <li>• <strong>កែអក្ខរាវិរុទ្ធ &amp; សង្ខេបឯកសារ៖</strong> កែអក្ខរាវិរុទ្ធ ជួសជុលអក្សរលោតជើង សង្ខេបរបាយការណ៍ &amp; ចេញវិញ្ញាសាប្រឡង</li>
+              <li>• <strong>ស្លាយបង្រៀន &amp; បទបង្ហាញ៖</strong> 30 Themes ទំនើប ២០២៦, Animation PowerPoint ពិតៗ, តុក្កតា &amp; រូបភាព Animation, ក្បាច់ខ្មែរទំនើប</li>
+              <li>• <strong>បំលែង &amp; បកប្រែ PDF / PDF ស្លាយ ៣ ដំណាក់កាល៖</strong> 300 DPI OCR (Unicode &amp; Limon) + ស្មើគែមក្រដាសល្អ + Zero-Fabrication Guard</li>
+              <li>• <strong>CV &amp; Cover Letter ស្តង់ដារទំនើប ៤២ គំរូ៖</strong> Canva/Novoresume/UN ២០២៦ (ខ្មែរ &amp; អង់គ្លេស) ស្មើគែមក្រដាសល្អ</li>
+              <li>• <strong>E-mail ការទូត-ផ្លូវការ៖</strong> ពេញទម្រង់ក្បាល-កថាខណ្ឌ-Signature ភាសាគួរសមគោរពខ្ពស់ទាំងអង់គ្លេស &amp; ខ្មែរ</li>
+              <li>• <strong>កែអក្ខរាវិរុទ្ធ សង្ខេបច្បាប់/សៀវភៅ &amp; វិញ្ញាសាជ្រើសផ្នែក៖</strong> ភស្តុតាងជួនណាត/Oxford • សង្ខេបច្បាប់-សៀវភៅ-របាយការណ៍ • ជ្រើសផ្នែកវិញ្ញាសា ១-២-៣ តាមចិត្ត</li>
             </ul>
           </div>
 
@@ -815,6 +835,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=10.0"></script>
+  <script src="/static/app.js?v=11.0"></script>
 </body>
 </html>

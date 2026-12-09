@@ -55,7 +55,7 @@ class CVTemplateTheme:
     category: str  # "executive" | "canva_modern" | "novoresume" | "diplomatic_ats" | "creative_tech"
     name_km: str
     badge: str
-    layout: str  # "sidebar_left" | "sidebar_right" | "banner_2col" | "split_card" | "classic_ats" | "exec_stripe"
+    layout: str  # "sidebar_left" | "sidebar_right" | "banner_2col" | "split_card" | "classic_ats" | "exec_stripe" | "timeline_modern" | "dual_accent_banner"
     primary: tuple[int, int, int]
     secondary: tuple[int, int, int]
     sidebar_bg: tuple[int, int, int]
@@ -99,6 +99,34 @@ CV_THEMES: dict[str, CVTemplateTheme] = {
     "marketing_coral_pulse": CVTemplateTheme("marketing_coral_pulse", "creative_tech", "Marketing Coral Pulse", "Marketing", "banner_2col", (190, 24, 93), (249, 115, 22), (255, 241, 242), (15, 23, 42), (255, 241, 242), "circle"),
     "startup_carbon_mint": CVTemplateTheme("startup_carbon_mint", "creative_tech", "Startup Carbon & Mint", "Modern Pro", "sidebar_left", (17, 24, 39), (16, 185, 129), (17, 24, 39), (241, 245, 249), (236, 253, 245), "circle"),
     "studio_plum_gold": CVTemplateTheme("studio_plum_gold", "creative_tech", "Creative Studio Plum Gold", "Creative", "exec_stripe", (88, 28, 135), (217, 119, 6), (250, 245, 255), (24, 24, 27), (250, 245, 255), "circle"),
+
+    # === 6. NEW 2026 ULTRA-MODERN COLLECTION (+17 TEMPLATES -> 42 TOTAL!) ===
+    # Executive & Leadership (4 more)
+    "deloitte_emerald_exec": CVTemplateTheme("deloitte_emerald_exec", "executive", "Deloitte Deep Emerald 2026", "Big 4 Pro", "dual_accent_banner", (6, 78, 59), (16, 185, 129), (240, 253, 244), (15, 23, 42), (236, 253, 245), "circle"),
+    "bain_crimson_board": CVTemplateTheme("bain_crimson_board", "executive", "Bain Executive Crimson", "Consulting", "timeline_modern", (153, 27, 27), (30, 41, 59), (254, 242, 242), (24, 24, 27), (254, 242, 242), "rounded_rect"),
+    "geneva_navy_timeline": CVTemplateTheme("geneva_navy_timeline", "executive", "Geneva Executive Timeline", "Leadership", "timeline_modern", (12, 36, 74), (202, 138, 4), (241, 245, 249), (15, 23, 42), (239, 246, 255), "circle"),
+    "zurich_platinum_exec": CVTemplateTheme("zurich_platinum_exec", "executive", "Zurich Platinum Charcoal", "C-Suite", "dual_accent_banner", (30, 41, 59), (2, 132, 199), (248, 250, 252), (15, 23, 42), (241, 245, 249), "rounded_rect"),
+
+    # Canva 2026 Editorial & Minimal (4 more)
+    "canva_tokyo_coral": CVTemplateTheme("canva_tokyo_coral", "canva_modern", "Canva Tokyo Minimal Coral", "Canva 2026", "timeline_modern", (24, 34, 52), (225, 82, 74), (253, 251, 250), (24, 34, 52), (255, 241, 242), "circle"),
+    "canva_nordic_fjord": CVTemplateTheme("canva_nordic_fjord", "canva_modern", "Canva Nordic Fjord Blue", "Canva 2026", "dual_accent_banner", (15, 76, 117), (50, 130, 184), (240, 249, 255), (15, 23, 42), (240, 249, 255), "circle"),
+    "canva_olive_linen": CVTemplateTheme("canva_olive_linen", "canva_modern", "Canva Olive & Warm Linen", "2026 Trend", "sidebar_left", (54, 83, 20), (180, 115, 42), (247, 250, 242), (28, 25, 23), (247, 250, 242), "circle"),
+    "canva_paris_velvet": CVTemplateTheme("canva_paris_velvet", "canva_modern", "Canva Paris Velvet Gold", "Editorial", "split_card", (59, 29, 68), (196, 134, 48), (252, 248, 252), (32, 24, 34), (250, 245, 255), "circle"),
+
+    # Novoresume / FlowCV / Resume.io 2026 (3 more)
+    "resumeio_amsterdam": CVTemplateTheme("resumeio_amsterdam", "novoresume", "Resume.io Amsterdam Modern", "Resume.io", "timeline_modern", (17, 24, 39), (14, 165, 233), (241, 245, 249), (15, 23, 42), (240, 249, 255), "circle"),
+    "flowcv_copenhagen": CVTemplateTheme("flowcv_copenhagen", "novoresume", "FlowCV Copenhagen Clean", "FlowCV 2026", "dual_accent_banner", (31, 41, 55), (13, 148, 136), (240, 253, 250), (17, 24, 39), (240, 253, 250), "rounded_rect"),
+    "enhancv_singapore_pro": CVTemplateTheme("enhancv_singapore_pro", "novoresume", "Enhancv Singapore Fintech", "Enhancv", "sidebar_right", (10, 61, 58), (217, 119, 6), (240, 253, 244), (15, 23, 42), (236, 253, 245), "circle"),
+
+    # Diplomatic, Legal, Audit & Academic ATS (3 more)
+    "adb_worldbank_pro": CVTemplateTheme("adb_worldbank_pro", "diplomatic_ats", "ADB / IMF Policy Specialist", "Intl Dev", "dual_accent_banner", (0, 62, 116), (0, 145, 179), (240, 249, 255), (15, 23, 42), (239, 246, 255), "rounded_rect"),
+    "cambridge_law_fellow": CVTemplateTheme("cambridge_law_fellow", "diplomatic_ats", "Cambridge Law & Legal ATS", "Legal ATS", "timeline_modern", (20, 45, 85), (140, 21, 21), (248, 250, 252), (17, 24, 39), (248, 250, 252), "rounded_rect"),
+    "khmer_ministry_prestige": CVTemplateTheme("khmer_ministry_prestige", "diplomatic_ats", "ក្រសួង-ស្ថាប័នជាតិ ២០២៦", "Official KH", "exec_stripe", (18, 52, 102), (196, 142, 24), (248, 250, 252), (15, 23, 42), (239, 246, 255), "rounded_rect"),
+
+    # Tech, Data & Creative 2026 (3 more)
+    "linear_slate_indigo": CVTemplateTheme("linear_slate_indigo", "creative_tech", "Linear Slate & Indigo 2026", "Tech 2026", "timeline_modern", (30, 27, 75), (79, 70, 229), (238, 242, 255), (15, 23, 42), (238, 242, 255), "circle"),
+    "stripe_cobalt_clean": CVTemplateTheme("stripe_cobalt_clean", "creative_tech", "Stripe Cobalt Product Pro", "Product", "dual_accent_banner", (29, 78, 216), (16, 185, 129), (239, 246, 255), (15, 23, 42), (239, 246, 255), "circle"),
+    "notion_espresso_minimal": CVTemplateTheme("notion_espresso_minimal", "creative_tech", "Minimal Espresso & Amber", "Minimal 2026", "sidebar_right", (41, 37, 36), (217, 119, 6), (250, 248, 245), (28, 25, 23), (250, 248, 245), "circle"),
 }
 
 
@@ -253,7 +281,7 @@ def _add_styled_para(
     p.paragraph_format.space_before = Pt(space_before)
     p.paragraph_format.space_after = Pt(space_after)
     p.paragraph_format.line_spacing = line_spacing
-    clean = prepare_khmer_for_office(text, segment_words=False) if is_khmer else text.strip()
+    clean = prepare_khmer_for_office(text, segment_words=(align == WD_ALIGN_PARAGRAPH.JUSTIFY)) if is_khmer else text.strip()
     run = p.add_run(clean)
     if is_khmer:
         set_docx_khmer_font(
@@ -573,15 +601,25 @@ def _render_cv_into_doc(
     processed_photo: Optional[bytes] = None
     if photo_bytes:
         try:
-            bg_for_photo = (
-                theme.sidebar_bg
-                if theme.layout in ("sidebar_left", "sidebar_right")
-                else (theme.primary if theme.layout == "banner_2col" else (theme.accent_soft if theme.layout == "split_card" else (255, 255, 255)))
-            )
+            if theme.layout in ("sidebar_left", "sidebar_right"):
+                bg_for_photo = theme.sidebar_bg
+                ring_rgb = theme.secondary
+            elif theme.layout == "banner_2col":
+                bg_for_photo = theme.primary
+                ring_rgb = theme.secondary
+            elif theme.layout == "dual_accent_banner":
+                bg_for_photo = theme.secondary
+                ring_rgb = (255, 255, 255)
+            elif theme.layout in ("split_card", "timeline_modern"):
+                bg_for_photo = theme.accent_soft
+                ring_rgb = theme.primary
+            else:
+                bg_for_photo = (255, 255, 255)
+                ring_rgb = theme.secondary
             processed_photo = process_cv_photo(
                 photo_bytes,
                 shape=theme.photo_shape,
-                border_rgb=theme.secondary,
+                border_rgb=ring_rgb,
                 bg_rgb=bg_for_photo,
             )
         except Exception:
@@ -605,10 +643,10 @@ def _render_cv_into_doc(
         return p
 
     def _populate_main_sections(cell):
-        # Executive Summary
+        # Executive Summary (cleanly justified margins for both KM & EN!)
         if cv["summary"]:
             _section_hdr(cell, lbl["summary"], theme.primary, theme.secondary)
-            _add_styled_para(cell, cv["summary"], is_khmer=is_km, size_pt=10.2, color_rgb=(30, 41, 59), space_after=6, line_spacing=1.38)
+            _add_styled_para(cell, cv["summary"], is_khmer=is_km, size_pt=10.2, color_rgb=(30, 41, 59), align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6, line_spacing=1.38)
 
         # Work Experience (unlimited items!)
         if cv["experiences"]:
@@ -894,6 +932,161 @@ def _render_cv_into_doc(
         _populate_main_sections(b_right)
 
     # -------------------------------------------------------------------------
+    # LAYOUT 5: 2026 Modern Timeline Accent Rail + Crisp Header Card
+    # -------------------------------------------------------------------------
+    elif theme.layout == "timeline_modern":
+        hdr_tbl = doc.add_table(rows=1, cols=2)
+        hdr_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        hdr_tbl.autofit = False
+        _remove_table_borders(hdr_tbl)
+        hl, hr = hdr_tbl.rows[0].cells[0], hdr_tbl.rows[0].cells[1]
+        hl.width = Inches(5.75)
+        hr.width = Inches(1.95)
+        hl.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        hr.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        _set_cell_shading(hl, theme.accent_soft)
+        _set_cell_shading(hr, theme.accent_soft)
+        _set_cell_margins(hl, top_dxa=200, bottom_dxa=180, left_dxa=240, right_dxa=120)
+        _set_cell_margins(hr, top_dxa=140, bottom_dxa=140, left_dxa=80, right_dxa=180)
+        # Left thick vertical accent border on header cell
+        tcPr_hl = hl._tc.get_or_add_tcPr()
+        tcPr_hl.append(parse_xml(f'<w:tcBorders {nsdecls("w")}><w:left w:val="single" w:sz="36" w:space="0" w:color="{_hex(theme.primary)}"/></w:tcBorders>'))
+
+        p0 = hl.paragraphs[0]
+        p0.paragraph_format.space_after = Pt(2)
+        r0 = p0.add_run(prepare_khmer_for_office(cv["full_name"], False) if is_km else cv["full_name"])
+        set_docx_khmer_font(r0, font_name=FONT_KHMER_HEADING if is_km else "Calibri", size_pt=20 if is_km else 22, bold=(not is_km), color_rgb=theme.primary)
+        if cv["job_title"]:
+            _add_styled_para(hl, cv["job_title"], is_khmer=is_km, size_pt=11.8, bold=True, color_rgb=theme.secondary, space_after=4)
+        c_line = "   |   ".join(v for v in (cv["phone"], cv["email"], cv["address"], cv["linkedin_or_web"]) if v)
+        if c_line:
+            _add_styled_para(hl, c_line, is_khmer=is_km, size_pt=9.2, color_rgb=(51, 65, 85), space_after=0)
+        if processed_photo:
+            pp = hr.paragraphs[0]
+            pp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            pp.add_run().add_picture(io.BytesIO(processed_photo), width=Inches(1.32))
+
+        if cv["summary"]:
+            _section_hdr(doc, lbl["summary"], theme.primary, theme.secondary)
+            _add_styled_para(doc, cv["summary"], is_khmer=is_km, size_pt=10.2, color_rgb=(30, 41, 59), align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6, line_spacing=1.38)
+
+        # Timeline table for Experience (Period Left Rail | Details Right)
+        if cv["experiences"]:
+            _section_hdr(doc, lbl["experience"], theme.primary, theme.secondary)
+            t_exp = doc.add_table(rows=len(cv["experiences"]), cols=2)
+            t_exp.alignment = WD_TABLE_ALIGNMENT.CENTER
+            t_exp.autofit = False
+            _remove_table_borders(t_exp)
+            for idx_e, exp in enumerate(cv["experiences"]):
+                c_dt, c_det = t_exp.rows[idx_e].cells[0], t_exp.rows[idx_e].cells[1]
+                c_dt.width = Inches(1.65)
+                c_det.width = Inches(6.05)
+                _set_cell_margins(c_dt, top_dxa=80, bottom_dxa=80, left_dxa=60, right_dxa=120)
+                _set_cell_margins(c_det, top_dxa=80, bottom_dxa=100, left_dxa=160, right_dxa=60)
+                c_det._tc.get_or_add_tcPr().append(parse_xml(f'<w:tcBorders {nsdecls("w")}><w:left w:val="single" w:sz="12" w:space="0" w:color="{_hex(theme.secondary)}"/></w:tcBorders>'))
+                c_dt.paragraphs[0].text = ""
+                c_det.paragraphs[0].text = ""
+                _add_styled_para(c_dt, exp.get("period") or "—", is_khmer=is_km, size_pt=9.4, bold=True, color_rgb=theme.secondary, space_after=0)
+                _add_styled_para(c_det, exp["role"], is_khmer=is_km, size_pt=10.8, bold=True, color_rgb=theme.primary, space_after=1)
+                if exp.get("organization"):
+                    _add_styled_para(c_det, exp["organization"], is_khmer=is_km, size_pt=9.8, italic=True, color_rgb=(71, 85, 105), space_after=2)
+                for b in exp.get("bullets") or []:
+                    _add_styled_para(c_det, f"▸  {b}", is_khmer=is_km, size_pt=10.0, color_rgb=(30, 41, 59), space_after=2, line_spacing=1.34)
+
+        if cv["education"]:
+            _section_hdr(doc, lbl["education"], theme.primary, theme.secondary)
+            for edu in cv["education"]:
+                deg = edu["degree"] + (f"   |   {edu['period']}" if edu.get("period") else "")
+                _add_styled_para(doc, deg, is_khmer=is_km, size_pt=10.5, bold=True, color_rgb=theme.primary, space_before=3, space_after=1)
+                inst = " — ".join(v for v in (edu.get("institution"), edu.get("details")) if v)
+                if inst:
+                    _add_styled_para(doc, inst, is_khmer=is_km, size_pt=9.8, color_rgb=(71, 85, 105), space_after=3)
+
+        if cv["skills"] or cv["languages"]:
+            g_tbl = doc.add_table(rows=1, cols=2)
+            g_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+            g_tbl.autofit = False
+            _remove_table_borders(g_tbl)
+            gl, gr = g_tbl.rows[0].cells[0], g_tbl.rows[0].cells[1]
+            gl.width = Inches(4.50)
+            gr.width = Inches(3.20)
+            _set_cell_margins(gl, top_dxa=80, bottom_dxa=80, left_dxa=40, right_dxa=140)
+            _set_cell_margins(gr, top_dxa=80, bottom_dxa=80, left_dxa=120, right_dxa=40)
+            gl.paragraphs[0].text = ""
+            gr.paragraphs[0].text = ""
+            if cv["skills"]:
+                _section_hdr(gl, lbl["skills"], theme.primary, theme.secondary)
+                _add_styled_para(gl, "  ✦  ".join(cv["skills"]), is_khmer=is_km, size_pt=9.8, color_rgb=(30, 41, 59), space_after=3)
+            if cv["languages"]:
+                _section_hdr(gr, lbl["languages"], theme.primary, theme.secondary)
+                for lg in cv["languages"]:
+                    _add_styled_para(gr, f"•  {lg}", is_khmer=is_km, size_pt=9.8, color_rgb=(30, 41, 59), space_after=2)
+
+        if cv["certifications"]:
+            _section_hdr(doc, lbl["certifications"], theme.primary, theme.secondary)
+            for c in cv["certifications"]:
+                _add_styled_para(doc, f"✦  {c}", is_khmer=is_km, size_pt=10.0, color_rgb=(30, 41, 59), space_after=2)
+        if cv["references"]:
+            _section_hdr(doc, lbl["references"], theme.primary, theme.secondary)
+            for rf in cv["references"]:
+                _add_styled_para(doc, rf, is_khmer=is_km, size_pt=9.8, color_rgb=(71, 85, 105), space_after=2)
+
+    # -------------------------------------------------------------------------
+    # LAYOUT 6: Dual-Accent Executive Banner + Soft Summary Highlight + 2-Col
+    # -------------------------------------------------------------------------
+    elif theme.layout == "dual_accent_banner":
+        hdr_tbl = doc.add_table(rows=1, cols=2)
+        hdr_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        hdr_tbl.autofit = False
+        _remove_table_borders(hdr_tbl)
+        hc_l, hc_r = hdr_tbl.rows[0].cells[0], hdr_tbl.rows[0].cells[1]
+        hc_l.width = Inches(5.65)
+        hc_r.width = Inches(2.05)
+        hc_l.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        hc_r.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        _set_cell_shading(hc_l, theme.primary)
+        _set_cell_shading(hc_r, theme.secondary)
+        _set_cell_margins(hc_l, top_dxa=200, bottom_dxa=200, left_dxa=260, right_dxa=140)
+        _set_cell_margins(hc_r, top_dxa=140, bottom_dxa=140, left_dxa=100, right_dxa=100)
+
+        p_top = hc_l.paragraphs[0]
+        p_top.paragraph_format.space_after = Pt(2)
+        r_nm = p_top.add_run(prepare_khmer_for_office(cv["full_name"], False) if is_km else cv["full_name"])
+        set_docx_khmer_font(r_nm, font_name=FONT_KHMER_HEADING if is_km else "Calibri", size_pt=19.5 if is_km else 22, bold=(not is_km), color_rgb=(255, 255, 255))
+        if cv["job_title"]:
+            _add_styled_para(hc_l, cv["job_title"], is_khmer=is_km, size_pt=11.5, bold=True, color_rgb=(226, 232, 240), space_after=3)
+        c_top = "  •  ".join(v for v in (cv["phone"], cv["email"]) if v)
+        if c_top:
+            _add_styled_para(hc_l, c_top, is_khmer=is_km, size_pt=9.2, color_rgb=(241, 245, 249), space_after=0)
+
+        if processed_photo:
+            pp = hc_r.paragraphs[0]
+            pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            pp.add_run().add_picture(io.BytesIO(processed_photo), width=Inches(1.36 if theme.photo_shape == "circle" else 1.22))
+        else:
+            hc_r.paragraphs[0].text = ""
+            _add_styled_para(hc_r, lbl["cv_header"], is_khmer=is_km, is_heading=True, size_pt=10.0, color_rgb=(255, 255, 255), align=WD_ALIGN_PARAGRAPH.CENTER)
+
+        sp = doc.add_paragraph()
+        sp.paragraph_format.space_before = Pt(2)
+        sp.paragraph_format.space_after = Pt(4)
+
+        body_tbl = doc.add_table(rows=1, cols=2)
+        body_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        body_tbl.autofit = False
+        _remove_table_borders(body_tbl)
+        b_main, b_rail = body_tbl.rows[0].cells[0], body_tbl.rows[0].cells[1]
+        b_main.width = Inches(5.25)
+        b_rail.width = Inches(2.45)
+        _set_cell_shading(b_rail, theme.sidebar_bg)
+        _set_cell_margins(b_main, top_dxa=140, bottom_dxa=140, left_dxa=100, right_dxa=200)
+        _set_cell_margins(b_rail, top_dxa=160, bottom_dxa=160, left_dxa=160, right_dxa=160)
+        b_main.paragraphs[0].text = ""
+        b_rail.paragraphs[0].text = ""
+        _populate_main_sections(b_main)
+        _populate_sidebar_sections(b_rail, theme.sidebar_text, theme.primary)
+
+    # -------------------------------------------------------------------------
     # LAYOUT 3: International Harvard / UN / World Bank ATS Classic
     # -------------------------------------------------------------------------
     else:
@@ -982,7 +1175,7 @@ def _render_cv_into_doc(
                 is_khmer=is_km,
                 size_pt=10.8,
                 color_rgb=(30, 41, 59),
-                align=WD_ALIGN_PARAGRAPH.JUSTIFY if not is_km else WD_ALIGN_PARAGRAPH.LEFT,
+                align=WD_ALIGN_PARAGRAPH.JUSTIFY,
                 space_after=8,
                 line_spacing=1.45,
             )

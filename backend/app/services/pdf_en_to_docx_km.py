@@ -39,10 +39,12 @@ from ..models.schemas import AIProviderConfig, ConversionReport
 from .ai_client import AIClient
 from .khmer_ocr_engine import is_local_ocr_available, ocr_full_page_lines_khmer
 from .pdf_to_docx import (
+    _add_slide_section_banner,
     _extract_clean_png,
     _int_color_to_rgb,
     _prune_empty_table_rows_cols,
     _rect_intersects,
+    _should_justify_para,
     _write_docx_table,
 )
 from .pdf_to_khmer_pptx import _merge_wrapped_english_lines
@@ -83,17 +85,23 @@ async def convert_english_pdf_to_khmer_docx(
     doc = Document()
     configure_docx_default_khmer_styles(doc)
 
+    is_slide_pdf = False
     if total_pages > 0:
         r0 = pdf[0].rect
+        is_slide_pdf = (r0.width > r0.height * 1.12)
         sec = doc.sections[0]
-        sec.page_width = Inches(r0.width / 72.0)
-        sec.page_height = Inches(r0.height / 72.0)
+        if is_slide_pdf:
+            sec.page_width = Inches(8.27)   # A4 Portrait clean executive notes layout for PDF Slides!
+            sec.page_height = Inches(11.69)
+        else:
+            sec.page_width = Inches(r0.width / 72.0)
+            sec.page_height = Inches(r0.height / 72.0)
         sec.top_margin = Inches(0.65)
         sec.bottom_margin = Inches(0.65)
-        sec.left_margin = Inches(0.65)
-        sec.right_margin = Inches(0.65)
+        sec.left_margin = Inches(0.70)
+        sec.right_margin = Inches(0.70)
 
-    usable_width_in = max((pdf[0].rect.width / 72.0 - 1.30) if total_pages > 0 else 6.9, 4.0)
+    usable_width_in = max((6.87 if is_slide_pdf else ((pdf[0].rect.width / 72.0 - 1.40) if total_pages > 0 else 6.87)), 4.0)
 
     # -------------------------------------------------------------------------
     # Stage 1: Parse ALL pages cleanly (ZERO page limit!), extracting exact
@@ -286,8 +294,14 @@ async def convert_english_pdf_to_khmer_docx(
     preview_pages: list[dict[str, Any]] = []
 
     for page_idx, elements in enumerate(per_page_elements):
-        if page_idx > 0:
+        if page_idx > 0 and not is_slide_pdf:
             doc.add_page_break()
+        if is_slide_pdf:
+            if page_idx > 0:
+                sp_sep = doc.add_paragraph()
+                sp_sep.paragraph_format.space_before = Pt(6)
+                sp_sep.paragraph_format.space_after = Pt(2)
+            _add_slide_section_banner(doc, page_idx + 1, label_prefix="ស្លាយបកប្រែទី")
         page_preview_lines: list[str] = []
 
         for el in elements:
@@ -297,13 +311,20 @@ async def convert_english_pdf_to_khmer_docx(
                 if not km_txt:
                     continue
                 for sub_idx, para_line in enumerate(km_txt.split("\n")):
-                    if not para_line.strip():
+                    clean_line = para_line.strip()
+                    if not clean_line:
                         continue
                     p = doc.add_paragraph()
-                    p.alignment = WD_ALIGN_PARAGRAPH.CENTER if d["centered"] else WD_ALIGN_PARAGRAPH.LEFT
-                    p.paragraph_format.line_spacing = 1.40
-                    p.paragraph_format.space_after = Pt(6 if d["is_heading"] else 4)
-                    run = p.add_run(prepare_khmer_for_office(para_line.strip(), segment_words=True))
+                    if d["centered"]:
+                        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    elif _should_justify_para(clean_line, d["is_heading"], d["centered"]):
+                        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                    else:
+                        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                    p.paragraph_format.line_spacing = 1.42
+                    p.paragraph_format.space_before = Pt(5 if d["is_heading"] else 0)
+                    p.paragraph_format.space_after = Pt(6 if d["is_heading"] else 4.5)
+                    run = p.add_run(prepare_khmer_for_office(clean_line, segment_words=True))
                     set_docx_khmer_font(
                         run,
                         font_name=FONT_KHMER_HEADING if d["is_heading"] else FONT_KHMER_BODY,
@@ -371,7 +392,11 @@ async def convert_english_pdf_to_khmer_docx(
         khmer_quality_score=1.0,
         warnings=[],
         summary_km=(
-            f"បំលែង និងបកប្រែ PDF អង់គ្លេសចំនួន {total_pages} ទំព័រ (∞ គ្មានដែនកំណត់ទំព័រ) ទៅជា Word ខ្មែរ (.docx) បានជោគជ័យ! "
-            f"ប្រើប្រព័ន្ធបកប្រែ {pass_label} ({len(glossary)} ពាក្យគន្លឹះឯកទេស), រក្សាបានរូបភាព {images_preserved} និងតារាង {tables_preserved}។"
+            (
+                f"បំលែង និងបកប្រែ PDF ស្លាយអង់គ្លេសចំនួន {total_pages} ស្លាយ (∞ គ្មានដែនកំណត់) ទៅជា Word ខ្មែរ (.docx) ស្មើគែមក្រដាសល្អ បានជោគជ័យ! "
+                if is_slide_pdf
+                else f"បំលែង និងបកប្រែ PDF អង់គ្លេសចំនួន {total_pages} ទំព័រ (∞ គ្មានដែនកំណត់ទំព័រ) ទៅជា Word ខ្មែរ (.docx) ស្មើគែមក្រដាសល្អ បានជោគជ័យ! "
+            )
+            + f"ប្រើប្រព័ន្ធបកប្រែ {pass_label} ({len(glossary)} ពាក្យគន្លឹះឯកទេស + Zero-Fabrication Guard), រក្សាបានរូបភាព {images_preserved} និងតារាង {tables_preserved}។"
         ),
     )

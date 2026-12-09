@@ -42,6 +42,7 @@ from ..config import OUTPUTS_DIR
 from ..core.khmer_integrity import (
     LIMON_FONT_NAME_RE,
     assess_khmer_quality,
+    is_khmer_text,
     limon_to_unicode,
     normalize_khmer,
     prepare_khmer_for_office,
@@ -182,6 +183,68 @@ def _int_color_to_rgb(c: int) -> tuple[int, int, int]:
     return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
 
 
+def _add_slide_section_banner(doc: Document, slide_num: int, label_prefix: str = "ស្លាយទី") -> None:
+    """Render a clean executive slide-divider banner when converting PDF slides -> Word (.docx)."""
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = True
+    cell = tbl.rows[0].cells[0]
+    _shade_cell(cell, "0F2342")
+    _set_cell_margins(cell, top=70, bottom=70, left=140, right=140)
+    tbl._tbl.tblPr.append(
+        parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            '<w:top w:val="none"/><w:left w:val="none"/><w:right w:val="none"/>'
+            '<w:bottom w:val="single" w:sz="12" w:space="0" w:color="CA8A04"/>'
+            '<w:insideH w:val="none"/><w:insideV w:val="none"/>'
+            "</w:tblBorders>"
+        )
+    )
+    p = cell.paragraphs[0]
+    p.paragraph_format.space_before = Pt(1)
+    p.paragraph_format.space_after = Pt(1)
+    r = p.add_run(prepare_khmer_for_office(f"{label_prefix} {slide_num}", segment_words=False))
+    set_docx_khmer_font(r, font_name=FONT_KHMER_HEADING, size_pt=11.5, bold=False, color_rgb=(255, 255, 255))
+    sp = doc.add_paragraph()
+    sp.paragraph_format.space_before = Pt(0)
+    sp.paragraph_format.space_after = Pt(2)
+
+
+def _should_justify_para(text: str, is_heading: bool, is_centered: bool) -> bool:
+    """Apply clean justified margins (`ស្មើគែមក្រដាស`) on prose paragraphs, keeping headings/bullets crisp."""
+    if is_heading or is_centered:
+        return False
+    s = (text or "").strip()
+    if len(s) < 62:
+        return False
+    if s.startswith(("•", "-", "–", "—", "▸", "▪", "*", "◦")):
+        return False
+    return True
+
+
+def _apply_smart_docx_font(run, text: str, is_heading: bool, size_pt: float, bold: bool, color_rgb: tuple[int, int, int]) -> None:
+    if is_khmer_text(text):
+        set_docx_khmer_font(
+            run,
+            font_name=FONT_KHMER_HEADING if is_heading else FONT_KHMER_BODY,
+            size_pt=size_pt,
+            bold=(bold if not is_heading else False),
+            color_rgb=color_rgb,
+        )
+    else:
+        set_docx_khmer_font(
+            run,
+            font_name=FONT_KHMER_BODY,
+            size_pt=size_pt,
+            bold=(bold or is_heading),
+            color_rgb=color_rgb,
+            latin_font="Calibri",
+        )
+
+
 async def convert_khmer_pdf_to_docx(
     pdf_bytes: bytes,
     original_filename: str,
@@ -189,8 +252,9 @@ async def convert_khmer_pdf_to_docx(
     force_ocr: bool = False,
 ) -> ConversionReport:
     """
-    Convert Khmer/bilingual PDF to faithful Word (.docx) using Hybrid Layout +
-    Automatic 300 DPI Local Khmer OCR + Free AI Orthography Proofreader.
+    Convert Khmer/English PDF (Documents OR Landscape PDF Slides!) to faithful Word (.docx)
+    using Hybrid Layout + Automatic 300 DPI Local Khmer OCR + Free AI Orthography Proofreader,
+    with crisp justified margins (`ស្មើគែមក្រដាស`) and zero broken Khmer (Unicode & Limon).
     """
     ai = AIClient(ai_config)
     local_ocr_ready = is_local_ocr_available()
@@ -199,17 +263,28 @@ async def convert_khmer_pdf_to_docx(
     doc = Document()
     configure_docx_default_khmer_styles(doc)
 
+    # Auto-detect Landscape Presentation PDF Slides -> format as clean Portrait A4 Structured Word Notes!
+    is_slide_pdf = False
     if len(pdf) > 0:
         r0 = pdf[0].rect
+        is_slide_pdf = (r0.width > r0.height * 1.12)
         sec = doc.sections[0]
-        sec.page_width = Inches(r0.width / 72.0)
-        sec.page_height = Inches(r0.height / 72.0)
-        sec.top_margin = Inches(0.65)
-        sec.bottom_margin = Inches(0.65)
-        sec.left_margin = Inches(0.65)
-        sec.right_margin = Inches(0.65)
+        if is_slide_pdf:
+            sec.page_width = Inches(8.27)   # A4 Portrait for clean study/notes readability
+            sec.page_height = Inches(11.69)
+            sec.top_margin = Inches(0.65)
+            sec.bottom_margin = Inches(0.65)
+            sec.left_margin = Inches(0.70)
+            sec.right_margin = Inches(0.70)
+        else:
+            sec.page_width = Inches(r0.width / 72.0)
+            sec.page_height = Inches(r0.height / 72.0)
+            sec.top_margin = Inches(0.65)
+            sec.bottom_margin = Inches(0.65)
+            sec.left_margin = Inches(0.70)
+            sec.right_margin = Inches(0.70)
 
-    usable_width_in = (pdf[0].rect.width / 72.0 - 1.30) if len(pdf) > 0 else 6.9
+    usable_width_in = (6.87 if is_slide_pdf else ((pdf[0].rect.width / 72.0 - 1.40) if len(pdf) > 0 else 6.87))
     usable_width_in = max(usable_width_in, 4.0)
 
     ocr_pages_count = 0
@@ -220,8 +295,14 @@ async def convert_khmer_pdf_to_docx(
 
     for page_idx in range(len(pdf)):
         page = pdf[page_idx]
-        if page_idx > 0:
+        if page_idx > 0 and not is_slide_pdf:
             doc.add_page_break()
+        if is_slide_pdf:
+            if page_idx > 0:
+                sp_sep = doc.add_paragraph()
+                sp_sep.paragraph_format.space_before = Pt(6)
+                sp_sep.paragraph_format.space_after = Pt(2)
+            _add_slide_section_banner(doc, page_idx + 1, label_prefix="ស្លាយបទបង្ហាញទី")
 
         raw_text = page.get_text("text") or ""
         fonts = [f[3] for f in page.get_fonts() if len(f) > 3]
@@ -504,15 +585,22 @@ async def convert_khmer_pdf_to_docx(
                 if not txt.strip():
                     continue
                 p = doc.add_paragraph()
-                p.alignment = WD_ALIGN_PARAGRAPH.CENTER if d["centered"] else WD_ALIGN_PARAGRAPH.LEFT
-                p.paragraph_format.line_spacing = 1.38
-                p.paragraph_format.space_after = Pt(6 if d["is_heading"] else 4)
-                run = p.add_run(prepare_khmer_for_office(txt, segment_words=True))
-                set_docx_khmer_font(
+                if d["centered"]:
+                    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                elif _should_justify_para(txt, d["is_heading"], d["centered"]):
+                    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                else:
+                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                p.paragraph_format.line_spacing = 1.40
+                p.paragraph_format.space_before = Pt(5 if d["is_heading"] else 0)
+                p.paragraph_format.space_after = Pt(6 if d["is_heading"] else 4.5)
+                run = p.add_run(prepare_khmer_for_office(txt, segment_words=True) if is_khmer_text(txt) else txt.strip())
+                _apply_smart_docx_font(
                     run,
-                    font_name=FONT_KHMER_HEADING if d["is_heading"] else FONT_KHMER_BODY,
+                    text=txt,
+                    is_heading=d["is_heading"],
                     size_pt=d["size_pt"],
-                    bold=d["bold"] if not d["is_heading"] else False,
+                    bold=d["bold"],
                     color_rgb=d["color"],
                 )
                 page_preview_lines.append(txt[:160])
@@ -568,7 +656,11 @@ async def convert_khmer_pdf_to_docx(
         khmer_quality_score=0.99 if ocr_pages_count > 0 else 1.0,
         warnings=warnings,
         summary_km=(
-            f"បំលែង PDF ខ្មែរចំនួន {total_pages} ទំព័រ ទៅជា Word (.docx) បានជោគជ័យ! "
-            f"(ប្រើ 300 DPI Khmer OCR ចំនួន {ocr_pages_count} ទំព័រ, រក្សាបានរូបភាព {images_preserved} និងតារាង {tables_preserved}, ពុម្ពអក្សរ Khmer OS Muol Light & Siemreap)។"
+            (
+                f"បំលែង PDF ស្លាយបទបង្ហាញចំនួន {total_pages} ស្លាយ ទៅជាឯកសារ Word (.docx) មានលំដាប់លំដាយ ស្មើគែមក្រដាសល្អ បានជោគជ័យ! "
+                if is_slide_pdf
+                else f"បំលែង PDF ចំនួន {total_pages} ទំព័រ ទៅជា Word (.docx) ស្មើគែមក្រដាសល្អ (Unicode & Limon) បានជោគជ័យ! "
+            )
+            + f"(300 DPI Khmer OCR: {ocr_pages_count} ទំព័រ, រូបភាព: {images_preserved}, តារាង: {tables_preserved}, ពុម្ពអក្សរ Khmer OS Muol Light & Siemreap)។"
         ),
     )

@@ -28,6 +28,7 @@ Also provides Mode B: Paste ANY incoming English/Khmer email -> accurate natural
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any, Optional
 
@@ -134,11 +135,12 @@ def _export_email_docx(
     sec.left_margin = Inches(0.75)
     sec.right_margin = Inches(0.75)
 
-    def _p(txt: str, is_km: bool, heading: bool = False, size: float = 11.0, bold: bool = False, rgb=(15, 23, 42), after: float = 5):
+    def _p(txt: str, is_km: bool, heading: bool = False, size: float = 11.0, bold: bool = False, rgb=(15, 23, 42), after: float = 5, justify: bool = False):
         p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if (justify and len(txt.strip()) >= 60) else WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.space_after = Pt(after)
-        p.paragraph_format.line_spacing = 1.40
-        clean = prepare_khmer_for_office(txt, False) if is_km else txt
+        p.paragraph_format.line_spacing = 1.42
+        clean = prepare_khmer_for_office(txt, segment_words=justify) if is_km else txt
         r = p.add_run(clean)
         if is_km:
             set_docx_khmer_font(r, FONT_KHMER_HEADING if heading else FONT_KHMER_BODY, size_pt=size, bold=(bold if not heading else False), color_rgb=rgb)
@@ -154,7 +156,7 @@ def _export_email_docx(
         if subject_en:
             _p(f"Subject: {subject_en}", is_km=False, bold=True, size=11.2, rgb=(15, 23, 42), after=6)
         for line in (body_en or "").splitlines():
-            _p(line, is_km=False, size=11.0, rgb=(30, 41, 59), after=4)
+            _p(line, is_km=False, size=11.0, rgb=(30, 41, 59), after=4, justify=True)
 
     if subject_km or body_km:
         doc.add_paragraph()
@@ -162,7 +164,7 @@ def _export_email_docx(
         if subject_km:
             _p(f"កម្មវត្ថុ៖ {subject_km}", is_km=True, bold=True, size=11.2, rgb=(15, 23, 42), after=6)
         for line in (body_km or "").splitlines():
-            _p(line, is_km=True, size=11.0, rgb=(30, 41, 59), after=4)
+            _p(line, is_km=True, size=11.0, rgb=(30, 41, 59), after=4, justify=True)
 
     if extra_notes_km:
         doc.add_paragraph()
@@ -175,6 +177,29 @@ def _export_email_docx(
     out_path = OUTPUTS_DIR / fname
     doc.save(str(out_path))
     return fname, f"/api/download/{fname}"
+
+
+_INFORMAL_EN_REPAIRS: list[tuple[str, str]] = [
+    (r"\bdon't\b", "do not"),
+    (r"\bcan't\b", "cannot"),
+    (r"\bwon't\b", "will not"),
+    (r"\bI'm\b", "I am"),
+    (r"\bI've\b", "I have"),
+    (r"\bI'd\b", "I would"),
+    (r"\bwe're\b", "we are"),
+    (r"\bit's\b", "it is"),
+    (r"\bASAP\b", "at your earliest convenience"),
+    (r"\bHey\b", "Dear"),
+    (r"\bThanks a lot\b", "Thank you very much"),
+]
+
+
+def _polish_diplomatic_english(text: str) -> str:
+    """Guarantee zero casual contractions, slang, or abrupt phrasing in formal/diplomatic English."""
+    out = (text or "").strip()
+    for pat, repl in _INFORMAL_EN_REPAIRS:
+        out = re.sub(pat, repl, out)
+    return out
 
 
 def _assemble_structured_email(
@@ -327,13 +352,13 @@ async def generate_diplomatic_email(
         if raw:
             parsed = _extract_json(raw)
             if parsed and isinstance(parsed.get("paragraphs_en"), list) and parsed.get("paragraphs_en"):
-                p_en = [str(x).strip() for x in parsed.get("paragraphs_en", []) if str(x).strip()]
+                p_en = [_polish_diplomatic_english(str(x)) for x in parsed.get("paragraphs_en", []) if str(x).strip()]
                 p_km = [normalize_khmer(str(x).strip(), False) for x in parsed.get("paragraphs_km", []) if str(x).strip()]
                 body_en = _assemble_structured_email(
-                    salutation=str(parsed.get("salutation_en") or "Your Excellency,"),
+                    salutation=_polish_diplomatic_english(str(parsed.get("salutation_en") or "Your Excellency,")),
                     paragraphs=p_en,
-                    closing_formula=str(parsed.get("closing_en") or "Please accept the assurances of my highest consideration."),
-                    sign_off=str(parsed.get("sign_off_en") or "Respectfully yours,"),
+                    closing_formula=_polish_diplomatic_english(str(parsed.get("closing_en") or "Please accept the assurances of my highest consideration.")),
+                    sign_off=_polish_diplomatic_english(str(parsed.get("sign_off_en") or "Respectfully yours,")),
                     sender_name=sender_name,
                     sender_title=sender_title,
                     sender_org=sender_org,
@@ -453,6 +478,32 @@ def _fallback_diplomatic_email(
             f"ខ្ញុំបាទ/នាងខ្ញុំមានកិត្តិយសសូមសម្តែងនូវការដឹងគុណ និងថ្លែងអំណរគុណដ៏ជ្រាលជ្រៅបំផុតជូនចំពោះ {recipient_org} សម្រាប់ការគាំទ្រដ៏ថ្លៃថ្លា និងកិច្ចសហប្រតិបត្តិការប្រកបដោយភាពកក់ក្តៅពាក់ព័ន្ធនឹង {event_or_topic}{when_km}។",
             "ការដឹកនាំ និងការទទួលស្វាគមន៍យ៉ាងកក់ក្តៅនេះ បានពង្រឹងទំនាក់ទំនងភាពជាដៃគូរបស់យើងឱ្យកាន់តែរឹងមាំ និងសម្រេចបានលទ្ធផលជាផ្លែផ្កា។",
             "ខ្ញុំបាទ/នាងខ្ញុំសង្ឃឹមយ៉ាងមុតមាំថានឹងបន្តកិច្ចសហប្រតិបត្តិការដ៏ល្អប្រសើរនេះនាពេលអនាគត។",
+        ]
+    elif purpose == "relationship_building":
+        subj_en = f"Strengthening Institutional Partnership and Cooperation – {event_or_topic}"
+        p_en = [
+            f"I have the honor to extend my warmest regards to you and your distinguished colleagues at {recipient_org}. I am writing to express our sincere appreciation for the constructive dialogue and cordial relationship between our institutions.",
+            extra_details or f"In line with our shared commitment to excellence regarding {event_or_topic}{when_en}, we greatly value the opportunity to deepen our ongoing collaboration and exchange professional perspectives.",
+            "We would be most grateful for the opportunity to remain closely engaged and explore mutually beneficial areas of cooperation at your convenience.",
+        ]
+        subj_km = f"ការពង្រឹងទំនាក់ទំនងល្អ និងកិច្ចសហប្រតិបត្តិការស្ថាប័ន – {event_or_topic}"
+        p_km = [
+            f"ខ្ញុំបាទ/នាងខ្ញុំមានកិត្តិយសសូមគោរពជម្រាបសួរយ៉ាងកក់ក្តៅជូនចំពោះថ្នាក់ដឹកនាំ និងសហការីដ៏ឧត្តុង្គឧត្តមនៃ {recipient_org} និងសូមសម្តែងនូវការកោតសរសើរដ៏ជ្រាលជ្រៅចំពោះទំនាក់ទំនងមិត្តភាព និងកិច្ចសហប្រតិបត្តិការដ៏ល្អប្រសើរនាពេលកន្លងមក។",
+            f"ស្របតាមការប្តេជ្ញាចិត្តរួមក្នុងការលើកកម្ពស់គុណភាពការងារពាក់ព័ន្ធនឹង «{event_or_topic}»{when_km} យើងខ្ញុំសូមផ្តល់តម្លៃខ្ពស់បំផុតដល់ការពង្រឹងភាពជាដៃគូ និងការផ្លាស់ប្តូរបទពិសោធន៍វិជ្ជាជីវៈប្រកបដោយភាពស្មោះត្រង់។",
+            "យើងខ្ញុំសង្ឃឹមយ៉ាងមុតមាំថានឹងបន្តរក្សាទំនាក់ទំនងដ៏ជិតស្និទ្ធ និងស្វែងរកឱកាសសហការដែលផ្តល់ផលប្រយោជន៍ទៅវិញទៅមកតាមពេលវេលាដ៏សមស្របរបស់ស្ថាប័នលោក/លោកស្រី។",
+        ]
+    elif purpose == "diplomatic_protocol":
+        subj_en = f"Official Diplomatic Communication – {event_or_topic}"
+        p_en = [
+            f"I have the honor to present my highest compliments to {recipient_org} and to respectfully address you regarding {event_or_topic}{when_en}.",
+            extra_details or f"Guided by the spirit of mutual respect, goodwill, and constructive institutional partnership, we respectfully submit this communication for your esteemed consideration.",
+            "Should your esteemed office require any supplementary documentation or further clarification, I remain entirely at your disposal.",
+        ]
+        subj_km = f"លិខិតការទូតផ្លូវការ – {event_or_topic}"
+        p_km = [
+            f"ខ្ញុំបាទ/នាងខ្ញុំមានកិត្តិយសដ៏ឧត្តុង្គឧត្តម សូមគោរពជម្រាបសួរ និងសម្តែងនូវការគោរពដ៏ខ្ពង់ខ្ពស់ជូនចំពោះ {recipient_org} ពាក់ព័ន្ធនឹង «{event_or_topic}»{when_km}។",
+            "ផ្អែកលើស្មារតីនៃការគោរពគ្នាទៅវិញទៅមក សុឆន្ទៈ និងភាពជាដៃគូស្ថាប័នប្រកបដោយភាពថ្លៃថ្នូរ ខ្ញុំបាទ/នាងខ្ញុំសូមគោរពដាក់ជូនព័ត៌មាននេះដើម្បីទទួលបានការពិចារណាដ៏ខ្ពង់ខ្ពស់។",
+            "ក្នុងករណីស្ថាប័នដ៏ឧត្តុង្គឧត្តមត្រូវការឯកសារបន្ថែម ឬការបញ្ជាក់លម្អិតណាមួយ ខ្ញុំបាទ/នាងខ្ញុំសូមត្រៀមខ្លួនជាស្រេចដើម្បីផ្តល់ជូនគ្រប់ពេលវេលា។",
         ]
     else:
         subj_en = f"Official Correspondence – {event_or_topic}"

@@ -719,23 +719,37 @@ function bindForms() {
     }
   });
 
-  // Toggle Module 8 exam options panel when action changes
-  const toggleExamOpts = () => {
-    $("ed-exam-options").classList.toggle("hidden", $("ed-action").value !== "exam_from_lesson");
+  // Toggle Module 8 summary & exam options panels when action changes
+  const toggleEditorOpts = () => {
+    const act = $("ed-action").value;
+    $("ed-summary-options").classList.toggle("hidden", act !== "summarize_doc");
+    $("ed-exam-options").classList.toggle("hidden", act !== "exam_from_lesson");
   };
-  $("ed-action").addEventListener("change", toggleExamOpts);
-  toggleExamOpts();
+  $("ed-action").addEventListener("change", toggleEditorOpts);
+  toggleEditorOpts();
 
-  // Module 8: Evidence-Backed Bilingual Proofreader, Deep Summarizer & 3-Part Exam Studio
+  // Module 8: Evidence-Backed Bilingual Proofreader, Deep Summarizer & Modular Selective Exam Studio
   $("form-editor").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const act = $("ed-action").value;
     const fd = new FormData();
-    fd.append("action", $("ed-action").value);
+    fd.append("action", act);
     fd.append("tone", $("ed-tone").value);
     fd.append("target_language", $("ed-lang").value);
     fd.append("input_text", $("ed-text").value.trim());
     fd.append("custom_prompt", $("ed-custom-prompt").value.trim());
+    fd.append("doc_category", $("ed-doc-category").value);
     fd.append("exam_difficulty", $("ed-exam-difficulty").value);
+
+    const examParts = [];
+    if ($("ed-part-mcq").checked) examParts.push("mcq");
+    if ($("ed-part-applied").checked) examParts.push("applied");
+    if ($("ed-part-case").checked) examParts.push("case_study");
+    if (act === "exam_from_lesson" && examParts.length === 0) {
+      return alert("សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ ផ្នែកនៃវិញ្ញាសា (ពហុចម្លើយ, អនុវត្ត, ឬករណីសិក្សា)!");
+    }
+    fd.append("exam_parts", examParts.join(",") || "mcq,applied,case_study");
+
     const appTypes = [];
     if ($("ed-app-lesson").checked) appTypes.push("lesson");
     if ($("ed-app-compare").checked) appTypes.push("compare");
@@ -746,7 +760,7 @@ function bindForms() {
     const f = $("ed-file").files[0];
     if (f) fd.append("file", f);
 
-    setLoading(true, "កំពុងផ្ទៀងផ្ទាត់អក្ខរាវិរុទ្ធ សង្ខេប ឬបង្កើតវិញ្ញាសា ៣ ផ្នែកពេញលេញ...");
+    setLoading(true, "កំពុងផ្ទៀងផ្ទាត់អក្ខរាវិរុទ្ធ សង្ខេបវិជ្ជាជីវៈ ឬបង្កើតវិញ្ញាសាប្រឡង...");
     try {
       const resp = await apiFetch("/api/editor/run", { method: "POST", body: fd });
       const data = await safeJson(resp);
