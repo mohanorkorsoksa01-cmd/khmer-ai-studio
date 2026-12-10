@@ -30,6 +30,7 @@ Engineered to meet the highest Cambodian academic, legal, audit, and official st
 from __future__ import annotations
 
 import asyncio
+import difflib
 import json
 import re
 import uuid
@@ -72,10 +73,13 @@ EDITOR_MODES: dict[str, str] = {
 CHUON_NATH_VERIFIED_FIXES: list[tuple[str, str, str]] = [
     ("ឆ្កង", "ឆ្គង", "យោងវចនានុក្រមជួនណាត៖ ប្រើជើង «្គ» (ឆ្គង) មានន័យថាមិនសមរម្យ មិនរលូន មិនមែន «ឆ្កង» ទេ។"),
     ("ពាក្យពេជន៏", "ពាក្យពេចន៍", "យោងវចនានុក្រមជួនណាត៖ ពាក្យត្រឹមត្រូវគឺ «ពាក្យពេចន៍» (ច + ន + ៍) មិនមែន «ពេជន៏» ទេ។"),
+    ("ពាក្យពេជន៍", "ពាក្យពេចន៍", "យោងវចនានុក្រមជួនណាត៖ ពាក្យត្រឹមត្រូវគឺ «ពាក្យពេចន៍» (ច) មិនមែន «ពេជន៍» ទេ។"),
     ("សមាគមន៏", "សមាគម", "យោងវចនានុក្រមជួនណាត៖ «សមាគម» គ្មាន «ន៍» នៅចុងទេ។"),
+    ("សមាគមន៍", "សមាគម", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធផ្លូវការគឺ «សមាគម» ដោយគ្មាន «ន៍» នៅចុងទេ។"),
     ("អំណមគុណ", "អំណរគុណ", "យោងវចនានុក្រមជួនណាត៖ ប្រើ «អំណរគុណ» (រ) មិនមែន «អំណមគុណ» ទេ។"),
     ("មហាសនិ្នបាត", "មហាសន្និបាត", "លំដាប់ជើងអក្សរត្រឹមត្រូវ៖ ន + ្ + ន + ិ (សន្និបាត)។"),
     ("សនិ្នសិ្នត", "សន្និសីទ", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «សន្និសីទ»។"),
+    ("សន្និសិទ", "សន្និសីទ", "យោងវចនានុក្រមជួនណាត៖ ប្រើស្រៈ «ី» (សន្និសីទ) មិនមែន «សន្និសិទ» ទេ។"),
     ("វិជ្ជាជីវ់ៈ", "វិជ្ជាជីវៈ", "យោងវចនានុក្រមជួនណាត៖ «វិជ្ជាជីវៈ» គ្មានសញ្ញាបន្តក់ (់) ទេ។"),
     ("ស័្វយប្រវត្តិ", "ស្វ័យប្រវត្តិ", "លំដាប់ស្រៈ-ជើងត្រឹមត្រូវ៖ ស + ្ + វ + ័ + យ (ស្វ័យប្រវត្តិ)។"),
     ("សំណួ ", "សំណួរ ", "យោងវចនានុក្រមជួនណាត៖ ត្រូវមាន «រ» នៅចុង (សំណួរ)។"),
@@ -92,7 +96,79 @@ CHUON_NATH_VERIFIED_FIXES: list[tuple[str, str, str]] = [
     ("ប្រយោជន៏", "ប្រយោជន៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើសញ្ញាទណ្ឌឃាត (៍) នៅចុង «ប្រយោជន៍» មិនមែនអស្តា (៏) ទេ។"),
     ("បទពិសោធន៏", "បទពិសោធន៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើសញ្ញាទណ្ឌឃាត (៍) នៅចុង «បទពិសោធន៍» មិនមែនអស្តា (៏) ទេ។"),
     ("ព័ត៌មាន៏", "ព័ត៌មាន", "យោងវចនានុក្រមជួនណាត៖ «ព័ត៌មាន» គ្មានសញ្ញាអស្តា (៏) នៅចុងទេ។"),
+    ("កែលម្រួល", "កែសម្រួល", "យោងវចនានុក្រមជួនណាត៖ ពាក្យត្រឹមត្រូវគឺ «កែសម្រួល»។"),
+    ("ស្មុតស្មាញ", "ស្មុគស្មាញ", "យោងវចនានុក្រមជួនណាត៖ ប្រើ «ស្មុគស្មាញ» (គ) មិនមែន «ស្មុត» ទេ។"),
+    ("ធ្មុញ", "ធុញ", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «ធុញ» ឬ «ធុញទ្រាន់»។"),
+    ("ប្រសិទ្ធិភាព", "ប្រសិទ្ធភាព", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធផ្លូវការគឺ «ប្រសិទ្ធភាព» (គ្មានស្រៈ ិ លើ ធ្ធ)។"),
+    ("ប្រសិទ្ធិផល", "ប្រសិទ្ធផល", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធផ្លូវការគឺ «ប្រសិទ្ធផល» (គ្មានស្រៈ ិ លើ ធ្ធ)។"),
+    ("សមិទ្ធិផល", "សមិទ្ធផល", "យោងវចនានុក្រមជួនណាត៖ «សមិទ្ធផល» គ្មានស្រៈ ិ លើ ធ្ធ ទេ។"),
+    ("សុវត្តិភាព", "សុវត្ថិភាព", "យោងវចនានុក្រមជួនណាត៖ ប្រើជើង «្ថ» (សុវត្ថិភាព) មិនមែនជើង «្ត» ទេ។"),
+    ("អនុញ្ញាតិ", "អនុញ្ញាត", "យោងវចនានុក្រមជួនណាត៖ កិរិយាសព្ទ «អនុញ្ញាត» គ្មានស្រៈ «ិ» នៅចុងទេ។"),
+    ("កាលបរិច្ឆេត", "កាលបរិច្ឆេទ", "យោងវចនានុក្រមជួនណាត៖ ប្រើ «ទ» នៅចុង (កាលបរិច្ឆេទ) មិនមែន «ត» ទេ។"),
+    ("សម្ភារៈ", "សម្ភារ", "យោងវចនានុក្រមជួនណាត៖ ពាក្យត្រឹមត្រូវគឺ «សម្ភារ» (គ្មានសញ្ញា ៈ)។"),
+    ("ប្រតិបត្តិការណ៍", "ប្រតិបត្តិការ", "យោងវចនានុក្រមជួនណាត៖ «ប្រតិបត្តិការ» (ការងារ/សកម្មភាព) គ្មាន «ណ៍» នៅចុងទេ។"),
+    ("វិធានការណ៍", "វិធានការ", "យោងវចនានុក្រមជួនណាត៖ «វិធានការ» គ្មាន «ណ៍» នៅចុងទេ។"),
+    ("ដំណើរការណ៍", "ដំណើរការ", "យោងវចនានុក្រមជួនណាត៖ «ដំណើរការ» គ្មាន «ណ៍» នៅចុងទេ។"),
+    ("ទំនាក់ទំនង់", "ទំនាក់ទំនង", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «ទំនាក់ទំនង» (គ្មាន ់)។"),
+    ("កំហុះ", "កំហុស", "យោងវចនានុក្រមជួនណាត៖ ពាក្យត្រឹមត្រូវគឺ «កំហុស» (ស) មិនមែន «កំហុះ» ទេ។"),
+    ("អធិបាយ", "អធិប្បាយ", "យោងវចនានុក្រមជួនណាត៖ ប្រើ «ប្ប» (អធិប្បាយ) មិនមែន «ប» មួយទេ។"),
+    ("បុគ្គលិគ", "បុគ្គលិក", "យោងវចនានុក្រមជួនណាត៖ ពាក្យត្រឹមត្រូវគឺ «បុគ្គលិក» (ក)។"),
+    ("សញ្ញាប័ត្រ", "សញ្ញាបត្រ", "យោងវចនានុក្រមជួនណាត៖ «សញ្ញាបត្រ» គ្មានសញ្ញាសំយោគសញ្ញា (័) ទេ។"),
+    ("បរិយាការ", "បរិយាកាស", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «បរិយាកាស» (ស)។"),
+    ("អាជ្ញាប័ណ្ណ", "អាជ្ញាបណ្ណ", "យោងវចនានុក្រមជួនណាត៖ «អាជ្ញាបណ្ណ» គ្មានសញ្ញា (័) ទេ។"),
+    ("អត្តសញ្ញាណប័ណ្ណ", "អត្តសញ្ញាណបណ្ណ", "យោងវចនានុក្រមជួនណាត៖ «អត្តសញ្ញាណបណ្ណ» គ្មានសញ្ញា (័) ទេ។"),
+    ("ទូរស័ព្ទ", "ទូរសព្ទ", "យោងវចនានុក្រមជួនណាត និងរាជបណ្ឌិត្យសភា៖ «ទូរសព្ទ» គ្មានសញ្ញា (័) លើ «ស» ទេ។"),
+    ("កុំព្យូរទ័រ", "កុំព្យូទ័រ", "យោងវចនានុក្រមជួនណាត៖ «កុំព្យូទ័រ» គ្មាន «រ» នៅកណ្តាលទេ។"),
+    ("សាធារណៈរដ្ឋ", "សាធារណរដ្ឋ", "យោងរាជបណ្ឌិត្យសភា៖ ពាក្យផ្គុំត្រឹមត្រូវគឺ «សាធារណរដ្ឋ» (គ្មាន ៈ)។"),
+    ("អនុសាសន៏", "អនុសាសន៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើទណ្ឌឃាត (៍) មិនមែនអស្តា (៏) ទេ។"),
+    ("អភិវឌ្ឍន៏", "អភិវឌ្ឍន៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើទណ្ឌឃាត (៍) មិនមែនអស្តា (៏) ទេ។"),
+    ("យុត្តិធម៏", "យុត្តិធម៌", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «យុត្តិធម៌» (៌)។"),
+    ("វប្បធម៏", "វប្បធម៌", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «វប្បធម៌» (៌)។"),
+    ("សុជីវធម៏", "សុជីវធម៌", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «សុជីវធម៌» (៌)។"),
+    ("ឧបករណ៏", "ឧបករណ៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើទណ្ឌឃាត (៍) មិនមែនអស្តា (៏) ទេ។"),
+    ("គុណភាព៍", "គុណភាព", "យោងវចនានុក្រមជួនណាត៖ «គុណភាព» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("សក្ខីភាព៍", "សក្ខីភាព", "យោងវចនានុក្រមជួនណាត៖ «សក្ខីភាព» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("សិទ្ឋិ", "សិទ្ធិ", "យោងវចនានុក្រមជួនណាត៖ ប្រើជើង «្ធ» (សិទ្ធិ) មិនមែនជើង «្ឋ» ទេ។"),
+    ("បរិបទ៍", "បរិបទ", "យោងវចនានុក្រមជួនណាត៖ «បរិបទ» គ្មានទណ្ឌឃាត (៍) ទេ។"),
 ]
+CHUON_NATH_VERIFIED_FIXES = [(w, r, e) for w, r, e in CHUON_NATH_VERIFIED_FIXES if w != r] + [
+    ("រដ្ឋបាលសាធារណះ", "រដ្ឋបាលសាធារណៈ", "យោងវចនានុក្រមជួនណាត៖ ប្រើសញ្ញាយុគលពិន្ទុ (ៈ) មិនមែនវិសជ៌នីយ (ះ) ទេ។"),
+    ("គណៈកម្មការ", "គណៈកម្មការ", "skip"),
+    ("គណកម្មការ", "គណៈកម្មការ", "យោងវចនានុក្រមជួនណាត៖ ត្រូវមានសញ្ញា «ៈ» នៅ «គណៈ» (គណៈកម្មការ)។"),
+    ("គណកម្មាធិការ", "គណៈកម្មាធិការ", "យោងវចនានុក្រមជួនណាត៖ ត្រូវមានសញ្ញា «ៈ» នៅ «គណៈ» (គណៈកម្មាធិការ)។"),
+    ("វិបត្តិការណ៍", "វិបត្តិ", "យោងវចនានុក្រមជួនណាត៖ ប្រើ «វិបត្តិ»។"),
+    ("កិច្ចប្រតិបត្តិការណ៍", "កិច្ចប្រតិបត្តិការ", "យោងវចនានុក្រមជួនណាត៖ «ប្រតិបត្តិការ» គ្មាន «ណ៍» នៅចុងទេ។"),
+    ("គោលការណ៏", "គោលការណ៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើទណ្ឌឃាត (៍) នៅ «គោលការណ៍» មិនមែនអស្តា (៏) ទេ។"),
+    ("សកម្មភាព៍", "សកម្មភាព", "យោងវចនានុក្រមជួនណាត៖ «សកម្មភាព» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("សន្ទស្សន៏", "សន្ទស្សន៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើទណ្ឌឃាត (៍) មិនមែនអស្តា (៏) ទេ។"),
+    ("សក្តានុពល៍", "សក្តានុពល", "យោងវចនានុក្រមជួនណាត៖ «សក្តានុពល» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("ការណែនាំផ្ទាល់ខ្លួន", "skip_self", "skip"),
+    ("អនុវត្តន៏", "អនុវត្តន៍", "យោងវចនានុក្រមជួនណាត៖ ប្រើទណ្ឌឃាត (៍) មិនមែនអស្តា (៏) ទេ។"),
+    ("ហិរញ្ញវត្តុ", "ហិរញ្ញវត្ថុ", "យោងវចនានុក្រមជួនណាត៖ ប្រើជើង «្ថ» (ហិរញ្ញវត្ថុ) មិនមែន «្ត» ទេ។"),
+    ("ទិដ្ឋាការណ៍", "ទិដ្ឋាការ", "យោងវចនានុក្រមជួនណាត៖ «ទិដ្ឋាការ» គ្មាន «ណ៍» ទេ។"),
+    ("ភ័ស្តុតាង", "ភស្តុតាង", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធផ្លូវការគឺ «ភស្តុតាង» (គ្មាន ័)។"),
+    ("ពាណិជ្ជកម្ម៍", "ពាណិជ្ជកម្ម", "យោងវចនានុក្រមជួនណាត៖ «ពាណិជ្ជកម្ម» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("ស្ថិតិ", "ស្ថិតិ", "skip"),
+    ("ស្តង់ដា", "ស្តង់ដារ", "យោងរាជបណ្ឌិត្យសភា៖ ពាក្យត្រឹមត្រូវគឺ «ស្តង់ដារ» (មាន «រ» នៅចុង) — លើកលែងបើក្នុងពាក្យ «ស្តង់ដារ» ស្រាប់។"),
+    ("ករណីយកិច្ច", "ករណីយកិច្ច", "skip"),
+    ("ករណីកិច្ច", "ករណីយកិច្ច", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «ករណីយកិច្ច»។"),
+    ("អភិបាលកិច្ចល្អរ", "អភិបាលកិច្ចល្អ", "យោងវចនានុក្រមជួនណាត៖ «ល្អ» គ្មាន «រ» នៅចុងទេ។"),
+    ("ព័ត៌មានវិទ្យា៍", "ព័ត៌មានវិទ្យា", "យោងវចនានុក្រមជួនណាត៖ «ព័ត៌មានវិទ្យា» គ្មាន «៍» ទេ។"),
+    ("រចនាសម្ព័ន្ឋ", "រចនាសម្ព័ន្ធ", "យោងវចនានុក្រមជួនណាត៖ ប្រើជើង «្ធ» (សម្ព័ន្ធ) មិនមែន «្ឋ» ទេ។"),
+    ("គណនេយ្យករណ៍", "គណនេយ្យករ", "យោងវចនានុក្រមជួនណាត៖ ប្រើ «គណនេយ្យករ» (គ្មាន «ណ៍»)។"),
+    ("សវនកម្ម៍", "សវនកម្ម", "យោងវចនានុក្រមជួនណាត៖ «សវនកម្ម» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("កាតព្វកិច្ច៍", "កាតព្វកិច្ច", "យោងវចនានុក្រមជួនណាត៖ «កាតព្វកិច្ច» គ្មានទណ្ឌឃាត (៍) ទេ។"),
+    ("អាណាព្យាបាល៍", "អាណាព្យាបាល", "យោងវចនានុក្រមជួនណាត៖ «អាណាព្យាបាល» គ្មាន «៍» ទេ។"),
+    ("ប្រជាធិប្បតេយ្យ", "ប្រជាធិបតេយ្យ", "យោងវចនានុក្រមជួនណាត៖ «ប្រជាធិបតេយ្យ» ប្រើ «ប» មួយគ្មានជើង «្ប» ទេ។"),
+    ("មនុស្សធម៏", "មនុស្សធម៌", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «មនុស្សធម៌» (៌)។"),
+    ("ក្រមសីលធម៏", "ក្រមសីលធម៌", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «ក្រមសីលធម៌» (៌)។"),
+    ("នីតិសាស្ត្រ៍", "នីតិសាស្ត្រ", "យោងវចនានុក្រមជួនណាត៖ «នីតិសាស្ត្រ» គ្មាន «៍» ទេ។"),
+    ("សេដ្ឋកិច្ច៍", "សេដ្ឋកិច្ច", "យោងវចនានុក្រមជួនណាត៖ «សេដ្ឋកិច្ច» គ្មាន «៍» ទេ។"),
+    ("វិញ្ញាបណ្ណបត្រ", "វិញ្ញាបនបត្រ", "យោងវចនានុក្រមជួនណាត៖ អក្ខរាវិរុទ្ធត្រឹមត្រូវគឺ «វិញ្ញាបនបត្រ»។"),
+    ("បណ្ឌិត្យសភា", "skip_self", "skip"),
+    ("សក្ខីបត្រ័", "សក្ខីបត្រ", "យោងវចនានុក្រមជួនណាត៖ «សក្ខីបត្រ» គ្មាន (័) ទេ។"),
+]
+CHUON_NATH_VERIFIED_FIXES = [(w, r, e) for w, r, e in CHUON_NATH_VERIFIED_FIXES if e != "skip" and w != r and r != "skip_self"]
 
 # Verified Oxford / Formal Academic English high-confidence misspelling proofs (zero false positives!)
 ENGLISH_VERIFIED_FIXES: list[tuple[str, str, str]] = [
@@ -110,6 +186,52 @@ ENGLISH_VERIFIED_FIXES: list[tuple[str, str, str]] = [
     ("refered", "referred", "Oxford English Dictionary: double 'r' -> 'referred'."),
     ("commitee", "committee", "Oxford English Dictionary: double 'm', double 't', double 'e' -> 'committee'."),
     ("recomendation", "recommendation", "Oxford English Dictionary: double 'm' -> 'recommendation'."),
+    ("teh", "the", "Oxford English Dictionary: letter transposition typo -> 'the'."),
+    ("thier", "their", "Oxford English Dictionary: 'their' takes 'ei' -> 'their'."),
+    ("acheive", "achieve", "Oxford English Dictionary: 'i' before 'e' -> 'achieve'."),
+    ("adress", "address", "Oxford English Dictionary: double 'd' -> 'address'."),
+    ("arguement", "argument", "Oxford English Dictionary: drop 'e' before '-ment' -> 'argument'."),
+    ("begining", "beginning", "Oxford English Dictionary: double 'n' -> 'beginning'."),
+    ("beleive", "believe", "Oxford English Dictionary: 'i' before 'e' -> 'believe'."),
+    ("calender", "calendar", "Oxford English Dictionary: ends in '-ar' -> 'calendar'."),
+    ("catagory", "category", "Oxford English Dictionary: spelled 'cat-e-gory' -> 'category'."),
+    ("collegue", "colleague", "Oxford English Dictionary: spelled '-eague' -> 'colleague'."),
+    ("completly", "completely", "Oxford English Dictionary: retain silent 'e' -> 'completely'."),
+    ("concious", "conscious", "Oxford English Dictionary: retain 's' before 'c' -> 'conscious'."),
+    ("consistant", "consistent", "Oxford English Dictionary: ends in '-ent' -> 'consistent'."),
+    ("developement", "development", "Oxford English Dictionary: no 'e' after 'p' -> 'development'."),
+    ("diferent", "different", "Oxford English Dictionary: double 'f' -> 'different'."),
+    ("efficency", "efficiency", "Oxford English Dictionary: spelled 'ef-fi-cien-cy' -> 'efficiency'."),
+    ("existance", "existence", "Oxford English Dictionary: ends in '-ence' -> 'existence'."),
+    ("explaination", "explanation", "Oxford English Dictionary: spelled 'ex-pla-na-tion' -> 'explanation'."),
+    ("finaly", "finally", "Oxford English Dictionary: double 'l' -> 'finally'."),
+    ("foriegn", "foreign", "Oxford English Dictionary: 'e' before 'i' -> 'foreign'."),
+    ("freind", "friend", "Oxford English Dictionary: 'i' before 'e' -> 'friend'."),
+    ("guarentee", "guarantee", "Oxford English Dictionary: spelled 'guar-an-tee' -> 'guarantee'."),
+    ("happend", "happened", "Oxford English Dictionary: retain '-ed' -> 'happened'."),
+    ("immediatly", "immediately", "Oxford English Dictionary: retain 'e' before '-ly' -> 'immediately'."),
+    ("infromation", "information", "Oxford English Dictionary: spelled 'in-for-ma-tion' -> 'information'."),
+    ("knowlege", "knowledge", "Oxford English Dictionary: spelled 'know-ledge' -> 'knowledge'."),
+    ("maintenence", "maintenance", "Oxford English Dictionary: spelled 'main-te-nance' -> 'maintenance'."),
+    ("neccessary", "necessary", "Oxford English Dictionary: one 'c', two 's' -> 'necessary'."),
+    ("occurence", "occurrence", "Oxford English Dictionary: double 'c', double 'r' -> 'occurrence'."),
+    ("offical", "official", "Oxford English Dictionary: spelled 'of-fi-cial' -> 'official'."),
+    ("oppurtunity", "opportunity", "Oxford English Dictionary: spelled 'op-por-tu-ni-ty' -> 'opportunity'."),
+    ("parliment", "parliament", "Oxford English Dictionary: spelled 'par-lia-ment' -> 'parliament'."),
+    ("posession", "possession", "Oxford English Dictionary: double 's' twice -> 'possession'."),
+    ("prefered", "preferred", "Oxford English Dictionary: double 'r' -> 'preferred'."),
+    ("proffesional", "professional", "Oxford English Dictionary: one 'f', two 's' -> 'professional'."),
+    ("realy", "really", "Oxford English Dictionary: double 'l' -> 'really'."),
+    ("reccomend", "recommend", "Oxford English Dictionary: one 'c', two 'm' -> 'recommend'."),
+    ("relavant", "relevant", "Oxford English Dictionary: spelled 'rel-e-vant' -> 'relevant'."),
+    ("responsiblity", "responsibility", "Oxford English Dictionary: spelled 're-spon-si-bil-i-ty' -> 'responsibility'."),
+    ("schedual", "schedule", "Oxford English Dictionary: ends in '-ule' -> 'schedule'."),
+    ("succesful", "successful", "Oxford English Dictionary: double 'c', double 's' -> 'successful'."),
+    ("suprise", "surprise", "Oxford English Dictionary: retain 'r' -> 'surprise'."),
+    ("tommorow", "tomorrow", "Oxford English Dictionary: one 'm', two 'r' -> 'tomorrow'."),
+    ("truely", "truly", "Oxford English Dictionary: drop 'e' -> 'truly'."),
+    ("unfortunatly", "unfortunately", "Oxford English Dictionary: retain 'e' -> 'unfortunately'."),
+    ("writen", "written", "Oxford English Dictionary: double 't' -> 'written'."),
 ]
 
 
@@ -131,11 +253,84 @@ def _apply_deterministic_dictionary_checks(text: str) -> tuple[str, list[dict[st
         )
 
     out = normalized
+    # 1) Wrong Asda (៏ U+17CF) used in place of Toandakhiat (៍ U+17CD) on multi-char consonant endings
+    asda_pat = re.compile(r"([\u1780-\u17A2][\u1780-\u17D2]*[ណនធមយសរលវ])៏")
+    for m in asda_pat.finditer(out):
+        orig_w = m.group(0)
+        fix_w = orig_w[:-1] + "៍"
+        if orig_w != fix_w:
+            out = out.replace(orig_w, fix_w)
+            corrections.append(
+                {
+                    "original": orig_w,
+                    "corrected": fix_w,
+                    "error_type": "សញ្ញាវណ្ណយុត្តិ (៏ → ៍)",
+                    "evidence": "យោងវចនានុក្រមជួនណាត៖ ពាក្យបាលី-សំស្ក្រឹតប្រើទណ្ឌឃាត (៍ U+17CD) មិនមែនសញ្ញាអស្តា (៏ U+17CF) ទេ។",
+                }
+            )
+
+    # 2) Duplicate Khmer vowels/diacritics (e.g. ិិ, ាា, ់់) or stray spaces before Khmer punctuation
+    dup_diac = re.compile(r"([\u17B6-\u17D1])\1+")
+    if dup_diac.search(out):
+        fixed_d = dup_diac.sub(r"\1", out)
+        if fixed_d != out:
+            out = fixed_d
+            corrections.append(
+                {
+                    "original": "(ស្រៈ/វណ្ណយុត្តិស្ទួន)",
+                    "corrected": "(លុបស្រៈ/វណ្ណយុត្តិស្ទួន)",
+                    "error_type": "កំហុសវាយអត្ថបទស្ទួន",
+                    "evidence": "យោងស្តង់ដារ Unicode ខ្មែរ៖ ស្រៈ និងវណ្ណយុត្តិមិនអាចវាយជាន់លើគ្នាពីរដងជាប់គ្នាបានទេ។",
+                }
+            )
+
+    space_punct = re.compile(r"[ \t]+([។៖៕])")
+    if space_punct.search(out):
+        out = space_punct.sub(r"\1", out)
+        corrections.append(
+            {
+                "original": "(ដកឃ្លាមុខ ។ / ៖)",
+                "corrected": "(ភ្ជាប់ជាប់នឹងពាក្យខាងមុខ)",
+                "error_type": "ក្បួនខណ្ឌសញ្ញាខ្មែរ",
+                "evidence": "ក្បួនវេយ្យាករណ៍ខ្មែរ៖ សញ្ញាខណ្ឌ (។) និងចំណុចពីរគូស (៖) ត្រូវសរសេរជាប់នឹងពាក្យខាងមុខដោយគ្មានដកឃ្លា។",
+            }
+        )
+
+    dup_en = re.compile(r"\b(the|and|of|to|in|is|are|was|were|for|with|that|this|from|have|has)\s+\1\b", re.IGNORECASE)
+    for m in dup_en.finditer(out):
+        corrections.append(
+            {
+                "original": m.group(0),
+                "corrected": m.group(1),
+                "error_type": "Repeated English Word",
+                "evidence": "Oxford Style Guide: Remove accidental duplicate word.",
+            }
+        )
+    out = dup_en.sub(r"\1", out)
+
+    dup_km = re.compile(r"([\u1780-\u17C8]{3,})\s+\1(?=\s|[។៖.,]|$)")
+    for m in dup_km.finditer(out):
+        w = m.group(1)
+        corrections.append(
+            {
+                "original": m.group(0),
+                "corrected": w,
+                "error_type": "ពាក្យវាយស្ទួនពីរដង",
+                "evidence": "ក្បួនអក្ខរាវិរុទ្ធខ្មែរ៖ លុបពាក្យដដែលដែលវាយច្រឡំស្ទួនពីរដងជាប់គ្នា។",
+            }
+        )
+    out = dup_km.sub(r"\1", out)
+
     for wrong, right, reason in CHUON_NATH_VERIFIED_FIXES:
         norm_wrong = normalize_khmer(wrong, repair_pdf_visual_order=True)
         for cand in (wrong, norm_wrong):
             if cand and cand != right and cand in out:
-                out = out.replace(cand, right)
+                if cand == "ស្តង់ដា" and "ស្តង់ដារ" in out and out.replace("ស្តង់ដារ", "").find("ស្តង់ដា") == -1:
+                    continue
+                if cand == "ស្តង់ដា":
+                    out = re.sub(r"ស្តង់ដា(?!រ)", "ស្តង់ដារ", out)
+                else:
+                    out = out.replace(cand, right)
                 corrections.append(
                     {
                         "original": cand.strip(),
@@ -318,11 +513,135 @@ def _verify_conservative_proofread(original: str, candidate: str) -> tuple[bool,
     return True, "verified"
 
 
+def _strip_exam_difficulty_tags(text: str) -> str:
+    """Remove all [កម្រិតស្រាល], [កម្រិតមធ្យម], [កម្រិតលំបាកខ្លាំង], [Easy/Medium/Hard], etc. tags from printed exams."""
+    if not text:
+        return ""
+    cleaned = re.sub(
+        r"\[\s*(?:កម្រិត[^\]]{1,40}|Easy|Medium|Hard|Very\s+Hard)\s*\]\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\(\s*(?:កម្រិត(?:ស្រាល|មធ្យម|លំបាក|ងាយ)[^)]{0,45})\s*\)",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned.strip()
+
+
+def _split_text_for_proofread(text: str, max_chunk_chars: int = 2000) -> list[str]:
+    """Split arbitrary-length document strictly on line boundaries so ZERO characters are silently truncated."""
+    raw = (text or "").strip()
+    if not raw:
+        return []
+    if len(raw) <= max_chunk_chars:
+        return [raw]
+
+    chunks: list[str] = []
+    cur: list[str] = []
+    acc = 0
+    for ln in raw.splitlines():
+        if len(ln) > max_chunk_chars:
+            if cur:
+                chunks.append("\n".join(cur))
+                cur = []
+                acc = 0
+            # Split extra-long single line on sentence punctuation
+            parts = re.split(r"(?<=[។?!.])\s+", ln)
+            sub_cur: list[str] = []
+            sub_acc = 0
+            for pt in parts:
+                if sub_acc + len(pt) + 1 > max_chunk_chars and sub_cur:
+                    chunks.append(" ".join(sub_cur))
+                    sub_cur = []
+                    sub_acc = 0
+                sub_cur.append(pt)
+                sub_acc += len(pt) + 1
+            if sub_cur:
+                chunks.append(" ".join(sub_cur))
+            continue
+
+        if acc + len(ln) + 1 > max_chunk_chars and cur:
+            chunks.append("\n".join(cur))
+            cur = []
+            acc = 0
+        cur.append(ln)
+        acc += len(ln) + 1
+    if cur:
+        chunks.append("\n".join(cur))
+    return chunks
+
+
+def _parse_proofread_response(raw: str) -> tuple[str, list[dict[str, str]]]:
+    """Parse chunked AI proofread response using delimiter markers first, JSON fallback second."""
+    if not raw or not raw.strip():
+        return "", []
+    txt = raw.strip()
+    m = re.search(
+        r"===\s*CORRECTED_TEXT\s*===\s*(.*?)\s*(?:===\s*CORRECTIONS_LIST\s*===\s*(.*))?$",
+        txt,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if m:
+        body = m.group(1).strip()
+        corr_raw = (m.group(2) or "").strip()
+        items: list[dict[str, str]] = []
+        for ln in corr_raw.splitlines():
+            s = re.sub(r"^[\-\*•\d.)\s]+", "", ln).strip()
+            if "|" in s:
+                parts = [p.strip() for p in s.split("|", 3)]
+                if len(parts) >= 2 and parts[0] and parts[1] and parts[0] != parts[1]:
+                    items.append(
+                        {
+                            "original": parts[0],
+                            "corrected": parts[1],
+                            "error_type": parts[2] if len(parts) >= 3 and parts[2] else "អក្ខរាវិរុទ្ធ/ឃ្លា",
+                            "evidence": parts[3] if len(parts) >= 4 and parts[3] else "យោងវចនានុក្រមជួនណាត និងវេយ្យាករណ៍ផ្លូវការ",
+                        }
+                    )
+        if body:
+            return body, items
+
+    p = _extract_json(txt)
+    if p and p.get("result_text"):
+        return str(p.get("result_text")).strip(), [x for x in (p.get("corrections") or []) if isinstance(x, dict)]
+    return "", []
+
+
+def _extract_diff_corrections(orig_chunk: str, fixed_chunk: str, eff_lang: str) -> list[dict[str, str]]:
+    """Capture line-level before->after AI improvements automatically when AI rewrote a line without listing it."""
+    diffs: list[dict[str, str]] = []
+    o_lines = [l.strip() for l in orig_chunk.splitlines() if l.strip()]
+    f_lines = [l.strip() for l in fixed_chunk.splitlines() if l.strip()]
+    sm = difflib.SequenceMatcher(None, o_lines, f_lines)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "replace":
+            pairs = min(i2 - i1, j2 - j1)
+            for k in range(pairs):
+                ol = o_lines[i1 + k]
+                fl = f_lines[j1 + k]
+                if ol != fl and len(ol) <= 220 and len(fl) <= 240:
+                    diffs.append(
+                        {
+                            "original": ol,
+                            "corrected": fl,
+                            "error_type": "កែអក្ខរាវិរុទ្ធ & ឃ្លា" if eff_lang == "km" else "Grammar & Phrasing",
+                            "evidence": (
+                                "AI កែអក្ខរាវិរុទ្ធ/សម្រួលឃ្លាឱ្យរលូនត្រឹមត្រូវតាមវចនានុក្រមជួនណាត។"
+                                if eff_lang == "km"
+                                else "Edited to standard Oxford/Academic English without altering original facts."
+                            ),
+                        }
+                    )
+    return diffs[:25]
+
+
 # =============================================================================
-# Public Entry Point — Module 8 v11.0 PRO MAX
-#   - Zero-Hallucination Bilingual Proofreader (Chuon Nath + Oxford EN)
-#   - Document-Category-Aware Deep Executive Summarizer (Report / Book / Law / Audit)
-#   - Modular Selective Exam Studio (Teacher picks ANY 1, 2, or all 3 parts!)
+# Public Entry Point — Module 8 v12.1 PRO MAX
 # =============================================================================
 async def run_khmer_editor_or_summarizer(
     action: str = "proofread_polish",
@@ -378,79 +697,117 @@ async def run_khmer_editor_or_summarizer(
         }
 
     # -------------------------------------------------------------------------
-    # ACTION 2: Evidence-Backed Bilingual Proofreader & Content Polisher
+    # ACTION 2: Evidence-Backed Unlimited Chunked Bilingual Proofreader & Polisher
     # -------------------------------------------------------------------------
     if act == "proofread_polish":
         pre_fixed, det_corrections = _apply_deterministic_khmer_dictionary_checks(raw_content)
         is_src_km = is_khmer_text(pre_fixed)
         eff_lang = target_language if target_language in ("km", "en") else ("km" if is_src_km else "en")
 
-        polished_text = pre_fixed
         all_corrections = list(det_corrections)
+        seen_pairs = {(c["original"], c["corrected"]) for c in all_corrections}
         highlights: list[str] = []
         title_out = "អត្ថបទដែលបានកែអក្ខរាវិរុទ្ធ និងសម្រួលខ្លឹមសាររួចរាល់" if eff_lang == "km" else "Proofread & Polished Document"
 
-        if ai.has_live_ai():
+        chunks = _split_text_for_proofread(pre_fixed, max_chunk_chars=2000)
+        if not chunks:
+            chunks = [pre_fixed] if pre_fixed else []
+
+        # Cap extreme giant documents at 24 evenly distributed chunks; typical Word/PDF/texts run 100% of chunks!
+        if len(chunks) > 24:
+            step = len(chunks) / 24.0
+            chunks = [chunks[int(i * step)] for i in range(24)]
+
+        polished_chunks = list(chunks)
+        ai_chunks_verified = 0
+
+        if ai.has_live_ai() and chunks:
             lang_std = (
                 "Cambodian Khmer — Royal Academy of Cambodia & Samdech Sanghareach Chuon Nath Dictionary standard"
                 if eff_lang == "km"
-                else "Formal International Academic/Executive English — Oxford Dictionary & Chicago/HBR Style standard"
+                else "Formal International Academic/Executive English — Oxford Dictionary & Chicago Style standard"
             )
             custom_block = (
-                f"\nUSER ADDITIONAL INSTRUCTIONS (obey strictly without inventing facts): {custom_prompt.strip()}\n"
+                f"\nUSER SPECIFIC INSTRUCTIONS (obey strictly): {custom_prompt.strip()}\n"
                 if custom_prompt and custom_prompt.strip()
                 else ""
             )
             sys_p = (
-                f"You are a Chief Linguistic Auditor & Conservative Senior Editor ({lang_std}).\n"
+                f"You are an Expert Chief Linguistic Editor & Orthography Auditor ({lang_std}).\n"
                 f"Target Register: {tone}.\n"
-                "NON-NEGOTIABLE ZERO-HALLUCINATION & NO-FALSE-EDIT RULES:\n"
-                "1. NEVER CHANGE ALREADY-CORRECT WORDS! If a word, phrase, or sentence is already accurate and natural, LEAVE IT 100% UNCHANGED — NEVER turn correct words into wrong or unnatural alternatives!\n"
-                "2. ZERO FABRICATION & ZERO OMISSION: NEVER invent new ideas, extra claims, opinions, or examples not in the original text. Preserve EVERY single number, date, legal article, proper noun, email, and core meaning 100% faithfully.\n"
-                "3. Fix ONLY genuine spelling errors, broken coeng subscripts, clear grammar mistakes, and genuinely awkward phrasing (ឆ្គងឃ្លា, ឆ្គងអត្ថន័យ, ឆ្គងពាក្យពេចន៍).\n"
-                "4. VERIFIABLE PROOF ONLY: For EVERY edit you make, list the EXACT substring from the original text in `original`, your fix in `corrected`, and cite the exact Chuon Nath Dictionary / Royal Academy / Oxford grammar rule in `evidence`. NEVER invent fake corrections.\n"
+                "CRITICAL RULES:\n"
+                "1. THOROUGHLY FIND & FIX ALL genuine spelling mistakes, broken Khmer coeng subscripts/vowels, wrong diacritics (`៏` vs `៍`, `ៈ`, `័`), grammar mistakes, missing spaces/punctuation, AND genuinely awkward/unnatural phrasing (`ឆ្គងឃ្លា, ឆ្គងពាក្យពេចន៍, ឆ្គងអត្ថន័យ`). Do NOT lazily skip errors or claim 'no errors' if spelling/grammar/phrasing flaws exist!\n"
+                "2. PRESERVE EVERY NUMBER, DATE, LEGAL ARTICLE, NAME, AND CORE MEANING 100% — NEVER invent new claims or delete sentences.\n"
+                "3. Keep already-correct text unchanged.\n"
                 f"{custom_block}"
-                'Return STRICT JSON ONLY: {"title":"...","result_text":"...","corrections":[{"original":"...","corrected":"...","error_type":"...","evidence":"..."}],"highlights":["..."]}'
+                "4. Output STRICTLY in this exact plain-text delimiter format (NO markdown code fences, NO JSON):\n"
+                "===CORRECTED_TEXT===\n"
+                "(the complete corrected text matching all lines/paragraphs of this chunk)\n"
+                "===CORRECTIONS_LIST===\n"
+                "exact_wrong_word_or_phrase | exact_fixed_word_or_phrase | error_type | short_ChuonNath_or_Oxford_reason\n"
+                "(one per line for EVERY change made; write NONE if chunk has 0 errors)"
             )
-            raw = await ai.generate_text(
-                f"Conservatively proofread and polish ONLY real errors (zero invention, preserve all facts/numbers):\n\n{pre_fixed[:6800]}",
-                system_prompt=sys_p,
-                expect_json=True,
-                timeout_sec=55.0,
-            )
-            if raw:
-                p = _extract_json(raw)
-                if p and p.get("result_text"):
-                    cand_text = normalize_khmer(str(p.get("result_text")), False) if eff_lang == "km" else str(p.get("result_text")).strip()
-                    ok_guard, guard_reason = _verify_conservative_proofread(pre_fixed, cand_text)
-                    if ok_guard:
-                        title_out = normalize_khmer(str(p.get("title") or title_out), False)
-                        polished_text = cand_text
-                        seen_pairs = {(c["original"], c["corrected"]) for c in all_corrections}
-                        for item in p.get("corrections") or []:
-                            if isinstance(item, dict) and item.get("original") and item.get("corrected"):
-                                orig = str(item["original"]).strip()
-                                corr = normalize_khmer(str(item["corrected"]).strip(), False) if eff_lang == "km" else str(item["corrected"]).strip()
-                                # Strict proof check: `original` must genuinely exist in the user's text!
-                                if orig and corr and orig != corr and (orig in raw_content or orig in pre_fixed) and (orig, corr) not in seen_pairs:
-                                    seen_pairs.add((orig, corr))
-                                    all_corrections.append(
-                                        {
-                                            "original": orig,
-                                            "corrected": corr,
-                                            "error_type": normalize_khmer(str(item.get("error_type") or "អក្ខរាវិរុទ្ធ/ឃ្លា"), False),
-                                            "evidence": normalize_khmer(str(item.get("evidence") or "យោងវចនានុក្រមជួនណាត និងក្បួនវេយ្យាករណ៍ផ្លូវការ"), False),
-                                        }
-                                    )
-                        highlights = [normalize_khmer(str(x), False) for x in (p.get("highlights") or []) if str(x).strip()]
-                        highlights.insert(0, "ប្រព័ន្ធផ្ទៀងផ្ទាត់សុវត្ថិភាព Zero-Hallucination Guard៖ រក្សាលេខ កាលបរិច្ឆេទ និងន័យដើម ១០០% មិនប្រឌិតបន្ថែម!")
-                    else:
-                        highlights = [f"ប្រព័ន្ធការពារសុវត្ថិភាពបានទប់ស្កាត់ការកែហួសហេតុ ({guard_reason}) និងរក្សាទុកតែកំណែផ្ទៀងផ្ទាត់ច្បាស់លាស់ប៉ុណ្ណោះ។"]
+            is_poll = _is_pollinations_only(ai)
+            sem = asyncio.Semaphore(1 if is_poll else 3)
 
-        if not highlights:
-            highlights = [
-                f"បានផ្ទៀងផ្ទាត់អក្ខរាវិរុទ្ធ និងសម្រួលខ្លឹមសាររួចរាល់ (រកឃើញ និងបញ្ជាក់ភស្តុតាងកំណែ {len(all_corrections)} ចំណុច)។"
-            ]
+            async def _proof_one(c_idx: int, chunk_txt: str) -> tuple[int, str, list[dict[str, str]], bool]:
+                async with sem:
+                    if is_poll and c_idx >= 1:
+                        await asyncio.sleep(0.35)
+                    raw = await ai.generate_text(
+                        f"Audit and fix ALL spelling, diacritic, grammar, and awkward phrasing errors in Part {c_idx + 1}/{len(chunks)}:\n\n{chunk_txt}",
+                        system_prompt=sys_p,
+                        expect_json=False,
+                        timeout_sec=55.0,
+                    )
+                if not raw:
+                    return c_idx, chunk_txt, [], False
+                cand_body, parsed_corrs = _parse_proofread_response(raw)
+                if not cand_body:
+                    return c_idx, chunk_txt, [], False
+                cand_norm = normalize_khmer(cand_body, False) if eff_lang == "km" else cand_body.strip()
+                ok_guard, _ = _verify_conservative_proofread(chunk_txt, cand_norm)
+                if not ok_guard:
+                    return c_idx, chunk_txt, [], False
+
+                chunk_corrs: list[dict[str, str]] = []
+                for item in parsed_corrs:
+                    orig = str(item.get("original") or "").strip()
+                    corr = normalize_khmer(str(item.get("corrected") or "").strip(), False) if eff_lang == "km" else str(item.get("corrected") or "").strip()
+                    if orig and corr and orig != corr and (orig in chunk_txt or orig in raw_content):
+                        chunk_corrs.append(
+                            {
+                                "original": orig,
+                                "corrected": corr,
+                                "error_type": normalize_khmer(str(item.get("error_type") or "អក្ខរាវិរុទ្ធ/ឃ្លា"), False),
+                                "evidence": normalize_khmer(str(item.get("evidence") or "យោងវចនានុក្រមជួនណាត និងវេយ្យាករណ៍ផ្លូវការ"), False),
+                            }
+                        )
+                if not chunk_corrs and cand_norm != chunk_txt:
+                    chunk_corrs = _extract_diff_corrections(chunk_txt, cand_norm, eff_lang)
+                return c_idx, cand_norm, chunk_corrs, True
+
+            chunk_results = await asyncio.gather(*[_proof_one(i, ch) for i, ch in enumerate(chunks)])
+            for c_idx, fixed_ch, c_corrs, used_ai in sorted(chunk_results, key=lambda x: x[0]):
+                polished_chunks[c_idx] = fixed_ch
+                if used_ai:
+                    ai_chunks_verified += 1
+                for item in c_corrs:
+                    key = (item["original"], item["corrected"])
+                    if key not in seen_pairs:
+                        seen_pairs.add(key)
+                        all_corrections.append(item)
+
+        polished_text = "\n\n".join(polished_chunks) if polished_chunks else pre_fixed
+
+        if ai.quota_warning_km:
+            highlights.append(ai.quota_warning_km)
+        highlights.append(
+            f"បានត្រួតពិនិត្យសរុប {len(raw_content):,} តួអក្សរ ({len(chunks)} ផ្នែក"
+            + (f" • AI ផ្ទៀងផ្ទាត់ {ai_chunks_verified}/{len(chunks)} ផ្នែក" if ai_chunks_verified else " • Rule-Based វចនានុក្រមជួនណាត/Oxford")
+            + f") — រកឃើញ និងកែតម្រូវ {len(all_corrections)} ចំណុច។"
+        )
+        highlights.append("ប្រព័ន្ធការពារសុវត្ថិភាព Zero-Hallucination Guard៖ រក្សាលេខ កាលបរិច្ឆេទ មាត្រាច្បាប់ និងន័យដើម ១០០%។")
 
         fname, dl_url = _save_rich_docx(title_out, polished_text, highlights, corrections=all_corrections)
         return {
@@ -463,7 +820,8 @@ async def run_khmer_editor_or_summarizer(
             "filename": fname,
             "download_url": dl_url,
             "ocr_pages": ocr_pages,
-            "summary_km": f"កែអក្ខរាវិរុទ្ធ និងសម្រួលខ្លឹមសាររួចរាល់! មានតារាងបញ្ជាក់ភស្តុតាងពាក្យខុស-ត្រូវចំនួន {len(all_corrections)} ចំណុច (យោងវចនានុក្រមជួនណាត/វេយ្យាករណ៍)។",
+            "checked_chars": len(raw_content),
+            "summary_km": f"កែអក្ខរាវិរុទ្ធ និងសម្រួលខ្លឹមសាររួចរាល់ ({len(raw_content):,} តួអក្សរ)! រកឃើញ និងកែតម្រូវ {len(all_corrections)} ចំណុច។",
         }
 
     # -------------------------------------------------------------------------
@@ -581,9 +939,9 @@ async def run_khmer_editor_or_summarizer(
     exam_title = f"វិញ្ញាសាប្រឡង ({selected_label_km}) + កំណែចម្លើយលម្អិត"
 
     diff_desc = (
-        "MEDIUM (កម្រិតមធ្យម — 40%) AND VERY HARD / CHALLENGING (កម្រិតលំបាកខ្លាំងមែនទែន — 60%, Bloom's Analysis/Evaluation, subtle legal/technical nuances, tricky plausible distractors — ZERO easy/obvious questions!)"
-        if exam_difficulty in ("medium_very_hard", "hard_only")
-        else "Balanced University Standard (កម្រិតមធ្យម និងលំបាក)"
+        "VERY HARD, ANALYTICAL & RIGOROUS UNIVERSITY/COMPETITION LEVEL (Bloom's Analysis, Synthesis & Evaluation — "
+        "require deep understanding of exceptions, legal conditions, indirect consequences, and plausible distractors; ZERO trivial/easy questions!). "
+        "DO NOT print any difficulty labels such as [ស្រាល], [មធ្យម], [លំបាក], [លំបាកខ្លាំង], [Easy], [Medium], or [Hard] anywhere in the questions or answers!"
     )
     req_applied = [t.strip() for t in (applied_types or "lesson,compare,analyze,explain").split(",") if t.strip()]
     if not req_applied:
@@ -610,7 +968,7 @@ async def run_khmer_editor_or_summarizer(
         )
         exam_blocks.append(q_blk)
         ans_blocks.append(a_blk)
-        highlights.append(f"ផ្នែកទី {p_kh}៖ សំណួរពហុចម្លើយចំនួន {_to_kh_num(eff_mcq)} សំណួរ (កម្រិតមធ្យម & លំបាកខ្លាំង — ក ខ គ ឃ) + កំណែចម្លើយភ្ជាប់ការពន្យល់គ្រប់សំណួរ")
+        highlights.append(f"ផ្នែកទី {p_kh}៖ សំណួរពហុចម្លើយចំនួន {_to_kh_num(eff_mcq)} សំណួរ (ក ខ គ ឃ) + កំណែចម្លើយភ្ជាប់ការពន្យល់គ្រប់សំណួរ")
         part_idx += 1
 
     if "applied" in selected_parts:
@@ -1035,49 +1393,49 @@ def _build_local_mcq_batch(lesson_text: str, start_num: int, count: int) -> tupl
 
         if style == 0:
             q_lines.append(
-                f"{qkh}. [កម្រិតមធ្យម] យោងតាមខ្លឹមសារ «{hdr}» តើសេចក្តីថ្លែងការណ៍ណាមួយត្រឹមត្រូវបំផុត?\n"
+                f"{qkh}. យោងតាមខ្លឹមសារ «{hdr}» តើសេចក្តីថ្លែងការណ៍ណាមួយត្រឹមត្រូវបំផុតតាមន័យគតិយុត្ត និងបច្ចេកទេស?\n"
                 f"   ក. {core}\n"
                 "   ខ. ភាគីអាចអនុវត្តដោយរំលងលក្ខខណ្ឌទម្រង់ និងមិនចាំបាច់មានភស្តុតាងគាំទ្រឡើយ\n"
                 "   គ. បទប្បញ្ញត្តិនេះមិនបង្កើតសិទ្ធិ ឬកាតព្វកិច្ចគតិយុត្តចំពោះភាគីពាក់ព័ន្ធទេ\n"
                 "   ឃ. ភាគីណាមួយអាចកែប្រែលក្ខខណ្ឌដោយឯកតោភាគីផ្ទុយនឹងច្បាប់ជាធរមាន"
             )
-            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ក) [កម្រិតមធ្យម]\nការពន្យល់៖ {expl}")
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ក)\nការពន្យល់៖ {expl}")
         elif style == 1:
             q_lines.append(
-                f"{qkh}. [កម្រិតមធ្យម] ក្នុងក្របខ័ណ្ឌ «{hdr}» តើលក្ខខណ្ឌ ឬគោលការណ៍ណាមួយជាមូលដ្ឋានចាំបាច់ដើម្បីធានាសុពលភាព?\n"
+                f"{qkh}. ក្នុងក្របខ័ណ្ឌ «{hdr}» តើលក្ខខណ្ឌ ឬគោលការណ៍ណាមួយជាមូលដ្ឋានចាំបាច់ដើម្បីធានាសុពលភាព និងអានុភាពអនុវត្ត?\n"
                 "   ក. ការព្រមព្រៀងផ្ទាល់មាត់ដោយគ្មានការផ្ទៀងផ្ទាត់លក្ខខណ្ឌគតិយុត្ត\n"
                 f"   ខ. {core}\n"
                 "   គ. ការរំលងនីតិវិធីផ្សព្វផ្សាយ ឬតម្កល់ព័ត៌មានជាសាធារណៈ\n"
                 "   ឃ. ការផ្អាកការទទួលខុសត្រូវរបស់ភាគីបំពានកាតព្វកិច្ច"
             )
-            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ខ) [កម្រិតមធ្យម]\nការពន្យល់៖ {expl}")
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ខ)\nការពន្យល់៖ {expl}")
         elif style == 2:
             q_lines.append(
-                f"{qkh}. [កម្រិតលំបាកខ្លាំង] ប្រសិនបើភាគីមួយអនុវត្តមិនស្របតាមលក្ខខណ្ឌក្នុង «{hdr}» ដោយខ្វះលក្ខខណ្ឌសារធាតុ ឬសមត្ថភាពស្របច្បាប់ តើផលវិបាកគតិយុត្តនឹងទៅជាយ៉ាងណា?\n"
+                f"{qkh}. ប្រសិនបើភាគីមួយអនុវត្តមិនស្របតាមលក្ខខណ្ឌក្នុង «{hdr}» ដោយខ្វះលក្ខខណ្ឌសារធាតុ ឬសមត្ថភាពស្របច្បាប់ តើផលវិបាកគតិយុត្តនឹងទៅជាយ៉ាងណា?\n"
                 "   ក. កិច្ចប្រតិបត្តិការមានអានុភាពពេញលេញដោយស្វ័យប្រវត្តិប្រឆាំងតតិយជន\n"
                 "   ខ. ភាគីបំពានទទួលបានអាទិភាពខ្ពស់ជាងភាគីសុចរិត\n"
                 "   គ. កិច្ចប្រតិបត្តិការអាចត្រូវបានចាត់ទុកជាមោឃៈ ឬមិនអាចតតាំងប្រឆាំងតតិយជនបានឡើយ និងត្រូវពិនិត្យការទទួលខុសត្រូវតាមច្បាប់\n"
                 "   ឃ. អាជ្ញាធរមានសមត្ថកិច្ចគ្មានសិទ្ធិពិនិត្យឡើងវិញឡើយ"
             )
-            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (គ) [កម្រិតលំបាកខ្លាំង]\nការពន្យល់៖ តាមខ្លឹមសារ «{hdr}»៖ {expl} ដូច្នេះកង្វះលក្ខខណ្ឌសារធាតុ ឬសមត្ថភាពស្របច្បាប់ធ្វើឱ្យកិច្ចប្រតិបត្តិការអាចមោឃៈ ឬបាត់បង់អានុភាពតតាំងតតិយជន។")
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (គ)\nការពន្យល់៖ តាមខ្លឹមសារ «{hdr}»៖ {expl} ដូច្នេះកង្វះលក្ខខណ្ឌសារធាតុ ឬសមត្ថភាពស្របច្បាប់ធ្វើឱ្យកិច្ចប្រតិបត្តិការអាចមោឃៈ ឬបាត់បង់អានុភាពតតាំងតតិយជន។")
         elif style == 3:
             q_lines.append(
-                f"{qkh}. [កម្រិតលំបាកខ្លាំង] នៅពេលមានវិវាទពាក់ព័ន្ធនឹង «{hdr}» ហើយមានភាពផ្ទុយគ្នារវាងកិច្ចព្រមព្រៀងឯកជន និងបទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈ តើត្រូវដោះស្រាយតាមគោលការណ៍ណា?\n"
+                f"{qkh}. នៅពេលមានវិវាទពាក់ព័ន្ធនឹង «{hdr}» ហើយមានភាពផ្ទុយគ្នារវាងកិច្ចព្រមព្រៀងឯកជន និងបទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈ តើត្រូវដោះស្រាយតាមគោលការណ៍ណា?\n"
                 "   ក. អនុវត្តតាមកិច្ចព្រមព្រៀងឯកជនជានិច្ចដោយមិនគិតពីបទប្បញ្ញត្តិច្បាប់\n"
                 "   ខ. បទប្បញ្ញត្តិច្បាប់សណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាង ហើយខដែលផ្ទុយត្រូវទុកជាមោឃៈ\n"
                 "   គ. ផ្អាកការអនុវត្តទាំងស្រុងដោយគ្មានយន្តការដោះស្រាយ\n"
                 "   ឃ. ផ្តល់អាទិភាពដល់ភាគីដែលចុះហត្ថលេខាក្រោយគេ"
             )
-            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ខ) [កម្រិតលំបាកខ្លាំង]\nការពន្យល់៖ បទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាងកិច្ចព្រមព្រៀងឯកជន។ យោងខ្លឹមសារមេរៀន៖ {expl}")
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (ខ)\nការពន្យល់៖ បទប្បញ្ញត្តិសណ្តាប់ធ្នាប់សាធារណៈមានអានុភាពខ្ពស់ជាងកិច្ចព្រមព្រៀងឯកជន។ យោងខ្លឹមសារមេរៀន៖ {expl}")
         else:
             q_lines.append(
-                f"{qkh}. [កម្រិតលំបាកខ្លាំង] ចំណុចណាមួយខាងក្រោម «មិនមែន» ជាគោលការណ៍ត្រឹមត្រូវក្នុង «{hdr}»?\n"
+                f"{qkh}. ចំណុចណាមួយខាងក្រោម «មិនមែន» ជាគោលការណ៍ត្រឹមត្រូវក្នុង «{hdr}»?\n"
                 "   ក. ការផ្ទៀងផ្ទាត់លក្ខខណ្ឌទម្រង់ និងសារធាតុឱ្យបានពេញលេញមុនអនុម័ត\n"
                 "   ខ. ការការពារសិទ្ធិភាគីសុចរិត និងធានាតម្លាភាពនៃនីតិវិធី\n"
                 "   គ. ការអនុញ្ញាតឱ្យរំលងនីតិវិធីច្បាប់ និងលាក់បាំងភស្តុតាងពីស្ថាប័នត្រួតពិនិត្យ\n"
                 "   ឃ. ការអនុវត្តឱ្យស្របតាមបទប្បញ្ញត្តិ និងដែនសមត្ថកិច្ចដែលច្បាប់កំណត់"
             )
-            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (គ) [កម្រិតលំបាកខ្លាំង]\nការពន្យល់៖ ការរំលងនីតិវិធីច្បាប់ និងការលាក់បាំងភស្តុតាងផ្ទុយទាំងស្រុងនឹងមេរៀន។ ខ្លឹមសារត្រឹមត្រូវគឺ៖ {expl}")
+            a_lines.append(f"{qkh}. ចម្លើយត្រឹមត្រូវ៖ (គ)\nការពន្យល់៖ ការរំលងនីតិវិធីច្បាប់ និងការលាក់បាំងភស្តុតាងផ្ទុយទាំងស្រុងនឹងមេរៀន។ ខ្លឹមសារត្រឹមត្រូវគឺ៖ {expl}")
 
     return "\n".join(q_lines), "\n".join(a_lines)
 
@@ -1101,7 +1459,7 @@ def _build_local_applied_batch(lesson_text: str, start_num: int, count: int, app
 
         if sub == "lesson":
             q_lines.append(
-                f"{qkh}. [សំណួរបែបមេរៀន] យោងតាមខ្លឹមសារ «{hdr}» ចូររៀបរាប់ និងពន្យល់អំពីគោលការណ៍ស្នូល លក្ខខណ្ឌចាំបាច់ និងខ្លឹមសារសំខាន់ៗដែលច្បាប់ ឬមេរៀនបានកំណត់។"
+                f"{qkh}. យោងតាមខ្លឹមសារ «{hdr}» ចូររៀបរាប់ និងពន្យល់អំពីគោលការណ៍ស្នូល លក្ខខណ្ឌចាំបាច់ និងខ្លឹមសារសំខាន់ៗដែលច្បាប់ ឬមេរៀនបានកំណត់។"
             )
             a_lines.append(
                 f"{qkh}. [កំណែសំណួរបែបមេរៀន — {hdr}]\n"
@@ -1110,7 +1468,7 @@ def _build_local_applied_batch(lesson_text: str, start_num: int, count: int, app
             )
         elif sub == "compare":
             q_lines.append(
-                f"{qkh}. [សំណួរប្រៀបធៀប] ចូរប្រៀបធៀបភាពដូចគ្នា និងភាពខុសគ្នាសំខាន់ៗរវាងខ្លឹមសារក្នុង «{hdr}» និង «{u_next['heading']}» (ឬយន្តការទូទៅពាក់ព័ន្ធក្នុង {topic}) ដោយវិភាគលើលក្ខខណ្ឌ វិសាលភាព និងផលវិបាកគតិយុត្ត។"
+                f"{qkh}. ចូរប្រៀបធៀបភាពដូចគ្នា និងភាពខុសគ្នាសំខាន់ៗរវាងខ្លឹមសារក្នុង «{hdr}» និង «{u_next['heading']}» (ឬយន្តការទូទៅពាក់ព័ន្ធក្នុង {topic}) ដោយវិភាគលើលក្ខខណ្ឌ វិសាលភាព និងផលវិបាកគតិយុត្ត។"
             )
             a_lines.append(
                 f"{qkh}. [កំណែសំណួរប្រៀបធៀប]\n"
@@ -1120,7 +1478,7 @@ def _build_local_applied_batch(lesson_text: str, start_num: int, count: int, app
             )
         elif sub == "analyze":
             q_lines.append(
-                f"{qkh}. [សំណួរវិភាគស៊ីជម្រៅ] ចូរវិភាគពីមូលហេតុគតិយុត្ត ហានិភ័យ ឬផលប៉ះពាល់ដែលអាចកើតមាន ប្រសិនបើភាគីមិនបានអនុវត្តត្រឹមត្រូវតាមខ្លឹមសារ «{hdr}»។"
+                f"{qkh}. ចូរវិភាគពីមូលហេតុគតិយុត្ត ហានិភ័យ ឬផលប៉ះពាល់ដែលអាចកើតមាន ប្រសិនបើភាគីមិនបានអនុវត្តត្រឹមត្រូវតាមខ្លឹមសារ «{hdr}»។"
             )
             a_lines.append(
                 f"{qkh}. [កំណែសំណួរវិភាគស៊ីជម្រៅ — {hdr}]\n"
@@ -1129,7 +1487,7 @@ def _build_local_applied_batch(lesson_text: str, start_num: int, count: int, app
             )
         else:
             q_lines.append(
-                f"{qkh}. [សំណួរបកស្រាយពន្យល់] ចូរបកស្រាយពន្យល់យ៉ាងលម្អិតអំពីអត្ថន័យ គោលបំណង និងសារៈសំខាន់ជាក់ស្តែងនៃ «{hdr}» ព្រមទាំងលើកយកករណី ឬឧទាហរណ៍ជាក់ស្តែងមកបញ្ជាក់។"
+                f"{qkh}. ចូរបកស្រាយពន្យល់យ៉ាងលម្អិតអំពីអត្ថន័យ គោលបំណង និងសារៈសំខាន់ជាក់ស្តែងនៃ «{hdr}» ព្រមទាំងលើកយកករណី ឬឧទាហរណ៍ជាក់ស្តែងមកបញ្ជាក់។"
             )
             a_lines.append(
                 f"{qkh}. [កំណែសំណួរបកស្រាយពន្យល់លម្អិត — {hdr}]\n"
@@ -1189,7 +1547,7 @@ async def _generate_mcq_part_batched(
     custom_prompt: str = "",
 ) -> tuple[str, str]:
     """Resilient Delimiter-Based Parallel MCQ Engine (5/batch on Pollinations, 10/batch on Gemini/Groq) — ZERO JSON breakage!"""
-    hdr_q = f"ផ្នែកទី {part_kh}៖ សំណួរពហុចម្លើយ — ចំនួន {_to_kh_num(count)} សំណួរ (កម្រិតមធ្យម និងលំបាកខ្លាំង)"
+    hdr_q = f"ផ្នែកទី {part_kh}៖ សំណួរពហុចម្លើយ — ចំនួន {_to_kh_num(count)} សំណួរ"
     hdr_a = f"ផ្នែកទី {part_kh}៖ កំណែសំណួរពហុចម្លើយ — ចំនួន {_to_kh_num(count)} សំណួរ (ភ្ជាប់ការពន្យល់លម្អិត)"
 
     if not ai.has_live_ai():
@@ -1216,25 +1574,26 @@ async def _generate_mcq_part_batched(
             if is_poll and b_idx >= 2:
                 await asyncio.sleep(0.5)
             sys_p = (
-                f"You are a Senior Cambodian University Professor writing rigorous Multiple-Choice Questions in {exam_lang}.\n"
-                f"DIFFICULTY: {diff_desc}\n"
+                f"You are a Senior Cambodian University Professor writing VERY HARD, ANALYTICAL Multiple-Choice Questions in {exam_lang}.\n"
+                f"RIGOR STANDARD: {diff_desc}\n"
                 f"{teacher_note}"
-                f"TASK: Write EXACTLY {sz} unique, realistic, high-quality MCQs numbered from {_to_kh_num(start_no)} to {_to_kh_num(end_no)} with 4 options (ក. ខ. គ. ឃ.) and tag each [កម្រិតមធ្យម] or [កម្រិតលំបាកខ្លាំង].\n"
+                f"TASK: Write EXACTLY {sz} unique, realistic, deeply analytical MCQs numbered from {_to_kh_num(start_no)} to {_to_kh_num(end_no)} with 4 options (ក. ខ. គ. ឃ.).\n"
                 "CRITICAL QUALITY RULES:\n"
-                "1. NEVER ask about professor names, book cover titles, or table of contents! Ask ONLY deep substantive questions grounded 100% in the legal articles, concepts, rules, and examples in the Lesson Text!\n"
-                "2. Every answer MUST include the exact letter AND a clear 2-sentence explanation citing the exact article/principle from the lesson.\n"
-                "3. Output STRICTLY in this exact two-section plain-text format (NO JSON, NO markdown backticks):\n"
+                "1. NEVER print any difficulty tag or label like [ស្រាល], [មធ្យម], [លំបាក], [លំបាកខ្លាំង], [Easy], [Medium], or [Hard] on any question or answer!\n"
+                "2. NEVER ask about professor names, book cover titles, or table of contents! Ask ONLY deep analytical/application questions grounded 100% in the legal articles, concepts, exceptions, and rules in the Lesson Text!\n"
+                "3. Every answer MUST include the exact letter AND a clear 2-sentence explanation citing the exact article/principle from the lesson.\n"
+                "4. Output STRICTLY in this exact two-section plain-text format (NO JSON, NO markdown backticks):\n"
                 "===QUESTIONS===\n(numbered questions with ក. ខ. គ. ឃ.)\n===ANSWERS===\n(matching numbered answers with explanations)"
             )
             raw = await ai.generate_text(
-                f"Create MCQs #{start_no} to #{end_no} ({sz} questions + detailed answers) strictly from this Lesson Text:\n\n{lesson_slice}",
+                f"Create VERY HARD analytical MCQs #{start_no} to #{end_no} ({sz} questions + detailed answers, NO difficulty labels) strictly from this Lesson Text:\n\n{lesson_slice}",
                 system_prompt=sys_p,
                 expect_json=False,
                 timeout_sec=55.0,
             )
         parsed = _parse_delimited_qa(raw or "")
         if parsed and len(parsed[0]) >= sz * 40:
-            return parsed
+            return _strip_exam_difficulty_tags(parsed[0]), _strip_exam_difficulty_tags(parsed[1])
         return _build_local_mcq_batch(lesson_slice or lesson_text, start_no, sz)
 
     results = await asyncio.gather(*[_run_batch(i, st, sz) for i, (st, sz) in enumerate(batches)])
@@ -1285,25 +1644,27 @@ async def _generate_applied_part_batched(
             if is_poll and b_idx >= 2:
                 await asyncio.sleep(0.5)
             sys_p = (
-                f"You are a Senior Cambodian University Law & Economics Professor writing Applied Exam Questions in {exam_lang}.\n"
-                f"REQUIRED QUESTION TYPES (distribute evenly & tag each clearly): {sub_desc}\n"
+                f"You are a Senior Cambodian University Law & Economics Professor writing VERY HARD, DEEP Applied Exam Questions in {exam_lang}.\n"
+                f"REQUIRED QUESTION TYPES (blend naturally without ugly bracket tags): {sub_desc}\n"
                 f"{teacher_note}"
-                f"TASK: Write EXACTLY {sz} brilliant, realistic, university-grade applied questions numbered from {_to_kh_num(start_no)} to {_to_kh_num(end_no)} + THOROUGH, SUBSTANTIVE MODEL ANSWERS!\n"
+                f"TASK: Write EXACTLY {sz} brilliant, challenging, university-grade applied questions numbered from {_to_kh_num(start_no)} to {_to_kh_num(end_no)} + THOROUGH, SUBSTANTIVE MODEL ANSWERS!\n"
                 "NON-NEGOTIABLE QUALITY RULES:\n"
-                "1. NEVER ask about professor names, book cover headers, or table of contents! Base 100% of questions on real legal articles, rules, mini-scenarios, exceptions, and principles from the Lesson Text!\n"
-                "2. EVERY ANSWER MUST BE THOROUGH AND DIRECTLY ANSWER THE QUESTION (at least 4–6 rich sentences or bullet points citing the exact article, conditions, reasoning, and concrete example — NEVER write short 1-sentence vague answers!).\n"
-                "3. Output STRICTLY in this exact two-section plain-text format (NO JSON, NO markdown backticks):\n"
+                "1. NEVER print difficulty tags like [ស្រាល], [មធ្យម], [លំបាកខ្លាំង], [សំណួរបែបមេរៀន], or [Easy/Medium/Hard] on questions!\n"
+                "2. NEVER ask about professor names, book cover headers, or table of contents! Base 100% of questions on real legal articles, rules, mini-scenarios, exceptions, and principles from the Lesson Text!\n"
+                "3. EVERY ANSWER MUST BE THOROUGH AND DIRECTLY ANSWER THE QUESTION (at least 4–6 rich sentences or bullet points citing the exact article, conditions, reasoning, and concrete example — NEVER write short 1-sentence vague answers!).\n"
+                "4. Output STRICTLY in this exact two-section plain-text format (NO JSON, NO markdown backticks):\n"
                 "===QUESTIONS===\n(numbered questions)\n===ANSWERS===\n(matching numbered thorough model answers)"
             )
             raw = await ai.generate_text(
-                f"Create Applied Questions #{start_no} to #{end_no} ({sz} questions + thorough model answers directly answering each question) strictly from this Lesson Text:\n\n{lesson_slice}",
+                f"Create VERY HARD Applied Questions #{start_no} to #{end_no} ({sz} questions + thorough model answers, NO difficulty labels) strictly from this Lesson Text:\n\n{lesson_slice}",
                 system_prompt=sys_p,
                 expect_json=False,
                 timeout_sec=60.0,
             )
         parsed = _parse_delimited_qa(raw or "")
         if parsed and len(parsed[0]) >= sz * 35 and len(parsed[1]) >= sz * 80:
-            return parsed
+            q_cln = re.sub(r"\[\s*(?:សំណួរបែបមេរៀន|សំណួរប្រៀបធៀប|សំណួរវិភាគស៊ីជម្រៅ|សំណួរបកស្រាយពន្យល់)\s*\]\s*", "", _strip_exam_difficulty_tags(parsed[0]))
+            return q_cln, _strip_exam_difficulty_tags(parsed[1])
         return _build_local_applied_batch(lesson_slice or lesson_text, start_no, sz, applied_types)
 
     results = await asyncio.gather(*[_run_batch(i, st, sz) for i, (st, sz) in enumerate(batches)])

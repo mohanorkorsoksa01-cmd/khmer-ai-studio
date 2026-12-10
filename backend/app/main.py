@@ -63,8 +63,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.0 PRO MAX — Auto-AI Slides, Docs & Telegram Bot",
-    version="12.0.0",
+    title="Khmer AI Studio v12.1 PRO MAX — 9-in-1 Slides, Docs, Proofreader & Telegram Bot",
+    version="12.1.0",
     lifespan=_lifespan,
 )
 
@@ -127,8 +127,8 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.0.0",
-        "modules_count": 7,
+        "version": "12.1.0",
+        "modules_count": 9,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
         "themes_count": len(list_themes()),
@@ -303,7 +303,7 @@ async def api_pdf_to_docx(
 async def api_pdf_en_to_docx_km(
     file: UploadFile = File(...),
     keep_technical_terms: bool = Form(False),
-    domain: str = Form("general"),
+    domain: str = Form("auto"),
     high_accuracy_polish: bool = Form(True),
     bilingual_review: bool = Form(False),
     ai_config_json: str = Form("{}"),
@@ -326,7 +326,7 @@ async def api_pdf_en_to_docx_km(
 async def api_pdf_en_to_pptx_km(
     file: UploadFile = File(...),
     keep_technical_terms: bool = Form(False),
-    domain: str = Form("general"),
+    domain: str = Form("auto"),
     high_accuracy_polish: bool = Form(True),
     ai_config_json: str = Form("{}"),
 ):

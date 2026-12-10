@@ -131,9 +131,12 @@ async def convert_english_pdf_to_khmer_pptx(
     warnings: list[str] = []
 
     # Pass 1: Stratified full-document terminology glossary across start, middle, and end
+    from .slide_generator import auto_detect_document_profile
     total_pg = len(pdf)
     step_pg = max(1, total_pg // 18) if total_pg > 18 else 1
     sample_en = [pdf[i].get_text("text")[:800] for i in range(0, total_pg, step_pg)]
+    if not domain or domain in ("auto", ""):
+        domain = auto_detect_document_profile("\n".join(sample_en[:45]), filename=original_filename)["domain"]
     doc_glossary = await ai.build_domain_glossary_en_km(sample_en, domain=domain)
 
     for page_idx in range(len(pdf)):

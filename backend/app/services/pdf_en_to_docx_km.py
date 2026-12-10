@@ -276,6 +276,9 @@ async def convert_english_pdf_to_khmer_docx(
     #   Pass 2: Context-window faithful paragraph translation
     #   Pass 3: Senior Cambodian Editor bilingual critique & fluency polish
     # -------------------------------------------------------------------------
+    from .slide_generator import auto_detect_document_profile
+    if not domain or domain in ("auto", ""):
+        domain = auto_detect_document_profile("\n".join(texts_to_translate[:45]), filename=original_filename)["domain"]
     glossary = await ai.build_domain_glossary_en_km(texts_to_translate, domain=domain)
     translated_all = await ai.translate_en_to_km_batch(
         texts_to_translate,

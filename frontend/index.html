@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Khmer AI Studio v12.0 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
+  <title>Khmer AI Studio v12.1 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0c1932" />
-  <link rel="stylesheet" href="/static/styles.css?v=12.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=12.1" />
 </head>
 <body>
   <!-- Password Gate -->
@@ -15,7 +15,7 @@
       <div class="login-logo">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
-      <h1>Khmer AI Studio v12.0 PRO MAX</h1>
+      <h1>Khmer AI Studio v12.1 PRO MAX</h1>
       <p class="muted" style="margin:6px 0 20px;">ប្រព័ន្ធការពារសុវត្ថិភាពផ្ទាល់ខ្លួន • សូមបញ្ចូលពាក្យសម្ងាត់ដើម្បីចូលប្រើប្រាស់</p>
       <form id="form-login" class="stack">
         <div class="field" style="text-align:left;">
@@ -41,7 +41,7 @@
         <div class="brand-mark">KA</div>
         <div>
           <div class="brand-name">Khmer AI Studio</div>
-          <div class="brand-ver">v12.0 PRO MAX • Unlimited</div>
+          <div class="brand-ver">v12.1 PRO MAX • Unlimited</div>
         </div>
       </div>
 
@@ -91,11 +91,27 @@
           </span>
           <span>E-mail ការទូត &amp; បកប្រែ</span>
         </button>
-        <button class="nav-item" data-tab="editor" type="button">
+      </div>
+
+      <div class="nav-group-label">អក្ខរាវិរុទ្ធ សង្ខេប &amp; វិញ្ញាសា</div>
+      <div class="nav-list">
+        <button class="nav-item" data-tab="proofread" type="button">
           <span class="nav-svg">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
           </span>
-          <span>កែអក្ខរាវិរុទ្ធ &amp; សង្ខេប</span>
+          <span>កែអក្ខរាវិរុទ្ធ &amp; ខ្លឹមសារ</span>
+        </button>
+        <button class="nav-item" data-tab="summarize" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </span>
+          <span>សង្ខេបឯកសារ &amp; ច្បាប់</span>
+        </button>
+        <button class="nav-item" data-tab="exam" type="button">
+          <span class="nav-svg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </span>
+          <span>ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែក</span>
         </button>
       </div>
 
@@ -222,6 +238,7 @@
               <div class="field">
                 <label for="docx-domain">វិស័យឯកសារ (ជ្រើសពាក្យបច្ចេកទេសខ្មែរឱ្យត្រូវស្តង់ដារ)</label>
                 <select id="docx-domain">
+                  <option value="auto" selected>ស្វ័យប្រវត្តិតាមឯកសារ (Auto-Detect • ណែនាំ)</option>
                   <option value="audit_eval">ការវិភាគវាយតម្លៃទិន្នន័យ និងព័ត៌មាន / សវនកម្ម</option>
                   <option value="law">នីតិសាស្ត្រ និងច្បាប់ (Legal Khmer)</option>
                   <option value="economics">សេដ្ឋកិច្ច (Economics)</option>
@@ -261,6 +278,7 @@
               <div class="field">
                 <label for="pptx-domain">វិស័យឯកសារ</label>
                 <select id="pptx-domain">
+                  <option value="auto" selected>ស្វ័យប្រវត្តិតាមឯកសារ (Auto-Detect • ណែនាំ)</option>
                   <option value="audit_eval">ការវិភាគវាយតម្លៃទិន្នន័យ និងព័ត៌មាន / សវនកម្ម</option>
                   <option value="law">នីតិសាស្ត្រ និងច្បាប់</option>
                   <option value="economics">សេដ្ឋកិច្ច</option>
@@ -552,121 +570,190 @@
             </form>
           </div>
 
-          <!-- MODULE 8: Evidence-Backed Bilingual Proofreader, Deep Summarizer & 3-Part Exam Studio -->
-          <div id="panel-editor" class="tab-content">
+          <!-- MODULE 8A: Bilingual Khmer/English Proofreader & Content Polisher -->
+          <div id="panel-proofread" class="tab-content">
             <div class="card-hdr">
-              <h2>កែអក្ខរាវិរុទ្ធ &amp; ខ្លឹមសារ (ខ្មែរ/អង់គ្លេស), សង្ខេបរបាយការណ៍ &amp; វិញ្ញាសាប្រឡង ៣ ផ្នែក</h2>
-              <p>បញ្ជាក់ភស្តុតាងពាក្យខុស-ត្រូវតាមវចនានុក្រមជួនណាត/វេយ្យាករណ៍ • សង្ខេបរបាយការណ៍វែងៗគ្មានដែនកំណត់ • វិញ្ញាសាប្រឡងមានពហុចម្លើយ, អនុវត្តខ្លី/វែង និងករណីសិក្សា ៥ ជំហាន (៦ ចំណុចវិវាទ)!</p>
+              <h2>កែអក្ខរាវិរុទ្ធ &amp; សម្រួលខ្លឹមសារ (ខ្មែរ/អង់គ្លេស)</h2>
+              <p>ពិនិត្យពេញឯកសារគ្មានដែនកំណត់ • រកកំហុសពាក្យ ជើងអក្សរ ស្រៈ និងកែសម្រួលឃ្លាឆ្គង ព្រមទាំងបង្ហាញតារាងភស្តុតាងពាក្យខុស-ត្រូវ។</p>
             </div>
-            <form id="form-editor" class="stack">
+            <form id="form-proofread" class="stack">
               <div class="field">
-                <label for="ed-action">ជ្រើសរើសមុខងារ</label>
-                <select id="ed-action">
-                  <option value="proofread_polish">កែអក្ខរាវិរុទ្ធ &amp; សម្រួលខ្លឹមសារកុំឱ្យឆ្គងឃ្លា/អត្ថន័យ (+ តារាងបញ្ជាក់ភស្តុតាង)</option>
-                  <option value="summarize_doc">សង្ខេបរបាយការណ៍ &amp; ឯកសារវែងៗ (ខ្មែរ ឬអង់គ្លេស — គ្មានដែនកំណត់)</option>
-                  <option value="exam_from_lesson">ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែកពេញលេញ (ពហុចម្លើយ + អនុវត្តខ្លី/វែង + ករណីសិក្សា ៥ ជំហាន)</option>
-                  <option value="fix_broken_khmer">ជួសជុលអក្សរខ្មែរលោតដៃ-លោតជើង / Limon ភ្លាមៗ (0.1 វិនាទី)</option>
+                <label>បញ្ចូលឯកសារ Word (.docx) ឬ PDF (ស្រេចចិត្ត — ∞ គ្មានដែនកំណត់ទំព័រ)</label>
+                <div class="dropzone" id="drop-pr-file">
+                  <input type="file" id="pr-file" accept=".docx,.pdf,.txt" hidden />
+                  <div class="drop-text" id="pr-file-label">ចុច ឬអូសឯកសារ Word / PDF មកទីនេះ</div>
+                  <div class="drop-hint">ស្វែងរកកំហុសអក្ខរាវិរុទ្ធ និងកែសម្រួលខ្លឹមសារគ្រប់ទំព័រ</div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="pr-text">ឬបិទភ្ជាប់អត្ថបទខ្មែរ / អង់គ្លេសដែលចង់កែអក្ខរាវិរុទ្ធ</label>
+                <textarea id="pr-text" rows="5" placeholder="បិទភ្ជាប់អត្ថបទនៅទីនេះ..."></textarea>
+              </div>
+              <div class="field">
+                <label for="pr-mode">របៀបដំណើរការ</label>
+                <select id="pr-mode">
+                  <option value="proofread_polish" selected>កែអក្ខរាវិរុទ្ធ &amp; សម្រួលឃ្លាឆ្គងពេញលេញ (+ តារាងភស្តុតាង)</option>
+                  <option value="fix_broken_khmer">ជួសជុលអក្សរលោតដៃ-លោតជើង / Limon ភ្លាមៗ (0.1 វិនាទី)</option>
                 </select>
+              </div>
+              <details class="compact-optional">
+                <summary>⚙️ ការកំណត់បន្ថែម (ភាសា, កម្រិតភាសា, ពាក្យបញ្ជាបន្ថែម)</summary>
+                <div class="stack">
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="pr-lang">ភាសាលទ្ធផល</label>
+                      <select id="pr-lang">
+                        <option value="auto" selected>ស្វ័យប្រវត្តិតាមអត្ថបទដើម</option>
+                        <option value="km">ភាសាខ្មែរស្តង់ដារ (ជួនណាត)</option>
+                        <option value="en">ភាសាអង់គ្លេសស្តង់ដារ (Oxford)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="pr-tone">កម្រិតភាសា</label>
+                      <select id="pr-tone">
+                        <option value="formal_official">ផ្លូវការក្រសួង / នីតិសាស្ត្រ</option>
+                        <option value="academic">សិក្សាស្រាវជ្រាវ / សាកលវិទ្យាល័យ</option>
+                        <option value="concise_clear">ខ្លី ច្បាស់លាស់ ងាយយល់</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="pr-custom-prompt">ការណែនាំបន្ថែម (ស្រេចចិត្ត)</label>
+                    <input id="pr-custom-prompt" type="text" placeholder="ឧ. ពិនិត្យផ្តោតលើពាក្យបច្ចេកទេសនីតិសាស្ត្រ..." />
+                  </div>
+                </div>
+              </details>
+              <button type="submit" class="btn-primary btn-lg">កែអក្ខរាវិរុទ្ធ &amp; ទាញយក Word (.docx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 8B: Deep Unlimited Document / Law / Book / Audit Summarizer -->
+          <div id="panel-summarize" class="tab-content">
+            <div class="card-hdr">
+              <h2>សង្ខេបរបាយការណ៍ ច្បាប់ &amp; សៀវភៅ (ខ្មែរ/អង់គ្លេស)</h2>
+              <p>សង្ខេបឯកសារវែងៗគ្មានដែនកំណត់ទំព័រ តាមស្តង់ដារវិជ្ជាជីវៈ (ដកស្រង់ជំពូក មាត្រា តួលេខ KPI និងអនុសាសន៍)។</p>
+            </div>
+            <form id="form-summarize" class="stack">
+              <div class="field">
+                <label>បញ្ចូលឯកសារ Word (.docx) ឬ PDF (∞ គ្មានដែនកំណត់ទំព័រ)</label>
+                <div class="dropzone" id="drop-sum-file">
+                  <input type="file" id="sum-file" accept=".docx,.pdf,.txt" hidden />
+                  <div class="drop-text" id="sum-file-label">ចុច ឬអូសឯកសារ Word / PDF មកទីនេះ</div>
+                  <div class="drop-hint">សៀវភៅ ច្បាប់ លិខិតបទដ្ឋានគតិយុត្ត របាយការណ៍សវនកម្ម...</div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="sum-text">ឬបិទភ្ជាប់ខ្លឹមសារអត្ថបទដែលចង់សង្ខេប</label>
+                <textarea id="sum-text" rows="4" placeholder="បិទភ្ជាប់អត្ថបទនៅទីនេះ..."></textarea>
               </div>
               <div class="grid-2">
                 <div class="field">
-                  <label for="ed-lang">ភាសាលទ្ធផល</label>
-                  <select id="ed-lang">
-                    <option value="auto">ស្វ័យប្រវត្តិតាមអត្ថបទដើម (ខ្មែរ / អង់គ្លេស)</option>
-                    <option value="km">ភាសាខ្មែរស្តង់ដារផ្លូវការ (ជួនណាត)</option>
-                    <option value="en">ភាសាអង់គ្លេសស្តង់ដារ (Oxford / Academic)</option>
-                    <option value="both">ទាំងភាសាខ្មែរ និងភាសាអង់គ្លេស (សម្រាប់សង្ខេប)</option>
+                  <label for="sum-doc-category">ប្រភេទឯកសារ</label>
+                  <select id="sum-doc-category">
+                    <option value="auto" selected>ស្វ័យប្រវត្តិ (ស្គាល់ច្បាប់, សៀវភៅ, សវនកម្ម, របាយការណ៍)</option>
+                    <option value="law_statute">ច្បាប់ &amp; បទដ្ឋានគតិយុត្ត (ដកស្រង់មាត្រា)</option>
+                    <option value="book">សៀវភៅសិក្សា / ស្រាវជ្រាវ (តាមជំពូក)</option>
+                    <option value="audit_policy">របាយការណ៍សវនកម្ម / គោលនយោបាយ</option>
+                    <option value="report">របាយការណ៍ទូទៅ &amp; ឯកសារផ្លូវការ</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="ed-tone">កម្រិតភាសា</label>
-                  <select id="ed-tone">
-                    <option value="formal_official">ភាសាផ្លូវការក្រសួង / ស្ថាប័ន / នីតិសាស្ត្រ</option>
-                    <option value="academic">ភាសាសិក្សាស្រាវជ្រាវ / សាកលវិទ្យាល័យ</option>
-                    <option value="concise_clear">ខ្លី ច្បាស់លាស់ ងាយយល់</option>
+                  <label for="sum-lang">ភាសាលទ្ធផល</label>
+                  <select id="sum-lang">
+                    <option value="auto" selected>ស្វ័យប្រវត្តិតាមឯកសារដើម</option>
+                    <option value="km">ភាសាខ្មែរសុទ្ធ</option>
+                    <option value="en">ភាសាអង់គ្លេសសុទ្ធ</option>
+                    <option value="both">ទាំងភាសាខ្មែរ និងអង់គ្លេស</option>
                   </select>
                 </div>
               </div>
-
-              <div class="field">
-                <label>បញ្ចូលឯកសារ Word (.docx) ឬ PDF (.pdf) — ស្រេចចិត្ត (គ្មានដែនកំណត់ទំព័រ)</label>
-                <div class="dropzone" id="drop-ed-file">
-                  <input type="file" id="ed-file" accept=".docx,.pdf,.txt" hidden />
-                  <div class="drop-text" id="ed-file-label">ចុច ឬអូសឯកសារ Word / PDF មកទីនេះ (ស្រេចចិត្ត)</div>
-                  <div class="drop-hint">សង្ខេបរបាយការណ៍វែងៗ ឬចេញវិញ្ញាសាប្រឡងផ្ទាល់ពីសៀវភៅមេរៀន</div>
-                </div>
-              </div>
-
-              <div class="field">
-                <label for="ed-text">អត្ថបទមេរៀន / អត្ថបទដែលចង់កែអក្ខរាវិរុទ្ធ ជួសជុល ឬសង្ខេប</label>
-                <textarea id="ed-text" rows="5" placeholder="បិទភ្ជាប់អត្ថបទមេរៀន ឬអត្ថបទខ្មែរ/អង់គ្លេសនៅទីនេះ (ឬ Upload ឯកសារ Word/PDF ខាងលើ)..."></textarea>
-              </div>
-
-              <div class="field">
-                <label for="ed-custom-prompt">បញ្ជាបន្ថែមរបស់គ្រូ / Custom Prompt (ស្រេចចិត្ត — កម្មវិធីនឹងអនុវត្តតាម ១០០%)</label>
-                <textarea id="ed-custom-prompt" rows="2" placeholder="ឧ. ចេញ ១២ សំណួរពហុចម្លើយលំបាកខ្លាំង, ផ្នែកទី២ ប្រៀបធៀបមាត្រា ៤ និង ៨, ផ្នែកទី៣ ករណីសិក្សាពិតអំពីទ្រព្យធានា..."></textarea>
-              </div>
-
-              <div id="ed-summary-options" class="section-box hidden">
+              <details class="compact-optional">
+                <summary>⚙️ បញ្ជាបន្ថែមសម្រាប់ការសង្ខេប (ស្រេចចិត្ត)</summary>
                 <div class="field" style="margin-bottom:0;">
-                  <label for="ed-doc-category">ប្រភេទឯកសារដែលចង់សង្ខេប (សម្រាប់រៀបចំរចនាសម្ព័ន្ធសង្ខេបស្តង់ដារវិជ្ជាជីវៈខ្ពស់)</label>
-                  <select id="ed-doc-category">
-                    <option value="auto" selected>ស្វ័យប្រវត្តិ (ស្គាល់ច្បាប់, សៀវភៅ, សវនកម្ម, ឬរបាយការណ៍)</option>
-                    <option value="law_statute">ច្បាប់ និងលិខិតបទដ្ឋានគតិយុត្ត (ដកស្រង់ជំពូក មាត្រា សិទ្ធិ-កាតព្វកិច្ច ទោសប្បញ្ញត្តិ)</option>
-                    <option value="book">សៀវភៅសិក្សា / សៀវភៅស្រាវជ្រាវ (សង្ខេបតាមជំពូក ទ្រឹស្តី និងមេរៀនស្នូល)</option>
-                    <option value="audit_policy">របាយការណ៍សវនកម្ម / គោលនយោបាយ &amp; វិភាគទិន្នន័យ (តួលេខ KPI ហានិភ័យ អនុសាសន៍)</option>
-                    <option value="report">របាយការណ៍ទូទៅ និងឯកសារផ្លូវការ (សង្ខេបប្រតិបត្តិ ៤ ផ្នែក)</option>
-                  </select>
+                  <label for="sum-custom-prompt">ចំណុចដែលចង់ផ្តោតសំខាន់</label>
+                  <input id="sum-custom-prompt" type="text" placeholder="ឧ. សង្ខេបផ្តោតលើសិទ្ធិ កាតព្វកិច្ច និងហានិភ័យ..." />
+                </div>
+              </details>
+              <button type="submit" class="btn-primary btn-lg">សង្ខេបវិជ្ជាជីវៈ &amp; ទាញយក Word (.docx)</button>
+            </form>
+          </div>
+
+          <!-- MODULE 8C: Selective High-Rigor 3-Part University Exam Studio -->
+          <div id="panel-exam" class="tab-content">
+            <div class="card-hdr">
+              <h2>ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែក (កម្រិតវិភាគស៊ីជម្រៅស្តង់ដារខ្ពស់)</h2>
+              <p>ជ្រើសផ្នែកតាមចិត្ត (១ ដល់ ២០០ សំណួរ) គ្មានស្លាកកម្រិតស្រាល/មធ្យម រៀបចំកម្រិតស៊ីជម្រៅសុទ្ធ + កំណែចម្លើយពេញលេញជា Word (.docx)។</p>
+            </div>
+            <form id="form-exam" class="stack">
+              <div class="field">
+                <label>បញ្ចូលឯកសារមេរៀន Word (.docx) ឬ PDF (ស្រេចចិត្ត — ∞ គ្មានដែនកំណត់)</label>
+                <div class="dropzone" id="drop-ex-file">
+                  <input type="file" id="ex-file" accept=".docx,.pdf,.txt" hidden />
+                  <div class="drop-text" id="ex-file-label">ចុច ឬអូសឯកសារមេរៀន Word / PDF មកទីនេះ</div>
+                  <div class="drop-hint">ដកស្រង់មេរៀន មាត្រាច្បាប់ និងខ្លឹមសារពិតមកចេញវិញ្ញាសា</div>
                 </div>
               </div>
 
-              <div id="ed-exam-options" class="section-box hidden">
-                <label style="margin-bottom:8px;display:block;font-weight:700;color:#0f2342;">ជ្រើសរើសផ្នែកវិញ្ញាសា &amp; កំណត់ចំនួនសំណួរតាមចិត្តគ្រូ (គាំទ្រដល់ ១០០–២០០ សំណួរ → Export ជា Word .docx!)</label>
-                <div class="stack" style="gap:8px;margin-bottom:12px;">
-                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
-                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ed-part-mcq" checked /><span><strong>ផ្នែកទី ១៖</strong> សំណួរពហុចម្លើយ + ចម្លើយ</span></label>
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      <label for="ed-mcq-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនសំណួរ៖</label>
-                      <input id="ed-mcq-count" type="number" min="1" max="200" value="10" style="width:76px;padding:4px 8px;" />
-                    </div>
-                  </div>
-                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
-                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ed-part-applied" checked /><span><strong>ផ្នែកទី ២៖</strong> សំណួរអនុវត្ត + ចម្លើយ</span></label>
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      <label for="ed-applied-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនសំណួរ៖</label>
-                      <input id="ed-applied-count" type="number" min="1" max="60" value="4" style="width:76px;padding:4px 8px;" />
-                    </div>
-                  </div>
-                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
-                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ed-part-case" checked /><span><strong>ផ្នែកទី ៣៖</strong> ករណីសិក្សា ៥ ជំហាន + ចម្លើយ</span></label>
-                    <div style="display:flex;align-items:center;gap:6px;">
-                      <label for="ed-case-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនករណី៖</label>
-                      <input id="ed-case-count" type="number" min="1" max="15" value="1" style="width:76px;padding:4px 8px;" />
-                    </div>
-                  </div>
-                </div>
-                <div id="ed-exam-estimate" class="muted" style="font-size:0.79rem;margin-bottom:10px;padding:6px 10px;background:#eff6ff;border-radius:6px;color:#0f2342;">
-                  ប៉ាន់ស្មាន៖ ~១៥ សំណួរ/ករណី • ប្រមាណ ៤–៦ ទំព័រ A4 (វិញ្ញាសាសិស្ស + កំណែចម្លើយគ្រូក្នុង Word .docx តែមួយ)
-                </div>
+              <div class="field">
+                <label for="ex-text">ឬបិទភ្ជាប់អត្ថបទមេរៀន</label>
+                <textarea id="ex-text" rows="4" placeholder="បិទភ្ជាប់ខ្លឹមសារមេរៀននៅទីនេះ..."></textarea>
+              </div>
 
-                <div class="field" style="margin-bottom:10px;">
-                  <label for="ed-exam-difficulty">កម្រិតលំបាកនៃសំណួរពហុចម្លើយ (MCQ Difficulty)</label>
-                  <select id="ed-exam-difficulty">
-                    <option value="medium_very_hard" selected>កម្រិតមធ្យម + លំបាកខ្លាំងមែនទែន (Bloom's L3–L6 • ណែនាំ)</option>
-                    <option value="hard_only">កម្រិតលំបាកខ្លាំងសុទ្ធសាធ (ប្រឡងថ្នាក់ឧត្តម / ប្រកួតប្រជែង)</option>
-                    <option value="standard">កម្រិតស្តង់ដារសាកលវិទ្យាល័យ</option>
-                  </select>
+              <div class="section-box">
+                <label style="margin-bottom:8px;display:block;font-weight:700;color:#0f2342;">ជ្រើសរើសផ្នែកវិញ្ញាសា &amp; កំណត់ចំនួនសំណួរ</label>
+                <div class="stack" style="gap:8px;margin-bottom:10px;">
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ex-part-mcq" checked /><span><strong>ផ្នែកទី ១៖</strong> សំណួរពហុចម្លើយ + ចម្លើយ</span></label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <label for="ex-mcq-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនសំណួរ៖</label>
+                      <input id="ex-mcq-count" type="number" min="1" max="200" value="10" style="width:76px;padding:4px 8px;" />
+                    </div>
+                  </div>
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ex-part-applied" checked /><span><strong>ផ្នែកទី ២៖</strong> សំណួរអនុវត្ត (មេរៀន, ប្រៀបធៀប, វិភាគ, បកស្រាយ) + ចម្លើយ</span></label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <label for="ex-applied-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនសំណួរ៖</label>
+                      <input id="ex-applied-count" type="number" min="1" max="60" value="4" style="width:76px;padding:4px 8px;" />
+                    </div>
+                  </div>
+                  <div class="row-between" style="gap:10px;flex-wrap:wrap;padding:6px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
+                    <label class="toggle" style="margin:0;"><input type="checkbox" id="ex-part-case" checked /><span><strong>ផ្នែកទី ៣៖</strong> ករណីសិក្សា ៥ ជំហាន (៦ ចំណុចវិវាទ) + ចម្លើយ</span></label>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <label for="ex-case-count" style="margin:0;font-size:0.82rem;color:#475569;">ចំនួនករណី៖</label>
+                      <input id="ex-case-count" type="number" min="1" max="15" value="1" style="width:76px;padding:4px 8px;" />
+                    </div>
+                  </div>
                 </div>
-                <label style="margin-bottom:6px;display:block;">ប្រភេទសំណួរអនុវត្តផ្នែកទី ២ (ជ្រើសរើសបានទាំង ៤ ប្រភេទ)</label>
-                <div class="toggle-grid">
-                  <label class="toggle"><input type="checkbox" id="ed-app-lesson" checked /><span>សំណួរបែបមេរៀន</span></label>
-                  <label class="toggle"><input type="checkbox" id="ed-app-compare" checked /><span>សំណួរប្រៀបធៀប</span></label>
-                  <label class="toggle"><input type="checkbox" id="ed-app-analyze" checked /><span>សំណួរវិភាគស៊ីជម្រៅ</span></label>
-                  <label class="toggle"><input type="checkbox" id="ed-app-explain" checked /><span>សំណួរបកស្រាយពន្យល់</span></label>
+                <div id="ex-exam-estimate" class="muted" style="font-size:0.79rem;padding:6px 10px;background:#eff6ff;border-radius:6px;color:#0f2342;">
+                  ប៉ាន់ស្មាន៖ ~១៥ សំណួរ/ករណី • ប្រមាណ ៤–៦ ទំព័រ A4 (វិញ្ញាសាសិស្ស + កំណែចម្លើយគ្រូក្នុង Word .docx)
                 </div>
               </div>
 
-              <button type="submit" class="btn-primary btn-lg">ដំណើរការភ្លាម (ចម្លងប្រើ &amp; ទាញយក Word .docx)</button>
+              <div class="field">
+                <label for="ex-custom-prompt">បញ្ជាបន្ថែមរបស់គ្រូ / Custom Prompt (ស្រេចចិត្ត)</label>
+                <textarea id="ex-custom-prompt" rows="2" placeholder="ឧ. ផ្តោតលើមាត្រា ៤ ដល់ ១២, ករណីសិក្សាពិតអំពីវិវាទកិច្ចសន្យា..."></textarea>
+              </div>
+
+              <details class="compact-optional">
+                <summary>⚙️ ប្រភេទសំណួរអនុវត្ត &amp; ភាសាវិញ្ញាសា</summary>
+                <div class="stack">
+                  <div class="toggle-grid">
+                    <label class="toggle"><input type="checkbox" id="ex-app-lesson" checked /><span>សំណួរបែបមេរៀន</span></label>
+                    <label class="toggle"><input type="checkbox" id="ex-app-compare" checked /><span>សំណួរប្រៀបធៀប</span></label>
+                    <label class="toggle"><input type="checkbox" id="ex-app-analyze" checked /><span>សំណួរវិភាគស៊ីជម្រៅ</span></label>
+                    <label class="toggle"><input type="checkbox" id="ex-app-explain" checked /><span>សំណួរបកស្រាយពន្យល់</span></label>
+                  </div>
+                  <div class="field" style="margin-bottom:0;">
+                    <label for="ex-lang">ភាសាវិញ្ញាសា</label>
+                    <select id="ex-lang">
+                      <option value="km" selected>ភាសាខ្មែរសុទ្ធ (ស្តង់ដារសាកលវិទ្យាល័យ)</option>
+                      <option value="en">ភាសាអង់គ្លេស (Academic English)</option>
+                    </select>
+                  </div>
+                </div>
+              </details>
+
+              <button type="submit" class="btn-primary btn-lg">បង្កើតវិញ្ញាសាប្រឡង &amp; ទាញយក Word (.docx)</button>
             </form>
           </div>
         </section>
@@ -688,7 +775,7 @@
           </div>
 
           <div id="empty-preview" class="empty-preview">
-            <div class="empty-badge">Khmer AI Studio v12.0 PRO MAX • ∞ គ្មានដែនកំណត់</div>
+            <div class="empty-badge">Khmer AI Studio v12.1 PRO MAX • ∞ គ្មានដែនកំណត់</div>
             <h4>ត្រៀមរួចរាល់សម្រាប់ការប្រើប្រាស់ផ្លូវការ ២៤/៧</h4>
             <ul class="feature-checklist">
               <li>• <strong>ស្លាយបង្រៀន &amp; បទបង្ហាញ AI៖</strong> Auto-AI ស្វ័យប្រវត្តិ • 80 Themes ទំនើប ២០២៦, 520+ តុក្កតា-សត្វ-វត្ថុ Animation, 54 Animations &amp; ដ្យាក្រាម 15 ប្រភេទ</li>
@@ -799,6 +886,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=12.0"></script>
+  <script src="/static/app.js?v=12.1"></script>
 </body>
 </html>

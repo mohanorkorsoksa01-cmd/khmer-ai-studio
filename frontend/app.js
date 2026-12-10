@@ -1,5 +1,5 @@
 /**
- * Khmer AI Studio v12.0 PRO MAX — Auto-AI Executive Controller
+ * Khmer AI Studio v12.1 PRO MAX — 9-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៨០ Themes + ៥២០ Visuals)",
@@ -8,7 +8,9 @@ const TAB_TITLES = {
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
   cv: "បង្កើត CV & Cover Letter ស្តង់ដារ Canva / អន្តរជាតិ (៤២ គំរូ)",
   email: "សរសេរ E-mail ការទូត-ផ្លូវការ & បកប្រែ E-mail",
-  editor: "កែអក្ខរាវិរុទ្ធ សង្ខេបឯកសារ & ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែក",
+  proofread: "កែអក្ខរាវិរុទ្ធ & សម្រួលខ្លឹមសារ (ខ្មែរ/អង់គ្លេស)",
+  summarize: "សង្ខេបរបាយការណ៍ ច្បាប់ & សៀវភៅ (គ្មានដែនកំណត់)",
+  exam: "ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែក (កម្រិតវិភាគស៊ីជម្រៅស្តង់ដារខ្ពស់)",
 };
 
 const state = {
@@ -230,7 +232,9 @@ function bindDropzones() {
   setupDropzone("drop-pdf2docx", "pdf2docx-file", "pdf2docx-label");
   setupDropzone("drop-pdfen2docx", "pdfen2docx-file", "pdfen2docx-label");
   setupDropzone("drop-pdf2pptx", "pdf2pptx-file", "pdf2pptx-label");
-  setupDropzone("drop-ed-file", "ed-file", "ed-file-label");
+  setupDropzone("drop-pr-file", "pr-file", "pr-file-label");
+  setupDropzone("drop-sum-file", "sum-file", "sum-file-label");
+  setupDropzone("drop-ex-file", "ex-file", "ex-file-label");
 
   // Compact CV photo chip (filename only — NO oversized image preview!)
   $("btn-pick-cv-photo").addEventListener("click", () => $("cv-photo").click());
@@ -719,74 +723,32 @@ function bindForms() {
     }
   });
 
-  // Toggle Module 8 summary & exam options panels + live page/speed estimate!
+  // Live exam page/speed estimate for Dedicated Exam Studio!
   const updateExamEstimate = () => {
-    const useMcq = $("ed-part-mcq").checked;
-    const useApp = $("ed-part-applied").checked;
-    const useCase = $("ed-part-case").checked;
-    const nMcq = useMcq ? Math.max(1, Math.min(200, parseInt($("ed-mcq-count").value || "10", 10))) : 0;
-    const nApp = useApp ? Math.max(1, Math.min(60, parseInt($("ed-applied-count").value || "4", 10))) : 0;
-    const nCase = useCase ? Math.max(1, Math.min(15, parseInt($("ed-case-count").value || "1", 10))) : 0;
-    $("ed-mcq-count").disabled = !useMcq;
-    $("ed-applied-count").disabled = !useApp;
-    $("ed-case-count").disabled = !useCase;
+    const useMcq = $("ex-part-mcq").checked;
+    const useApp = $("ex-part-applied").checked;
+    const useCase = $("ex-part-case").checked;
+    const nMcq = useMcq ? Math.max(1, Math.min(200, parseInt($("ex-mcq-count").value || "10", 10))) : 0;
+    const nApp = useApp ? Math.max(1, Math.min(60, parseInt($("ex-applied-count").value || "4", 10))) : 0;
+    const nCase = useCase ? Math.max(1, Math.min(15, parseInt($("ex-case-count").value || "1", 10))) : 0;
+    $("ex-mcq-count").disabled = !useMcq;
+    $("ex-applied-count").disabled = !useApp;
+    $("ex-case-count").disabled = !useCase;
     const total = nMcq + nApp + nCase;
     const estPages = Math.max(1, Math.round(nMcq * 0.22 + nApp * 0.75 + nCase * 2.2));
-    $("ed-exam-estimate").textContent =
+    $("ex-exam-estimate").textContent =
       total === 0
         ? "សូមធីកជ្រើសរើសយ៉ាងហោចណាស់ ១ ផ្នែក!"
         : `ប៉ាន់ស្មាន៖ សរុប ${total} សំណួរ/ករណី • ប្រមាណ ${estPages}–${estPages + 3} ទំព័រ A4 (វិញ្ញាសា + កំណែចម្លើយពេញលេញ Export ជា Word .docx)`;
   };
-  ["ed-part-mcq", "ed-part-applied", "ed-part-case", "ed-mcq-count", "ed-applied-count", "ed-case-count"].forEach((id) => {
+  ["ex-part-mcq", "ex-part-applied", "ex-part-case", "ex-mcq-count", "ex-applied-count", "ex-case-count"].forEach((id) => {
     $(id).addEventListener("change", updateExamEstimate);
     $(id).addEventListener("input", updateExamEstimate);
   });
   updateExamEstimate();
 
-  const toggleEditorOpts = () => {
-    const act = $("ed-action").value;
-    $("ed-summary-options").classList.toggle("hidden", act !== "summarize_doc");
-    $("ed-exam-options").classList.toggle("hidden", act !== "exam_from_lesson");
-  };
-  $("ed-action").addEventListener("change", toggleEditorOpts);
-  toggleEditorOpts();
-
-  // Module 8: Evidence-Backed Bilingual Proofreader, Deep Summarizer & Modular Selective Exam Studio
-  $("form-editor").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const act = $("ed-action").value;
-    const fd = new FormData();
-    fd.append("action", act);
-    fd.append("tone", $("ed-tone").value);
-    fd.append("target_language", $("ed-lang").value);
-    fd.append("input_text", $("ed-text").value.trim());
-    fd.append("custom_prompt", $("ed-custom-prompt").value.trim());
-    fd.append("doc_category", $("ed-doc-category").value);
-    fd.append("exam_difficulty", $("ed-exam-difficulty").value);
-
-    const examParts = [];
-    if ($("ed-part-mcq").checked) examParts.push("mcq");
-    if ($("ed-part-applied").checked) examParts.push("applied");
-    if ($("ed-part-case").checked) examParts.push("case_study");
-    if (act === "exam_from_lesson" && examParts.length === 0) {
-      return alert("សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ ផ្នែកនៃវិញ្ញាសា (ពហុចម្លើយ, អនុវត្ត, ឬករណីសិក្សា)!");
-    }
-    fd.append("exam_parts", examParts.join(",") || "mcq,applied,case_study");
-    fd.append("mcq_count", String(Math.max(1, Math.min(200, parseInt($("ed-mcq-count").value || "10", 10)))));
-    fd.append("applied_count", String(Math.max(1, Math.min(60, parseInt($("ed-applied-count").value || "4", 10)))));
-    fd.append("case_study_count", String(Math.max(1, Math.min(15, parseInt($("ed-case-count").value || "1", 10)))));
-
-    const appTypes = [];
-    if ($("ed-app-lesson").checked) appTypes.push("lesson");
-    if ($("ed-app-compare").checked) appTypes.push("compare");
-    if ($("ed-app-analyze").checked) appTypes.push("analyze");
-    if ($("ed-app-explain").checked) appTypes.push("explain");
-    fd.append("applied_types", appTypes.join(",") || "lesson,compare,analyze,explain");
-    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
-    const f = $("ed-file").files[0];
-    if (f) fd.append("file", f);
-
-    setLoading(true, "កំពុងផ្ទៀងផ្ទាត់អក្ខរាវិរុទ្ធ សង្ខេបវិជ្ជាជីវៈ ឬបង្កើតវិញ្ញាសាប្រឡង...");
+  async function submitEditorAction(fd, loadingMsg) {
+    setLoading(true, loadingMsg);
     try {
       const resp = await apiFetch("/api/editor/run", { method: "POST", body: fd });
       const data = await safeJson(resp);
@@ -796,6 +758,74 @@ function bindForms() {
       setLoading(false);
       alert(err.message);
     }
+  }
+
+  // Module 8A: Proofreader & Broken Khmer Repair
+  $("form-proofread").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const txt = $("pr-text").value.trim();
+    const f = $("pr-file").files[0];
+    if (!txt && !f) return alert("សូមបិទភ្ជាប់អត្ថបទ ឬបញ្ចូលឯកសារ Word/PDF ជាមុនសិន!");
+    const fd = new FormData();
+    fd.append("action", $("pr-mode").value);
+    fd.append("input_text", txt);
+    fd.append("target_language", $("pr-lang").value);
+    fd.append("tone", $("pr-tone").value);
+    fd.append("custom_prompt", $("pr-custom-prompt").value.trim());
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+    if (f) fd.append("file", f);
+    await submitEditorAction(fd, "កំពុងត្រួតពិនិត្យអក្ខរាវិរុទ្ធ និងសម្រួលខ្លឹមសារគ្រប់ទំព័រ...");
+  });
+
+  // Module 8B: Deep Unlimited Document / Law / Book Summarizer
+  $("form-summarize").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const txt = $("sum-text").value.trim();
+    const f = $("sum-file").files[0];
+    if (!txt && !f) return alert("សូមបិទភ្ជាប់អត្ថបទ ឬបញ្ចូលឯកសារ Word/PDF ជាមុនសិន!");
+    const fd = new FormData();
+    fd.append("action", "summarize_doc");
+    fd.append("input_text", txt);
+    fd.append("doc_category", $("sum-doc-category").value);
+    fd.append("target_language", $("sum-lang").value);
+    fd.append("custom_prompt", $("sum-custom-prompt").value.trim());
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+    if (f) fd.append("file", f);
+    await submitEditorAction(fd, "កំពុងវិភាគ និងសង្ខេបឯកសារវិជ្ជាជីវៈពេញលេញ...");
+  });
+
+  // Module 8C: Selective High-Rigor 3-Part Exam Studio
+  $("form-exam").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const txt = $("ex-text").value.trim();
+    const f = $("ex-file").files[0];
+    if (!txt && !f) return alert("សូមបិទភ្ជាប់អត្ថបទមេរៀន ឬបញ្ចូលឯកសារ Word/PDF ជាមុនសិន!");
+    const examParts = [];
+    if ($("ex-part-mcq").checked) examParts.push("mcq");
+    if ($("ex-part-applied").checked) examParts.push("applied");
+    if ($("ex-part-case").checked) examParts.push("case_study");
+    if (examParts.length === 0) {
+      return alert("សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ ផ្នែកនៃវិញ្ញាសា (ពហុចម្លើយ, អនុវត្ត, ឬករណីសិក្សា)!");
+    }
+    const fd = new FormData();
+    fd.append("action", "exam_from_lesson");
+    fd.append("input_text", txt);
+    fd.append("target_language", $("ex-lang").value);
+    fd.append("custom_prompt", $("ex-custom-prompt").value.trim());
+    fd.append("exam_difficulty", "hard_only");
+    fd.append("exam_parts", examParts.join(","));
+    fd.append("mcq_count", String(Math.max(1, Math.min(200, parseInt($("ex-mcq-count").value || "10", 10)))));
+    fd.append("applied_count", String(Math.max(1, Math.min(60, parseInt($("ex-applied-count").value || "4", 10)))));
+    fd.append("case_study_count", String(Math.max(1, Math.min(15, parseInt($("ex-case-count").value || "1", 10)))));
+    const appTypes = [];
+    if ($("ex-app-lesson").checked) appTypes.push("lesson");
+    if ($("ex-app-compare").checked) appTypes.push("compare");
+    if ($("ex-app-analyze").checked) appTypes.push("analyze");
+    if ($("ex-app-explain").checked) appTypes.push("explain");
+    fd.append("applied_types", appTypes.join(",") || "lesson,compare,analyze,explain");
+    fd.append("ai_config_json", JSON.stringify(state.aiConfig));
+    if (f) fd.append("file", f);
+    await submitEditorAction(fd, "កំពុងរៀបចំវិញ្ញាសាប្រឡងកម្រិតវិភាគស៊ីជម្រៅ + កំណែចម្លើយ Word (.docx)...");
   });
 }
 
@@ -947,6 +977,11 @@ function showEditorResult(data) {
       </div>
     `;
     box.appendChild(corrCard);
+  } else if (data.action === "proofread_polish") {
+    const infoCard = document.createElement("div");
+    infoCard.className = "speaker-note";
+    infoCard.textContent = `បានត្រួតពិនិត្យអក្ខរាវិរុទ្ធ និងខ្លឹមសារចំនួន ${(data.checked_chars || 0).toLocaleString()} តួអក្សរពេញលេញ — មិនរកឃើញកំហុសដែលត្រូវកែបន្ថែមទេ (សូមពិនិត្យចំណុចគន្លឹះខាងក្រោមសម្រាប់ព័ត៌មាន AI)។`;
+    box.appendChild(infoCard);
   }
 
   // Separate Teacher Answer Key Card for 3-Part Exam Generator!
