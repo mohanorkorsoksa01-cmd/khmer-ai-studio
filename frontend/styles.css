@@ -520,7 +520,7 @@ textarea { resize: vertical; }
 .slide-stage.cover .stage-title { color: #ffffff; font-size: 1.38rem; }
 .stage-sub { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px; }
 .slide-stage.cover .stage-sub { color: #cbd5e1; }
-.stage-bullets { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.83rem; }
+.stage-bullets { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.90rem; }
 .stage-bullets li {
   background: #f8fafc; border-left: 3px solid var(--gold);
   padding: 6px 10px; border-radius: 6px;
@@ -528,9 +528,9 @@ textarea { resize: vertical; }
 .stage-workflow { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin-top: 6px; }
 .wf-step {
   background: #f8fafc; border: 1px solid var(--border); border-top: 3.5px solid var(--navy);
-  border-radius: 8px; padding: 8px; text-align: center; font-size: 0.75rem;
+  border-radius: 8px; padding: 8px; text-align: center; font-size: 0.82rem;
 }
-.wf-step strong { display: block; font-family: var(--font-heading); color: var(--navy); font-weight: normal; margin-bottom: 3px; font-size: 0.78rem; }
+.wf-step strong { display: block; font-family: var(--font-heading); color: var(--navy); font-weight: normal; margin-bottom: 3px; font-size: 0.85rem; }
 .stage-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; margin-top: 6px; }
 .stage-table th { background: var(--navy); color: #ffffff; padding: 6px; font-family: var(--font-heading); font-weight: normal; }
 .stage-table td { border: 1px solid var(--border); padding: 5px 6px; background: #ffffff; }

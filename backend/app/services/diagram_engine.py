@@ -145,14 +145,14 @@ def draw_workflow_diagram(
         title_box.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             title_box.text_frame,
-            truncate_khmer_clean(step.title, 44),
+            truncate_khmer_clean(step.title, 58),
             is_heading=True,
-            size_pt=14.5 if n <= 4 else 12.5,
+            size_pt=16.5 if n <= 4 else 14.5,
             color_rgb=step_color if not theme.is_dark else theme.text_dark,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.22,
+            line_spacing=1.20,
             auto_fit_box_in=(card_w - 0.24, 0.84),
-            min_size_pt=10.5,
+            min_size_pt=12.5,
         )
 
         # Divider line
@@ -172,14 +172,14 @@ def draw_workflow_diagram(
         )
         set_pptx_text(
             desc_box.text_frame,
-            truncate_khmer_clean(step.description, 210 if n <= 4 else 155),
+            truncate_khmer_clean(step.description, 300 if n <= 4 else 240),
             is_heading=False,
-            size_pt=13.5 if n <= 4 else 11.5,
+            size_pt=16.0 if n <= 4 else 14.0,
             color_rgb=theme.text_muted if not theme.is_dark else theme.text_dark,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.30,
+            line_spacing=1.28,
             auto_fit_box_in=(card_w - 0.28, desc_h),
-            min_size_pt=9.5,
+            min_size_pt=12.0,
         )
 
         # Connector arrow to next card
@@ -249,18 +249,18 @@ def draw_flowchart_diagram(
 
         pad_w = node_w * (0.62 if node.node_type == "decision" else 0.86)
         pad_h = node_h * (0.62 if node.node_type == "decision" else 0.82)
-        max_lbl = 38 if node.node_type == "decision" else 68
+        max_lbl = 52 if node.node_type == "decision" else 92
         set_pptx_text(
             shape.text_frame,
             truncate_khmer_clean(node.label, max_lbl),
             is_heading=(node.node_type in ("start", "end")),
-            size_pt=14.0 if n <= 5 else 12.0,
+            size_pt=15.5 if n <= 5 else 13.5,
             bold=(node.node_type == "decision"),
             color_rgb=txt_col,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.22,
+            line_spacing=1.20,
             auto_fit_box_in=(pad_w, pad_h),
-            min_size_pt=9.5,
+            min_size_pt=12.0,
         )
 
         # Draw connector to next sequential node
@@ -323,12 +323,12 @@ def draw_cycle_diagram(
         hub.text_frame,
         center_title,
         is_heading=True,
-        size_pt=13,
+        size_pt=15.5,
         color_rgb=theme.text_on_primary,
         alignment=PP_ALIGN.CENTER,
-        line_spacing=1.28,
-        auto_fit_box_in=(hub_d - 0.35, hub_d - 0.35),
-        min_size_pt=9.5,
+        line_spacing=1.22,
+        auto_fit_box_in=(hub_d - 0.30, hub_d - 0.30),
+        min_size_pt=12.5,
     )
 
     card_w, card_h = 2.95, 1.32
@@ -347,23 +347,23 @@ def draw_cycle_diagram(
         b = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(nx - 0.16), Inches(ny - 0.16), Inches(0.42), Inches(0.42))
         _style_card(b, col)
         b.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-        set_pptx_text(b.text_frame, str(idx + 1), is_heading=True, size_pt=11, color_rgb=(255, 255, 255), alignment=PP_ALIGN.CENTER, line_spacing=1.0)
+        set_pptx_text(b.text_frame, str(idx + 1), is_heading=True, size_pt=12.5, color_rgb=(255, 255, 255), alignment=PP_ALIGN.CENTER, line_spacing=1.0)
 
         # Title + desc inside node
         tb = slide.shapes.add_textbox(Inches(nx + 0.18), Inches(ny + 0.08), Inches(card_w - 0.28), Inches(card_h - 0.14))
-        t_clean = truncate_khmer_clean(step.title, 34)
-        d_clean = truncate_khmer_clean(step.description, 115) if step.description else ""
+        t_clean = truncate_khmer_clean(step.title, 48)
+        d_clean = truncate_khmer_clean(step.description, 190) if step.description else ""
         text = f"{t_clean}\n{d_clean}" if d_clean else t_clean
         set_pptx_text(
             tb.text_frame,
             text,
             is_heading=False,
-            size_pt=10.5,
+            size_pt=13.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.LEFT,
-            line_spacing=1.24,
-            auto_fit_box_in=(card_w - 0.28, card_h - 0.16),
-            min_size_pt=8.5,
+            line_spacing=1.22,
+            auto_fit_box_in=(card_w - 0.28, card_h - 0.14),
+            min_size_pt=11.5,
         )
 
 
@@ -390,13 +390,13 @@ def draw_hierarchy_diagram(
     root.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
     set_pptx_text(
         root.text_frame,
-        truncate_khmer_clean(root_title, 48),
+        truncate_khmer_clean(root_title, 62),
         is_heading=True,
-        size_pt=14.5,
+        size_pt=17.0,
         color_rgb=theme.text_on_primary,
         alignment=PP_ALIGN.CENTER,
         auto_fit_box_in=(root_w - 0.24, root_h - 0.14),
-        min_size_pt=10.5,
+        min_size_pt=13.5,
     )
 
     # Vertical stem down from root
@@ -434,13 +434,13 @@ def draw_hierarchy_diagram(
         hdr.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             hdr.text_frame,
-            truncate_khmer_clean(child.title, 40),
+            truncate_khmer_clean(child.title, 54),
             is_heading=True,
-            size_pt=12.5 if n <= 3 else 11.5,
+            size_pt=15.5 if n <= 3 else 14.0,
             color_rgb=(255, 255, 255),
             alignment=PP_ALIGN.CENTER,
             auto_fit_box_in=(card_w - 0.20, 0.64),
-            min_size_pt=9.5,
+            min_size_pt=12.0,
         )
 
         # Child body card
@@ -449,14 +449,14 @@ def draw_hierarchy_diagram(
         tb = slide.shapes.add_textbox(Inches(x + 0.14), Inches(child_y + 0.90), Inches(card_w - 0.28), Inches(card_h - 1.00))
         set_pptx_text(
             tb.text_frame,
-            truncate_khmer_clean(child.description, 210),
+            truncate_khmer_clean(child.description, 300),
             is_heading=False,
-            size_pt=12.5 if n <= 3 else 11.0,
+            size_pt=15.0 if n <= 3 else 13.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.LEFT,
-            line_spacing=1.30,
+            line_spacing=1.28,
             auto_fit_box_in=(card_w - 0.28, card_h - 1.00),
-            min_size_pt=9.0,
+            min_size_pt=12.0,
         )
 
 
@@ -511,26 +511,26 @@ def draw_timeline_diagram(
         t_box = slide.shapes.add_textbox(Inches(card_x + 0.12), Inches(card_y + 0.08), Inches(card_w - 0.24), Inches(0.50))
         set_pptx_text(
             t_box.text_frame,
-            truncate_khmer_clean(step.title, 36),
+            truncate_khmer_clean(step.title, 48),
             is_heading=True,
-            size_pt=11.5,
+            size_pt=14.5,
             color_rgb=col if not theme.is_dark else theme.text_dark,
             alignment=PP_ALIGN.CENTER,
             auto_fit_box_in=(card_w - 0.24, 0.48),
-            min_size_pt=9.0,
+            min_size_pt=12.0,
         )
 
         d_box = slide.shapes.add_textbox(Inches(card_x + 0.12), Inches(card_y + 0.62), Inches(card_w - 0.24), Inches(card_h - 0.72))
         set_pptx_text(
             d_box.text_frame,
-            truncate_khmer_clean(step.description, 95),
+            truncate_khmer_clean(step.description, 185),
             is_heading=False,
-            size_pt=10.5,
+            size_pt=13.5,
             color_rgb=theme.text_muted if not theme.is_dark else theme.text_dark,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.24,
+            line_spacing=1.22,
             auto_fit_box_in=(card_w - 0.24, card_h - 0.72),
-            min_size_pt=8.5,
+            min_size_pt=11.5,
         )
 
 
@@ -566,17 +566,16 @@ def draw_comparison_cards(
         hdr.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             hdr.text_frame,
-            truncate_khmer_clean(col_data.title, 48),
+            truncate_khmer_clean(col_data.title, 58),
             is_heading=True,
-            size_pt=14.5 if n == 2 else 12.5,
+            size_pt=17.0 if n == 2 else 15.0,
             color_rgb=(255, 255, 255),
             alignment=PP_ALIGN.CENTER,
             auto_fit_box_in=(card_w - 0.30, 0.68),
-            min_size_pt=10.5,
+            min_size_pt=13.0,
         )
 
-        # Concise bounded bullet points (max 4 bullets, each cleanly trimmed <= 145 chars)
-        clean_pts = [truncate_khmer_clean(pt, 240 if n == 2 else 175) for pt in col_data.points[:4] if pt and pt.strip()]
+        clean_pts = [truncate_khmer_clean(pt, 320 if n == 2 else 250) for pt in col_data.points[:4] if pt and pt.strip()]
         pts_text = "\n".join(f"•  {pt}" for pt in clean_pts)
         body_h = height_in - 1.06
         body = slide.shapes.add_textbox(Inches(x + 0.24), Inches(top_in + 0.90), Inches(card_w - 0.48), Inches(body_h))
@@ -584,12 +583,12 @@ def draw_comparison_cards(
             body.text_frame,
             pts_text,
             is_heading=False,
-            size_pt=14.0 if n == 2 else 12.5,
+            size_pt=16.5 if n == 2 else 15.0,
             color_rgb=theme.text_dark,
-            line_spacing=1.32,
+            line_spacing=1.30,
             space_after_pt=6,
             auto_fit_box_in=(card_w - 0.48, body_h),
-            min_size_pt=9.5,
+            min_size_pt=13.0,
         )
 
 
@@ -635,12 +634,12 @@ def draw_styled_table(
                 cell.text_frame,
                 val,
                 is_heading=True,
-                size_pt=14.0,
+                size_pt=16.0,
                 color_rgb=theme.text_on_primary,
                 alignment=PP_ALIGN.CENTER,
                 line_spacing=1.20,
                 auto_fit_box_in=(max(col_w_in - 0.16, 0.5), max(row_h_in - 0.10, 0.4)),
-                min_size_pt=10.0,
+                min_size_pt=12.5,
             )
         row_idx = 1
 
@@ -656,14 +655,14 @@ def draw_styled_table(
             col_w_in = table.columns[c].width / 914400.0
             set_pptx_text(
                 cell.text_frame,
-                truncate_khmer_clean(val, 240),
+                truncate_khmer_clean(val, 320),
                 is_heading=False,
-                size_pt=13.0,
+                size_pt=15.0,
                 color_rgb=theme.text_dark,
                 alignment=PP_ALIGN.CENTER if (c == 0 and len(val) <= 6) else PP_ALIGN.LEFT,
-                line_spacing=1.28,
+                line_spacing=1.24,
                 auto_fit_box_in=(max(col_w_in - 0.16, 0.5), max(row_h_in - 0.10, 0.45)),
-                min_size_pt=9.5,
+                min_size_pt=12.0,
             )
         row_idx += 1
 
@@ -746,7 +745,7 @@ def draw_layered_callout_cards(
     Draws crisp stacked white bordered cards backed by offset colored shadow layers
     (authentic Cambodian institutional report aesthetic, ultra-readable for Khmer prose).
     """
-    items = [truncate_khmer_clean(b, 280) for b in bullets if b and b.strip()][:4]
+    items = [truncate_khmer_clean(b, 380) for b in bullets if b and b.strip()][:4]
     if not items:
         return
 
@@ -811,11 +810,11 @@ def draw_layered_callout_cards(
             tb.text_frame,
             text,
             is_heading=False,
-            size_pt=16.5 if n <= 3 else 14.5,
+            size_pt=19.0 if n <= 3 else 17.0,
             color_rgb=theme.text_dark,
-            line_spacing=1.30,
-            auto_fit_box_in=(10.82, card_h - 0.16),
-            min_size_pt=10.5,
+            line_spacing=1.26,
+            auto_fit_box_in=(10.82, card_h - 0.14),
+            min_size_pt=14.0,
         )
 
 
@@ -835,7 +834,7 @@ def draw_kpi_khmer_cards(
     """
     from pptx.enum.dml import MSO_LINE_DASH_STYLE
 
-    items = [truncate_khmer_clean(b, 165) for b in bullets if b and b.strip()][:4]
+    items = [truncate_khmer_clean(b, 260) for b in bullets if b and b.strip()][:4]
     if not items:
         return
     n = len(items)
@@ -875,12 +874,12 @@ def draw_kpi_khmer_cards(
             tb.text_frame,
             text,
             is_heading=False,
-            size_pt=15.0 if n <= 4 else 13.5,
+            size_pt=17.5 if n <= 4 else 15.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.32,
-            auto_fit_box_in=(cw - 0.28, height_in - 1.05),
-            min_size_pt=10.5,
+            line_spacing=1.28,
+            auto_fit_box_in=(cw - 0.28, height_in - 1.00),
+            min_size_pt=13.0,
         )
 
         # Bottom circular Khmer letter badge (`ក ខ គ ឃ ង`)
@@ -997,14 +996,14 @@ def draw_milestone_roadmap(
         t_box = slide.shapes.add_textbox(Inches(card_x + 0.12), Inches(card_y + 0.08), Inches(card_w - 0.24), Inches(0.42))
         set_pptx_text(
             t_box.text_frame,
-            truncate_khmer_clean(step.title, 36),
+            truncate_khmer_clean(step.title, 48),
             is_heading=True,
-            size_pt=12.5,
+            size_pt=14.5,
             color_rgb=col if not theme.is_dark else theme.text_dark,
             alignment=PP_ALIGN.CENTER,
             line_spacing=1.15,
             auto_fit_box_in=(card_w - 0.24, 0.40),
-            min_size_pt=10.0,
+            min_size_pt=12.0,
         )
 
         d_box = slide.shapes.add_textbox(
@@ -1015,14 +1014,14 @@ def draw_milestone_roadmap(
         )
         set_pptx_text(
             d_box.text_frame,
-            truncate_khmer_clean(step.description, 160),
+            truncate_khmer_clean(step.description, 240),
             is_heading=False,
-            size_pt=11.5,
+            size_pt=14.0,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.24,
+            line_spacing=1.22,
             auto_fit_box_in=(card_w - 0.24, card_h - 0.60),
-            min_size_pt=9.0,
+            min_size_pt=11.5,
         )
 
 
@@ -1060,14 +1059,14 @@ def draw_pyramid_diagram(
         shp.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             shp.text_frame,
-            f"{kh_nums[idx % 5]}. {truncate_khmer_clean(step.title, 26)}",
+            f"{kh_nums[idx % 5]}. {truncate_khmer_clean(step.title, 36)}",
             is_heading=True,
-            size_pt=12.5,
+            size_pt=14.5,
             color_rgb=(255, 255, 255),
             alignment=PP_ALIGN.CENTER,
             line_spacing=1.12,
             auto_fit_box_in=(max(1.2, tw - 0.35), tier_h - 0.08),
-            min_size_pt=9.5,
+            min_size_pt=11.5,
         )
 
         # Connector line + right explanation card
@@ -1084,14 +1083,14 @@ def draw_pyramid_diagram(
         rbox.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             rbox.text_frame,
-            truncate_khmer_clean(f"{step.title} — {step.description}" if step.description else step.title, 145),
+            truncate_khmer_clean(f"{step.title} — {step.description}" if step.description else step.title, 260),
             is_heading=False,
-            size_pt=12.5,
+            size_pt=15.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.LEFT,
-            line_spacing=1.22,
+            line_spacing=1.20,
             auto_fit_box_in=(card_w - 0.28, tier_h - 0.12),
-            min_size_pt=9.5,
+            min_size_pt=12.5,
         )
 
 
@@ -1131,27 +1130,27 @@ def draw_matrix_2x2_diagram(
         hdr.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             hdr.text_frame,
-            f"{kh_nums[idx % 4]}. {truncate_khmer_clean(step.title, 38)}",
+            f"{kh_nums[idx % 4]}. {truncate_khmer_clean(step.title, 48)}",
             is_heading=True,
-            size_pt=13.5,
+            size_pt=16.0,
             color_rgb=(255, 255, 255),
             alignment=PP_ALIGN.CENTER,
             line_spacing=1.15,
             auto_fit_box_in=(cell_w - 0.24, 0.46),
-            min_size_pt=10.5,
+            min_size_pt=13.0,
         )
 
         body = slide.shapes.add_textbox(Inches(x + 0.16), Inches(y + 0.58), Inches(cell_w - 0.32), Inches(cell_h - 0.68))
         set_pptx_text(
             body.text_frame,
-            truncate_khmer_clean(step.description or step.title, 220),
+            truncate_khmer_clean(step.description or step.title, 340),
             is_heading=False,
-            size_pt=13.0,
+            size_pt=16.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.LEFT,
-            line_spacing=1.28,
+            line_spacing=1.25,
             auto_fit_box_in=(cell_w - 0.32, cell_h - 0.70),
-            min_size_pt=10.0,
+            min_size_pt=13.0,
         )
 
 
@@ -1190,7 +1189,7 @@ def draw_chevron_process_diagram(
             chev.text_frame,
             f"ជំហាន {kh_nums[idx % 5]}",
             is_heading=True,
-            size_pt=14.0,
+            size_pt=16.0,
             color_rgb=(255, 255, 255),
             alignment=PP_ALIGN.CENTER,
             line_spacing=1.1,
@@ -1202,27 +1201,27 @@ def draw_chevron_process_diagram(
         tbox = slide.shapes.add_textbox(Inches(x + 0.12), Inches(card_y + 0.12), Inches(slot_w - 0.24), Inches(0.68))
         set_pptx_text(
             tbox.text_frame,
-            truncate_khmer_clean(step.title, 44),
+            truncate_khmer_clean(step.title, 54),
             is_heading=True,
-            size_pt=13.0,
+            size_pt=15.0,
             color_rgb=col if not theme.is_dark else theme.text_dark,
             alignment=PP_ALIGN.CENTER,
-            line_spacing=1.18,
+            line_spacing=1.16,
             auto_fit_box_in=(slot_w - 0.24, 0.64),
-            min_size_pt=10.0,
+            min_size_pt=12.0,
         )
 
         dbox = slide.shapes.add_textbox(Inches(x + 0.12), Inches(card_y + 0.86), Inches(slot_w - 0.24), Inches(card_h - 0.98))
         set_pptx_text(
             dbox.text_frame,
-            truncate_khmer_clean(step.description, 200),
+            truncate_khmer_clean(step.description, 300),
             is_heading=False,
-            size_pt=12.0,
+            size_pt=15.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.LEFT,
-            line_spacing=1.26,
+            line_spacing=1.24,
             auto_fit_box_in=(slot_w - 0.24, card_h - 1.00),
-            min_size_pt=9.5,
+            min_size_pt=12.5,
         )
 
 
@@ -1260,14 +1259,14 @@ def draw_funnel_diagram(
         bar.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             bar.text_frame,
-            f"{kh_nums[idx % 5]}. {truncate_khmer_clean(step.title, 28)}",
+            f"{kh_nums[idx % 5]}. {truncate_khmer_clean(step.title, 36)}",
             is_heading=True,
-            size_pt=12.5,
+            size_pt=14.5,
             color_rgb=(255, 255, 255),
             alignment=PP_ALIGN.CENTER,
             line_spacing=1.14,
             auto_fit_box_in=(max(1.2, tw - 0.25), tier_h - 0.08),
-            min_size_pt=9.5,
+            min_size_pt=11.5,
         )
 
         card_x = 6.50
@@ -1283,13 +1282,13 @@ def draw_funnel_diagram(
         rbox.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             rbox.text_frame,
-            truncate_khmer_clean(step.description or step.title, 150),
+            truncate_khmer_clean(step.description or step.title, 260),
             is_heading=False,
-            size_pt=12.5,
+            size_pt=15.5,
             color_rgb=theme.text_dark,
             alignment=PP_ALIGN.LEFT,
-            line_spacing=1.22,
+            line_spacing=1.20,
             auto_fit_box_in=(card_w - 0.28, tier_h - 0.12),
-            min_size_pt=9.5,
+            min_size_pt=12.5,
         )
 

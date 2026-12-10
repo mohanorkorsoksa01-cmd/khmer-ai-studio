@@ -348,17 +348,17 @@ def compute_khmer_fit_font_size(
                 units += 0.68
         return max(units, 1.0)
 
-    width_factor = 0.90 if is_heading else 0.73
-    base_line_h_factor = 1.90 if is_heading else 1.72
-    usable_w_pt = max((box_width_in - 0.22) * 72.0, 20.0)
-    usable_h_pt = max((box_height_in - 0.16) * 72.0, 14.0)
+    width_factor = 0.84 if is_heading else 0.66
+    base_line_h_factor = 1.66 if is_heading else 1.46
+    usable_w_pt = max((box_width_in - 0.18) * 72.0, 20.0)
+    usable_h_pt = max((box_height_in - 0.12) * 72.0, 14.0)
 
     paragraphs = [p for p in text.split("\n") if p.strip()] or [text]
     size = float(desired_pt)
-    effective_min = min(float(min_pt), 10.5)
+    effective_min = max(float(min_pt), 10.0)
 
     while size > effective_min:
-        chars_per_line = max((usable_w_pt / (size * width_factor)) * 0.88, 3.5)
+        chars_per_line = max((usable_w_pt / (size * width_factor)) * 0.92, 4.0)
         total_lines = 0
         for para in paragraphs:
             u = visual_char_units(para)

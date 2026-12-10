@@ -823,15 +823,15 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
         src_len = len(clean_src)
         if slide_count <= 0:
             if src_len < 1500:
-                target_slides = 8
+                target_slides = 9
             elif src_len < 6000:
-                target_slides = 11
+                target_slides = 13
             elif src_len < 18000:
-                target_slides = 15
+                target_slides = 18
             elif src_len < 55000:
-                target_slides = 20
-            else:
                 target_slides = 24
+            else:
+                target_slides = 30
         else:
             target_slides = max(3, slide_count)
 
@@ -938,12 +938,15 @@ Design a clean, crystal-clear, executive-ready Khmer presentation blueprint in S
 
 NON-NEGOTIABLE QUALITY RULES:
 1. 100% NATURAL, FORMAL CAMBODIAN KHMER (Chuon Nath orthography, proper coeng subscripts, zero OCR typos, zero stray English junk).
-2. SYNTHESIZE — NEVER PASTE RAW WALLS OF TEXT:
-   - Slide title: crisp headline, max 65 characters (fits on 1 line).
-   - Subtitle: 1 short takeaway sentence, max 95 characters.
-   - Bullets: 3 to 4 concise, complete key points per slide (10–22 Khmer words, max 130 characters each). NEVER copy giant paragraphs onto slides!
-   - Workflow / Roadmap / Hierarchy descriptions: max 90 characters each, with a short specific title (max 32 characters — NEVER generic "ដំណាក់កាលទី ១" alone!).
-   - Flowchart node labels: short actionable phrases (max 50 characters).
+2. THOROUGH, SUBSTANTIVE TEACHING & BRIEFING CONTENT (NEVER OVER-SUMMARIZED):
+   - Slide title: clear headline, max 85 characters.
+   - Subtitle: 1 rich takeaway sentence, max 135 characters.
+   - Bullets: 3 to 5 thorough, informative complete explanatory Khmer points per slide (**140–260 characters each** — include clear definitions, exact legal articles/conditions, causes/effects, and concrete examples; NEVER write tiny 5-word stub phrases!).
+   - Workflow / Roadmap / Hierarchy / Pyramid / Matrix / Chevron / Funnel descriptions: **120–230 characters each** with clear specific titles (max 48 characters — NEVER generic "ដំណាក់កាលទី ១" alone!).
+   - Comparison column points: **3–4 rich points per column (120–220 characters each)**.
+   - Table rows: full informative explanations in cells, never vague 2-word stubs.
+   - Flowchart node labels: clear actionable phrases (max 70 characters).
+   - Teacher notes: 3–5 thorough sentences of deeper lecture explanation & practical context on EVERY slide.
 3. MATCH LAYOUT TO REAL MEANING (ZERO FAKE DIAGRAMS):
    - ONLY use "workflow" or "roadmap" when the content truly describes a multi-step process or chronological sequence.
    - ONLY use "flowchart" when there is a real procedural decision flow.
@@ -984,18 +987,18 @@ Return STRICT JSON matching:
     {{
       "slide_number": {start_slide_num},
       "layout_type": "cover|agenda|layered_cards|kpi_cards|roadmap|key_points|two_column|workflow|flowchart|cycle|hierarchy|timeline|pyramid|matrix_2x2|chevron_process|funnel|comparison|table|chart|visual_explain|quiz_activity|summary",
-      "title": "ចំណងជើងស្លាយខ្លីច្បាស់ (< 65 តួអក្សរ)",
-      "subtitle": "គំនិតសង្ខេបនៃស្លាយ (< 95 តួអក្សរ)",
-      "bullets": ["ចំណុចសង្ខេបខ្លីច្បាស់ទី១ (< 130 តួអក្សរ)", "ចំណុចសង្ខេបខ្លីច្បាស់ទី២"],
-      "workflow_steps": [{{"step_number": 1, "title": "ឈ្មោះជំហានជាក់លាក់", "description": "ពន្យល់ខ្លីច្បាស់ (< 90 តួអក្សរ)"}}],
-      "flowchart_nodes": [{{"id": "n1", "label": "ខ្លឹមសារខ្លី (< 50 តួអក្សរ)", "node_type": "start|process|decision|end", "next_ids": ["n2"], "edge_labels": ["បន្ត"]}}],
-      "comparison_columns": [{{"title": "ឈ្មោះប្រធានបទប្រៀបធៀបជាក់លាក់", "points": ["ចំណុចខ្លីច្បាស់១", "ចំណុចខ្លីច្បាស់២"]}}],
+      "title": "ចំណងជើងស្លាយច្បាស់លាស់ (< 85 តួអក្សរ)",
+      "subtitle": "គំនិតសង្ខេបនៃស្លាយ (< 135 តួអក្សរ)",
+      "bullets": ["ចំណុចពន្យល់ពេញលេញ ច្បាស់លាស់ និងមានឧទាហរណ៍ទី១ (140–260 តួអក្សរ)", "ចំណុចពន្យល់ពេញលេញទី២ (140–260 តួអក្សរ)"],
+      "workflow_steps": [{{"step_number": 1, "title": "ឈ្មោះជំហានជាក់លាក់", "description": "ពន្យល់លម្អិតគ្រប់ជ្រុងជ្រោយ (120–230 តួអក្សរ)"}}],
+      "flowchart_nodes": [{{"id": "n1", "label": "ខ្លឹមសារច្បាស់លាស់ (< 70 តួអក្សរ)", "node_type": "start|process|decision|end", "next_ids": ["n2"], "edge_labels": ["បន្ត"]}}],
+      "comparison_columns": [{{"title": "ឈ្មោះប្រធានបទប្រៀបធៀបជាក់លាក់", "points": ["ចំណុចប្រៀបធៀបលម្អិតទី១ (120–220 តួអក្សរ)", "ចំណុចប្រៀបធៀបលម្អិតទី២"]}}],
       "table": {{"headers": ["ក", "ខ", "គ"], "rows": [["...", "...", "..."]]}},
       "chart": {{"chart_type": "column|bar|line|pie", "title": "...", "categories": ["..."], "series_name": "...", "values": [10, 20]}},
       "image_query": "short English descriptive query for relevant educational photo",
       "image_caption": "ការពិពណ៌នារូបភាពជាភាសាខ្មែរ",
-      "callout_text": "ចំណុចគន្លឹះសំខាន់បំផុត (< 120 តួអក្សរ)",
-      "teacher_note": "កំណត់ចំណាំពន្យល់បន្ថែមជាភាសាខ្មែរ"
+      "callout_text": "ចំណុចគន្លឹះសំខាន់បំផុត (100–180 តួអក្សរ)",
+      "teacher_note": "កំណត់ចំណាំពន្យល់បន្ថែម ៣–៥ ប្រយោគសម្រាប់គ្រូ/អ្នកបង្ហាញ"
     }}
   ]
 }}"""
@@ -1207,6 +1210,7 @@ def _extract_representative_brief(clean_text: str, max_chars: int = 7600) -> str
 _VALID_LAYOUTS = {
     "cover", "agenda", "layered_cards", "kpi_cards", "roadmap", "key_points",
     "two_column", "workflow", "flowchart", "cycle", "hierarchy", "timeline",
+    "pyramid", "matrix_2x2", "chevron_process", "funnel",
     "comparison", "table", "chart", "visual_explain", "quiz_activity", "summary",
 }
 
@@ -1697,7 +1701,7 @@ def _build_faithful_local_blueprint(
 
         if ltype in ("workflow", "roadmap", "hierarchy", "cycle", "pyramid", "matrix_2x2", "chevron_process", "funnel"):
             max_items = 4 if ltype in ("workflow", "roadmap", "cycle", "matrix_2x2", "chevron_process", "funnel") else (5 if ltype == "pyramid" else 3)
-            max_desc = 185 if ltype in ("workflow", "hierarchy", "matrix_2x2") else (155 if ltype in ("roadmap", "pyramid", "chevron_process", "funnel") else 115)
+            max_desc = 300 if ltype in ("workflow", "hierarchy", "matrix_2x2") else (250 if ltype in ("roadmap", "pyramid", "chevron_process", "funnel") else 190)
             prefix_map = {
                 "workflow": "ជំហានទី",
                 "roadmap": "ដំណាក់កាលទី",
@@ -1753,7 +1757,7 @@ def _build_faithful_local_blueprint(
             kh_nums = ["១", "២", "៣", "៤", "៥"]
             rows = []
             for i, pt in enumerate(sec_pts[:4]):
-                lbl, desc = _extract_step_title_and_desc(pt, i, prefix="ចំណុចទី", max_desc=220)
+                lbl, desc = _extract_step_title_and_desc(pt, i, prefix="ចំណុចទី", max_desc=300)
                 rows.append([kh_nums[i], lbl, desc])
             slides.append(
                 SlideSpec(
@@ -1791,8 +1795,8 @@ def _build_faithful_local_blueprint(
                     layout_type=ltype,
                     title=sec_title,
                     subtitle=sub_map2.get(ltype, "ខ្លឹមសារសំខាន់ៗពេញលេញ"),
-                    bullets=sec_pts[:4],
-                    image_caption=truncate_khmer_clean(sec_title, 56),
+                    bullets=sec_pts[:5],
+                    image_caption=truncate_khmer_clean(sec_title, 76),
                 )
             )
 

@@ -1,5 +1,5 @@
 /**
- * Khmer AI Studio v12.1 PRO MAX — 9-in-1 Executive Controller
+ * Khmer AI Studio v12.2 PRO MAX — 9-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៨០ Themes + ៥២០ Visuals)",

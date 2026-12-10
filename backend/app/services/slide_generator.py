@@ -220,78 +220,78 @@ def _set_crisp_radius(shape, radius: float = 0.04) -> None:
 
 
 def _add_slide_header(slide, spec: SlideSpec, theme: SlideTheme) -> None:
-    """Render crisp, non-overlapping Khmer OS Muol Light title + Siemreap subtitle."""
-    clean_title = truncate_khmer_clean(spec.title, 92)
-    clean_sub = truncate_khmer_clean(spec.subtitle, 125) if spec.subtitle else ""
+    """Render crisp, projector-ready Khmer OS Muol Light title + Siemreap subtitle."""
+    clean_title = truncate_khmer_clean(spec.title, 110)
+    clean_sub = truncate_khmer_clean(spec.subtitle, 165) if spec.subtitle else ""
 
     if theme.chrome_style == "audit_slant":
         # Title sits crisply in white inside the slanted royal-blue top institutional banner
-        title_box = slide.shapes.add_textbox(Inches(1.82), Inches(0.12), Inches(11.15), Inches(0.80))
+        title_box = slide.shapes.add_textbox(Inches(1.82), Inches(0.10), Inches(11.15), Inches(0.84))
         title_box.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             title_box.text_frame,
             clean_title,
             is_heading=True,
-            size_pt=22.0,
+            size_pt=27.0,
             color_rgb=(255, 255, 255),
-            line_spacing=1.16,
-            auto_fit_box_in=(11.15, 0.78),
-            min_size_pt=14.5,
+            line_spacing=1.15,
+            auto_fit_box_in=(11.15, 0.82),
+            min_size_pt=19.0,
         )
         if clean_sub:
-            sub_box = slide.shapes.add_textbox(Inches(0.65), Inches(1.18), Inches(12.0), Inches(0.38))
+            sub_box = slide.shapes.add_textbox(Inches(0.65), Inches(1.16), Inches(12.0), Inches(0.42))
             set_pptx_text(
                 sub_box.text_frame,
                 clean_sub,
                 is_heading=False,
-                size_pt=13.5,
+                size_pt=16.0,
                 bold=True,
                 color_rgb=theme.primary,
-                line_spacing=1.18,
-                auto_fit_box_in=(12.0, 0.36),
-                min_size_pt=10.5,
+                line_spacing=1.16,
+                auto_fit_box_in=(12.0, 0.40),
+                min_size_pt=13.0,
             )
         return
 
-    accent = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.55), Inches(0.30), Inches(0.11), Inches(0.92))
+    accent = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.55), Inches(0.28), Inches(0.11), Inches(0.96))
     accent.fill.solid()
     accent.fill.fore_color.rgb = RGBColor(*theme.secondary)
     accent.line.fill.background()
     _set_crisp_radius(accent, 0.40)
 
-    # Strictly bounded title box (0.20" .. 0.96") — ZERO overlap with subtitle at 1.02"!
-    title_box = slide.shapes.add_textbox(Inches(0.82), Inches(0.20), Inches(11.90), Inches(0.76))
+    # Strictly bounded title box (0.18" .. 0.98") — ZERO overlap with subtitle at 1.02"!
+    title_box = slide.shapes.add_textbox(Inches(0.82), Inches(0.18), Inches(11.90), Inches(0.80))
     title_box.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
     set_pptx_text(
         title_box.text_frame,
         clean_title,
         is_heading=True,
-        size_pt=23.0,
+        size_pt=28.0,
         color_rgb=theme.primary if not theme.is_dark else theme.text_dark,
-        line_spacing=1.16,
-        auto_fit_box_in=(11.90, 0.74),
-        min_size_pt=14.5,
+        line_spacing=1.15,
+        auto_fit_box_in=(11.90, 0.78),
+        min_size_pt=19.0,
     )
 
     if clean_sub:
-        sub_box = slide.shapes.add_textbox(Inches(0.82), Inches(1.02), Inches(11.90), Inches(0.40))
+        sub_box = slide.shapes.add_textbox(Inches(0.82), Inches(1.02), Inches(11.90), Inches(0.44))
         sub_box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
         set_pptx_text(
             sub_box.text_frame,
             clean_sub,
             is_heading=False,
-            size_pt=13.5,
+            size_pt=16.0,
             color_rgb=theme.text_muted,
-            line_spacing=1.18,
-            auto_fit_box_in=(11.90, 0.38),
-            min_size_pt=10.5,
+            line_spacing=1.16,
+            auto_fit_box_in=(11.90, 0.42),
+            min_size_pt=13.0,
         )
 
 
 def _add_callout_banner(slide, text: str, theme: SlideTheme, top_in: float = 6.08) -> None:
     if not text:
         return
-    bar = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.60), Inches(top_in), Inches(12.13), Inches(0.66))
+    bar = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.60), Inches(top_in), Inches(12.13), Inches(0.68))
     bar.fill.solid()
     bar.fill.fore_color.rgb = RGBColor(*(theme.surface if theme.is_dark else (254, 249, 195)))
     bar.line.color.rgb = RGBColor(*theme.secondary)
@@ -300,14 +300,14 @@ def _add_callout_banner(slide, text: str, theme: SlideTheme, top_in: float = 6.0
     bar.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
     set_pptx_text(
         bar.text_frame,
-        truncate_khmer_clean(text, 140),
+        truncate_khmer_clean(text, 220),
         is_heading=False,
-        size_pt=13.5,
+        size_pt=15.5,
         color_rgb=theme.text_dark,
         alignment=PP_ALIGN.LEFT,
         line_spacing=1.20,
-        auto_fit_box_in=(11.70, 0.58),
-        min_size_pt=10.5,
+        auto_fit_box_in=(11.70, 0.62),
+        min_size_pt=13.0,
     )
 
 
@@ -440,8 +440,8 @@ async def render_blueprint_to_pptx(
             steps_or_bullets = spec.workflow_steps or [
                 WorkflowStep(
                     step_number=bi + 1,
-                    title=truncate_khmer_clean(b.split(":", 1)[0] if ":" in b else b, 34),
-                    description=truncate_khmer_clean(b.split(":", 1)[1].strip() if ":" in b else b, 150),
+                    title=truncate_khmer_clean(b.split(":", 1)[0] if ":" in b else b, 48),
+                    description=truncate_khmer_clean(b.split(":", 1)[1].strip() if ":" in b else b, 280),
                 )
                 for bi, b in enumerate(spec.bullets[:5])
             ]
@@ -606,7 +606,7 @@ def _render_cover_slide(
 
 
 def _render_agenda_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
-    items = [truncate_khmer_clean(b, 98) for b in spec.bullets[:6] if b and b.strip()]
+    items = [truncate_khmer_clean(b, 140) for b in spec.bullets[:6] if b and b.strip()]
     if not items:
         return
     start_y = 1.68
@@ -628,23 +628,23 @@ def _render_agenda_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
         num.line.fill.background()
         _set_crisp_radius(num, 0.08)
         num.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-        set_pptx_text(num.text_frame, f"0{i+1}", is_heading=True, size_pt=16.5, color_rgb=(255, 255, 255), alignment=PP_ALIGN.CENTER, line_spacing=1.0)
+        set_pptx_text(num.text_frame, f"0{i+1}", is_heading=True, size_pt=18.5, color_rgb=(255, 255, 255), alignment=PP_ALIGN.CENTER, line_spacing=1.0)
 
-        tb = slide.shapes.add_textbox(Inches(1.82), Inches(y + 0.06), Inches(10.56), Inches(row_h - 0.12))
+        tb = slide.shapes.add_textbox(Inches(1.82), Inches(y + 0.05), Inches(10.56), Inches(row_h - 0.10))
         tb.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             tb.text_frame,
             item,
-            size_pt=16.0,
+            size_pt=18.5,
             color_rgb=theme.text_dark,
-            line_spacing=1.22,
-            auto_fit_box_in=(10.56, row_h - 0.14),
-            min_size_pt=11.5,
+            line_spacing=1.20,
+            auto_fit_box_in=(10.56, row_h - 0.10),
+            min_size_pt=14.5,
         )
 
 
 def _render_key_points_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
-    items = [truncate_khmer_clean(b, 260) for b in spec.bullets[:6] if b and b.strip()]
+    items = [truncate_khmer_clean(b, 360) for b in spec.bullets[:6] if b and b.strip()]
     has_callout = bool(spec.callout_text)
     area_h = 4.24 if has_callout else 5.00
 
@@ -671,16 +671,16 @@ def _render_key_points_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
             bar.fill.fore_color.rgb = RGBColor(*accent_c)
             bar.line.fill.background()
 
-            tb = slide.shapes.add_textbox(Inches(x + 0.24), Inches(y + 0.10), Inches(cw - 0.36), Inches(ch - 0.20))
+            tb = slide.shapes.add_textbox(Inches(x + 0.24), Inches(y + 0.08), Inches(cw - 0.36), Inches(ch - 0.16))
             tb.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
             set_pptx_text(
                 tb.text_frame,
                 pt,
-                size_pt=15.0 if rows <= 2 else 13.5,
+                size_pt=18.5 if rows <= 2 else 16.5,
                 color_rgb=theme.text_dark,
-                line_spacing=1.30,
-                auto_fit_box_in=(cw - 0.36, ch - 0.22),
-                min_size_pt=10.5,
+                line_spacing=1.28,
+                auto_fit_box_in=(cw - 0.36, ch - 0.16),
+                min_size_pt=14.0,
             )
     else:
         card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.60), Inches(1.68), Inches(12.13), Inches(area_h))
@@ -688,16 +688,16 @@ def _render_key_points_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
         card.fill.fore_color.rgb = RGBColor(*theme.surface)
         card.line.color.rgb = RGBColor(*theme.border)
         _set_crisp_radius(card, 0.035)
-        tb = slide.shapes.add_textbox(Inches(0.92), Inches(1.90), Inches(11.45), Inches(area_h - 0.42))
+        tb = slide.shapes.add_textbox(Inches(0.92), Inches(1.88), Inches(11.45), Inches(area_h - 0.36))
         set_pptx_text(
             tb.text_frame,
             "\n".join(f"▸  {b}" for b in items),
-            size_pt=17.0,
+            size_pt=19.5,
             color_rgb=theme.text_dark,
-            line_spacing=1.42,
+            line_spacing=1.36,
             space_after_pt=10,
-            auto_fit_box_in=(11.45, area_h - 0.42),
-            min_size_pt=12.0,
+            auto_fit_box_in=(11.45, area_h - 0.36),
+            min_size_pt=14.5,
         )
 
     if has_callout:
@@ -705,7 +705,7 @@ def _render_key_points_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
 
 
 def _render_two_column_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
-    clean_bullets = [truncate_khmer_clean(b, 240) for b in spec.bullets[:8] if b and b.strip()]
+    clean_bullets = [truncate_khmer_clean(b, 340) for b in spec.bullets[:8] if b and b.strip()]
     mid = max(1, (len(clean_bullets) + 1) // 2)
     left_pts = clean_bullets[:mid][:4]
     right_pts = clean_bullets[mid:][:4]
@@ -716,16 +716,16 @@ def _render_two_column_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
         card.fill.fore_color.rgb = RGBColor(*theme.surface)
         card.line.color.rgb = RGBColor(*theme.border)
         _set_crisp_radius(card, 0.035)
-        tb = slide.shapes.add_textbox(Inches(0.95), Inches(1.94), Inches(11.40), Inches(4.44))
+        tb = slide.shapes.add_textbox(Inches(0.95), Inches(1.90), Inches(11.40), Inches(4.52))
         set_pptx_text(
             tb.text_frame,
             "\n".join(f"•  {p}" for p in left_pts),
-            size_pt=16.5,
+            size_pt=19.0,
             color_rgb=theme.text_dark,
-            line_spacing=1.42,
+            line_spacing=1.36,
             space_after_pt=10,
-            auto_fit_box_in=(11.40, 4.44),
-            min_size_pt=11.5,
+            auto_fit_box_in=(11.40, 4.52),
+            min_size_pt=14.5,
         )
         return
 
@@ -743,16 +743,16 @@ def _render_two_column_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
         top_acc.fill.fore_color.rgb = RGBColor(*col)
         top_acc.line.fill.background()
 
-        tb = slide.shapes.add_textbox(Inches(x + 0.26), Inches(1.94), Inches(5.37), Inches(4.50))
+        tb = slide.shapes.add_textbox(Inches(x + 0.24), Inches(1.90), Inches(5.41), Inches(4.56))
         set_pptx_text(
             tb.text_frame,
             "\n".join(f"•  {p}" for p in pts),
-            size_pt=15.0,
+            size_pt=18.0,
             color_rgb=theme.text_dark,
-            line_spacing=1.38,
+            line_spacing=1.32,
             space_after_pt=8,
-            auto_fit_box_in=(5.37, 4.50),
-            min_size_pt=10.5,
+            auto_fit_box_in=(5.41, 4.56),
+            min_size_pt=14.0,
         )
 
 
@@ -769,17 +769,17 @@ def _render_visual_explain_slide(
     left_card.line.color.rgb = RGBColor(*theme.border)
     _set_crisp_radius(left_card, 0.04)
 
-    pts_str = "\n".join(f"✦  {truncate_khmer_clean(b, 220)}" for b in spec.bullets[:4] if b and b.strip())
-    tb = slide.shapes.add_textbox(Inches(0.84), Inches(1.86), Inches(5.96), Inches(3.88))
+    pts_str = "\n".join(f"✦  {truncate_khmer_clean(b, 320)}" for b in spec.bullets[:4] if b and b.strip())
+    tb = slide.shapes.add_textbox(Inches(0.82), Inches(1.84), Inches(6.00), Inches(3.94))
     set_pptx_text(
         tb.text_frame,
         pts_str,
-        size_pt=15.0,
+        size_pt=18.0,
         color_rgb=theme.text_dark,
-        line_spacing=1.36,
+        line_spacing=1.32,
         space_after_pt=8,
-        auto_fit_box_in=(5.96, 3.88),
-        min_size_pt=10.5,
+        auto_fit_box_in=(6.00, 3.94),
+        min_size_pt=14.0,
     )
 
     rx, ry, rw, rh = 7.30, 1.68, 5.42, 4.26
@@ -843,7 +843,7 @@ def _render_quiz_slide(
     theme: SlideTheme,
     mascot_gif: Optional[bytes] = None,
 ) -> None:
-    qs = [truncate_khmer_clean(b, 210) for b in spec.bullets[:4] if b and b.strip()]
+    qs = [truncate_khmer_clean(b, 280) for b in spec.bullets[:4] if b and b.strip()]
     if not qs:
         return
     y = 1.68
@@ -867,18 +867,18 @@ def _render_quiz_slide(
         badge.fill.fore_color.rgb = RGBColor(*col)
         badge.line.fill.background()
         badge.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-        set_pptx_text(badge.text_frame, "?", is_heading=True, size_pt=16, color_rgb=(255, 255, 255), alignment=PP_ALIGN.CENTER, line_spacing=1.0)
+        set_pptx_text(badge.text_frame, "?", is_heading=True, size_pt=17, color_rgb=(255, 255, 255), alignment=PP_ALIGN.CENTER, line_spacing=1.0)
 
-        tb = slide.shapes.add_textbox(Inches(1.62), Inches(y + 0.08), Inches(card_w - 1.20), Inches(h - 0.16))
+        tb = slide.shapes.add_textbox(Inches(1.62), Inches(y + 0.06), Inches(card_w - 1.20), Inches(h - 0.12))
         tb.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         set_pptx_text(
             tb.text_frame,
             q,
-            size_pt=14.5 if len(qs) <= 3 else 13.5,
+            size_pt=17.5 if len(qs) <= 3 else 16.0,
             color_rgb=theme.text_dark,
-            line_spacing=1.26,
-            auto_fit_box_in=(card_w - 1.20, h - 0.18),
-            min_size_pt=10.5,
+            line_spacing=1.24,
+            auto_fit_box_in=(card_w - 1.20, h - 0.12),
+            min_size_pt=13.5,
         )
         y += h + gap
 
@@ -896,7 +896,7 @@ def _render_summary_slide(
     mascot_gif: Optional[bytes] = None,
 ) -> None:
     """Executive Summary & Thank-You slide paired with the animated domain mascot!"""
-    items = [truncate_khmer_clean(b, 140) for b in spec.bullets[:5] if b and b.strip()]
+    items = [truncate_khmer_clean(b, 260) for b in spec.bullets[:5] if b and b.strip()]
     card_w = 9.25 if mascot_gif else 12.13
     card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.60), Inches(1.68), Inches(card_w), Inches(4.22))
     card.fill.solid()
@@ -905,16 +905,16 @@ def _render_summary_slide(
     card.line.width = Pt(1.4)
     _set_crisp_radius(card, 0.04)
 
-    tb = slide.shapes.add_textbox(Inches(0.90), Inches(1.90), Inches(card_w - 0.58), Inches(3.78))
+    tb = slide.shapes.add_textbox(Inches(0.90), Inches(1.86), Inches(card_w - 0.58), Inches(3.86))
     set_pptx_text(
         tb.text_frame,
         "\n".join(f"✔  {b}" for b in items) or "សង្ខេបខ្លឹមសារសំខាន់ៗនៃបទបង្ហាញទាំងមូល។",
-        size_pt=16.0,
+        size_pt=18.5,
         color_rgb=theme.text_dark,
-        line_spacing=1.38,
+        line_spacing=1.34,
         space_after_pt=10,
-        auto_fit_box_in=(card_w - 0.58, 3.78),
-        min_size_pt=11.0,
+        auto_fit_box_in=(card_w - 0.58, 3.86),
+        min_size_pt=14.0,
     )
 
     if mascot_gif:

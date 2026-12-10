@@ -63,8 +63,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.1 PRO MAX — 9-in-1 Slides, Docs, Proofreader & Telegram Bot",
-    version="12.1.0",
+    title="Khmer AI Studio v12.2 PRO MAX — 9-in-1 Slides, Docs, Proofreader & Telegram Bot",
+    version="12.2.0",
     lifespan=_lifespan,
 )
 
@@ -127,7 +127,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.1.0",
+        "version": "12.2.0",
         "modules_count": 9,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
