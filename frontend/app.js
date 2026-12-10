@@ -1,19 +1,18 @@
 /**
- * Khmer AI Studio v6.0 PRO — 8-Module Executive Controller
+ * Khmer AI Studio v12.0 PRO MAX — Auto-AI Executive Controller
  */
 const TAB_TITLES = {
-  teaching: "ស្លាយបង្រៀនភាសាខ្មែរឆ្លាតវៃ",
-  presentation: "ស្លាយបទបង្ហាញវិជ្ជាជីវៈភាសាខ្មែរ",
+  slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៨០ Themes + ៥២០ Visuals)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
-  cv: "បង្កើត CV & Cover Letter ស្តង់ដារ Canva / អន្តរជាតិ",
+  cv: "បង្កើត CV & Cover Letter ស្តង់ដារ Canva / អន្តរជាតិ (៤២ គំរូ)",
   email: "សរសេរ E-mail ការទូត-ផ្លូវការ & បកប្រែ E-mail",
-  editor: "កែអក្ខរាវិរុទ្ធ សម្រួលឃ្លាខ្មែរ & សង្ខេបឯកសារ",
+  editor: "កែអក្ខរាវិរុទ្ធ សង្ខេបឯកសារ & ចេញវិញ្ញាសាប្រឡង ៣ ផ្នែក",
 };
 
 const state = {
-  activeTab: "teaching",
+  activeTab: "slides",
   selectedTheme: "khmer_audit_exec",
   themeFilter: "all",
   themes: [],
@@ -156,17 +155,8 @@ function bindNavigation() {
       closeMobileSidebar();
 
       document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
-      if (tab === "teaching" || tab === "presentation") {
+      if (tab === "slides") {
         $("panel-slides").classList.add("active");
-        if (tab === "teaching") {
-          $("slides-heading").textContent = "បង្កើតស្លាយបង្រៀនភាសាខ្មែរ";
-          $("slides-desc").textContent =
-            "បញ្ចូលឯកសារមេរៀន Word (.docx), PDF ឬប្រធានបទ — រៀបចំគោលបំណងមេរៀន, Workflow, ដ្យាក្រាម, Animation និងសំណួរពិភាក្សាស្វ័យប្រវត្តិ។";
-        } else {
-          $("slides-heading").textContent = "បង្កើតស្លាយបទបង្ហាញវិជ្ជាជីវៈ";
-          $("slides-desc").textContent =
-            "បញ្ចូលឯកសាររបាយការណ៍ Word/PDF — រៀបចំស្លាយស្តង់ដារស្ថាប័ន-អន្តរជាតិ មាន KPI Cards, Roadmap, Chart, Animation និងក្បាច់ខ្មែរកែច្នៃ។";
-        }
       } else {
         const panel = $(`panel-${tab}`);
         if (panel) panel.classList.add("active");
@@ -190,10 +180,6 @@ function bindNavigation() {
   $("btn-jump-incoming-email").addEventListener("click", () => {
     setEmailMode("translate");
     $("em-incoming").focus();
-  });
-
-  $("opt-auto-slides").addEventListener("change", (e) => {
-    $("slide-count").disabled = e.target.checked;
   });
 
   document.querySelectorAll(".fpill:not(.cv-fpill)").forEach((btn) => {
@@ -343,17 +329,32 @@ function renderThemeGrid() {
     const card = document.createElement("div");
     card.className = `theme-card ${t.id === state.selectedTheme ? "selected" : ""}`;
     card.title = t.description_km;
+    const acc = t.accent || t.secondary;
+    const surf = t.surface || (t.is_dark ? "#1e293b" : "#ffffff");
+    const txtCol = t.is_dark ? "#f8fafc" : t.primary;
+    const lineCol = t.is_dark ? "#cbd5e1" : "#475569";
     card.innerHTML = `
-      <div class="theme-swatches">
-        <span class="swatch" style="background:${t.primary}"></span>
-        <span class="swatch" style="background:${t.secondary}"></span>
-        <span class="swatch" style="background:${t.bg}"></span>
+      <div class="theme-mini-slide" style="background:${t.bg};">
+        <div class="theme-mini-bar" style="background:linear-gradient(90deg, ${t.primary} 0%, ${t.secondary} 70%, ${acc} 100%);"></div>
+        <div class="theme-mini-title" style="color:${txtCol};">${escapeHtml(t.name_en || t.id)}</div>
+        <div class="theme-mini-body">
+          <div class="theme-mini-lines">
+            <span style="width:92%;background:${lineCol};"></span>
+            <span style="width:74%;background:${t.secondary};"></span>
+            <span style="width:82%;background:${lineCol};"></span>
+          </div>
+          <div class="theme-mini-card" style="background:${surf};border-left-color:${acc};box-shadow:0 1px 4px rgba(0,0,0,0.08);"></div>
+        </div>
+      </div>
+      <div class="theme-badge-row">
+        <span class="theme-style-tag">${escapeHtml(t.chrome_style || "modern")}</span>
+        <span class="theme-style-tag">${t.category === "local" ? "🇰🇭 ខ្មែរ" : "🌍 សកល"}</span>
       </div>
       <div class="theme-name">${escapeHtml(t.name_km)}</div>
     `;
     card.addEventListener("click", () => {
       state.selectedTheme = t.id;
-      document.querySelectorAll(".theme-card").forEach((el) => el.classList.remove("selected"));
+      grid.querySelectorAll(".theme-card").forEach((el) => el.classList.remove("selected"));
       card.classList.add("selected");
     });
     grid.appendChild(card);
@@ -362,7 +363,7 @@ function renderThemeGrid() {
 
 function renderCustomTemplates(list, selectId = "") {
   const sel = $("custom-template-select");
-  sel.innerHTML = '<option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (14 Themes)</option>';
+  sel.innerHTML = '<option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (80 Themes ទំនើប)</option>';
   list.forEach((t) => {
     const opt = document.createElement("option");
     opt.value = t.id;
@@ -519,32 +520,31 @@ function setLoading(on, msg = "កំពុងដំណើរការ...") {
 }
 
 function bindForms() {
-  // Module 1 & 2: Slides
+  // Unified Auto-AI Slides (Teaching + Presentation)
   $("form-slides").addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData();
-    fd.append("topic", $("slide-topic").value.trim());
+    fd.append("topic", "");
     fd.append("source_text", $("slide-source-text").value.trim());
-    fd.append("mode", state.activeTab === "presentation" ? "presentation" : "teaching");
-    const countVal = $("opt-auto-slides").checked ? "0" : String(Math.max(3, parseInt($("slide-count").value || "10", 10)));
-    fd.append("slide_count", countVal);
+    fd.append("mode", "auto");
+    fd.append("slide_count", "0");
     fd.append("theme_id", state.selectedTheme);
     fd.append("custom_template_id", $("custom-template-select").value);
-    fd.append("audience", $("slide-audience").value.trim());
-    fd.append("domain", $("slide-domain").value);
-    fd.append("animation_style", $("slide-anim-style").value);
-    fd.append("include_animations", $("opt-animations").checked ? "true" : "false");
-    fd.append("include_mascot", $("opt-mascot").checked ? "true" : "false");
-    fd.append("include_animated_visuals", $("opt-anim-visuals").checked ? "true" : "false");
-    fd.append("include_khmer_motifs", $("opt-khmer-motifs").checked ? "true" : "false");
-    fd.append("include_diagrams", $("opt-diagrams").checked ? "true" : "false");
-    fd.append("include_images", $("opt-images").checked ? "true" : "false");
-    fd.append("include_speaker_notes", $("opt-notes").checked ? "true" : "false");
+    fd.append("audience", "");
+    fd.append("domain", "auto");
+    fd.append("animation_style", "auto");
+    fd.append("include_animations", "true");
+    fd.append("include_mascot", "true");
+    fd.append("include_animated_visuals", "true");
+    fd.append("include_khmer_motifs", "true");
+    fd.append("include_diagrams", "true");
+    fd.append("include_images", "true");
+    fd.append("include_speaker_notes", "true");
     fd.append("ai_config_json", JSON.stringify(state.aiConfig));
     const f = $("slide-file").files[0];
     if (f) fd.append("file", f);
 
-    setLoading(true, "កំពុងរៀបចំស្លាយ Animation, ដ្យាក្រាម និងពុម្ពអក្សរ Khmer OS...");
+    setLoading(true, "Auto-AI កំពុងវិភាគឯកសារ រៀបចំស្លាយ, 520+ Visuals, ដ្យាក្រាម 15 ប្រភេទ...");
     try {
       const resp = await apiFetch("/api/slides/generate", { method: "POST", body: fd });
       const data = await safeJson(resp);

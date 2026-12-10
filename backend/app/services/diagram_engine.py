@@ -1025,3 +1025,271 @@ def draw_milestone_roadmap(
             min_size_pt=9.0,
         )
 
+
+# =============================================================================
+# 9. PYRAMID TIERS DIAGRAM (Strategic / Legal / Academic Hierarchy)
+# =============================================================================
+def draw_pyramid_diagram(
+    slide,
+    steps,
+    theme,
+    top_in: float = 1.76,
+    height_in: float = 4.86,
+) -> None:
+    """Centered stepped pyramid tiers with side Khmer callout cards (no overlap)."""
+    items = list(steps or [])[:5]
+    if not items:
+        return
+    n = len(items)
+    pyr_cx = 3.55
+    max_w = 5.40
+    min_w = 1.95
+    gap_y = 0.08
+    tier_h = (height_in - gap_y * (n - 1)) / n
+    kh_nums = ["១", "២", "៣", "៤", "៥"]
+
+    for idx, step in enumerate(items):
+        col = theme.palette[idx % len(theme.palette)]
+        frac = (idx + 1) / max(1, n)
+        tw = min_w + (max_w - min_w) * frac
+        ty = top_in + idx * (tier_h + gap_y)
+        tx = pyr_cx - tw / 2
+
+        shp = slide.shapes.add_shape(MSO_SHAPE.TRAPEZOID if hasattr(MSO_SHAPE, "TRAPEZOID") else MSO_SHAPE.ROUNDED_RECTANGLE, Inches(tx), Inches(ty), Inches(tw), Inches(tier_h))
+        _style_card(shp, col, theme.surface, 1.5, corner_radius=0.04)
+        shp.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        set_pptx_text(
+            shp.text_frame,
+            f"{kh_nums[idx % 5]}. {truncate_khmer_clean(step.title, 26)}",
+            is_heading=True,
+            size_pt=12.5,
+            color_rgb=(255, 255, 255),
+            alignment=PP_ALIGN.CENTER,
+            line_spacing=1.12,
+            auto_fit_box_in=(max(1.2, tw - 0.35), tier_h - 0.08),
+            min_size_pt=9.5,
+        )
+
+        # Connector line + right explanation card
+        conn_x = tx + tw + 0.04
+        card_x = 6.62
+        card_w = 6.08
+        if card_x - conn_x > 0.08:
+            conn = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(conn_x), Inches(ty + tier_h / 2 - 0.02), Inches(card_x - conn_x), Inches(0.04))
+            _style_card(conn, col)
+
+        rcard = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(card_x), Inches(ty), Inches(card_w), Inches(tier_h))
+        _style_card(rcard, theme.surface, col, 1.4, corner_radius=0.05)
+        rbox = slide.shapes.add_textbox(Inches(card_x + 0.14), Inches(ty + 0.06), Inches(card_w - 0.28), Inches(tier_h - 0.12))
+        rbox.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        set_pptx_text(
+            rbox.text_frame,
+            truncate_khmer_clean(f"{step.title} — {step.description}" if step.description else step.title, 145),
+            is_heading=False,
+            size_pt=12.5,
+            color_rgb=theme.text_dark,
+            alignment=PP_ALIGN.LEFT,
+            line_spacing=1.22,
+            auto_fit_box_in=(card_w - 0.28, tier_h - 0.12),
+            min_size_pt=9.5,
+        )
+
+
+# =============================================================================
+# 10. 2x2 EXECUTIVE MATRIX DIAGRAM (SWOT / Risk-Impact / Priority Grid)
+# =============================================================================
+def draw_matrix_2x2_diagram(
+    slide,
+    steps,
+    theme,
+    top_in: float = 1.76,
+    height_in: float = 4.86,
+) -> None:
+    """Clean 4-quadrant 2x2 analytical matrix with bold color headers & generous text room."""
+    items = list(steps or [])[:4]
+    if not items:
+        return
+    margin_x = 0.65
+    gap_x = 0.28
+    gap_y = 0.22
+    cell_w = (13.333 - 2 * margin_x - gap_x) / 2
+    cell_h = (height_in - gap_y) / 2
+    kh_nums = ["១", "២", "៣", "៤"]
+
+    for idx, step in enumerate(items):
+        r = idx // 2
+        c = idx % 2
+        x = margin_x + c * (cell_w + gap_x)
+        y = top_in + r * (cell_h + gap_y)
+        col = theme.palette[idx % len(theme.palette)]
+
+        card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(cell_w), Inches(cell_h))
+        _style_card(card, theme.surface, col, 1.8, corner_radius=0.05)
+
+        hdr = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(cell_w), Inches(0.52))
+        _style_card(hdr, col, corner_radius=0.05)
+        hdr.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        set_pptx_text(
+            hdr.text_frame,
+            f"{kh_nums[idx % 4]}. {truncate_khmer_clean(step.title, 38)}",
+            is_heading=True,
+            size_pt=13.5,
+            color_rgb=(255, 255, 255),
+            alignment=PP_ALIGN.CENTER,
+            line_spacing=1.15,
+            auto_fit_box_in=(cell_w - 0.24, 0.46),
+            min_size_pt=10.5,
+        )
+
+        body = slide.shapes.add_textbox(Inches(x + 0.16), Inches(y + 0.58), Inches(cell_w - 0.32), Inches(cell_h - 0.68))
+        set_pptx_text(
+            body.text_frame,
+            truncate_khmer_clean(step.description or step.title, 220),
+            is_heading=False,
+            size_pt=13.0,
+            color_rgb=theme.text_dark,
+            alignment=PP_ALIGN.LEFT,
+            line_spacing=1.28,
+            auto_fit_box_in=(cell_w - 0.32, cell_h - 0.70),
+            min_size_pt=10.0,
+        )
+
+
+# =============================================================================
+# 11. CHEVRON PROCESS DIAGRAM (Sequential Executive Pipeline)
+# =============================================================================
+def draw_chevron_process_diagram(
+    slide,
+    steps,
+    theme,
+    top_in: float = 1.80,
+    height_in: float = 4.78,
+) -> None:
+    """Horizontal interlocking Chevron stage ribbons above structured detail cards."""
+    items = list(steps or [])[:5]
+    if not items:
+        return
+    n = len(items)
+    margin_x = 0.62
+    gap_x = 0.14
+    usable_w = 13.333 - 2 * margin_x
+    slot_w = (usable_w - gap_x * (n - 1)) / n
+    chev_h = 0.92
+    card_y = top_in + chev_h + 0.18
+    card_h = height_in - chev_h - 0.18
+    kh_nums = ["១", "២", "៣", "៤", "៥"]
+
+    for idx, step in enumerate(items):
+        x = margin_x + idx * (slot_w + gap_x)
+        col = theme.palette[idx % len(theme.palette)]
+
+        chev = slide.shapes.add_shape(MSO_SHAPE.CHEVRON, Inches(x), Inches(top_in), Inches(slot_w + 0.08), Inches(chev_h))
+        _style_card(chev, col, theme.surface, 1.5)
+        chev.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        set_pptx_text(
+            chev.text_frame,
+            f"ជំហាន {kh_nums[idx % 5]}",
+            is_heading=True,
+            size_pt=14.0,
+            color_rgb=(255, 255, 255),
+            alignment=PP_ALIGN.CENTER,
+            line_spacing=1.1,
+        )
+
+        card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(card_y), Inches(slot_w), Inches(card_h))
+        _style_card(card, theme.surface, col, 1.5, corner_radius=0.05)
+
+        tbox = slide.shapes.add_textbox(Inches(x + 0.12), Inches(card_y + 0.12), Inches(slot_w - 0.24), Inches(0.68))
+        set_pptx_text(
+            tbox.text_frame,
+            truncate_khmer_clean(step.title, 44),
+            is_heading=True,
+            size_pt=13.0,
+            color_rgb=col if not theme.is_dark else theme.text_dark,
+            alignment=PP_ALIGN.CENTER,
+            line_spacing=1.18,
+            auto_fit_box_in=(slot_w - 0.24, 0.64),
+            min_size_pt=10.0,
+        )
+
+        dbox = slide.shapes.add_textbox(Inches(x + 0.12), Inches(card_y + 0.86), Inches(slot_w - 0.24), Inches(card_h - 0.98))
+        set_pptx_text(
+            dbox.text_frame,
+            truncate_khmer_clean(step.description, 200),
+            is_heading=False,
+            size_pt=12.0,
+            color_rgb=theme.text_dark,
+            alignment=PP_ALIGN.LEFT,
+            line_spacing=1.26,
+            auto_fit_box_in=(slot_w - 0.24, card_h - 1.00),
+            min_size_pt=9.5,
+        )
+
+
+# =============================================================================
+# 12. FUNNEL CONVERSION / SCREENING DIAGRAM (Audit & Legal Filtering)
+# =============================================================================
+def draw_funnel_diagram(
+    slide,
+    steps,
+    theme,
+    top_in: float = 1.76,
+    height_in: float = 4.86,
+) -> None:
+    """Top-down tapering funnel bars on the left paired with aligned detail insights."""
+    items = list(steps or [])[:5]
+    if not items:
+        return
+    n = len(items)
+    fun_cx = 3.45
+    max_w = 5.40
+    min_w = 2.05
+    gap_y = 0.08
+    tier_h = (height_in - gap_y * (n - 1)) / n
+    kh_nums = ["១", "២", "៣", "៤", "៥"]
+
+    for idx, step in enumerate(items):
+        col = theme.palette[idx % len(theme.palette)]
+        frac = 1.0 - (idx / max(1, n))
+        tw = min_w + (max_w - min_w) * frac
+        ty = top_in + idx * (tier_h + gap_y)
+        tx = fun_cx - tw / 2
+
+        bar = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(tx), Inches(ty), Inches(tw), Inches(tier_h))
+        _style_card(bar, col, theme.surface, 1.5, corner_radius=0.06)
+        bar.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        set_pptx_text(
+            bar.text_frame,
+            f"{kh_nums[idx % 5]}. {truncate_khmer_clean(step.title, 28)}",
+            is_heading=True,
+            size_pt=12.5,
+            color_rgb=(255, 255, 255),
+            alignment=PP_ALIGN.CENTER,
+            line_spacing=1.14,
+            auto_fit_box_in=(max(1.2, tw - 0.25), tier_h - 0.08),
+            min_size_pt=9.5,
+        )
+
+        card_x = 6.50
+        card_w = 6.20
+        conn_x = tx + tw + 0.04
+        if card_x - conn_x > 0.08:
+            conn = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(conn_x), Inches(ty + tier_h / 2 - 0.02), Inches(card_x - conn_x), Inches(0.04))
+            _style_card(conn, col)
+
+        rcard = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(card_x), Inches(ty), Inches(card_w), Inches(tier_h))
+        _style_card(rcard, theme.surface, col, 1.4, corner_radius=0.05)
+        rbox = slide.shapes.add_textbox(Inches(card_x + 0.14), Inches(ty + 0.06), Inches(card_w - 0.28), Inches(tier_h - 0.12))
+        rbox.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        set_pptx_text(
+            rbox.text_frame,
+            truncate_khmer_clean(step.description or step.title, 150),
+            is_heading=False,
+            size_pt=12.5,
+            color_rgb=theme.text_dark,
+            alignment=PP_ALIGN.LEFT,
+            line_spacing=1.22,
+            auto_fit_box_in=(card_w - 0.28, tier_h - 0.12),
+            min_size_pt=9.5,
+        )
+

@@ -65,6 +65,10 @@ class SlideSpec(BaseModel):
         "hierarchy",
         "timeline",
         "comparison",
+        "pyramid",
+        "matrix_2x2",
+        "chevron_process",
+        "funnel",
         "table",
         "chart",
         "visual_explain",
@@ -89,7 +93,7 @@ class SlideSpec(BaseModel):
 class PresentationBlueprint(BaseModel):
     presentation_title: str
     subtitle: str = ""
-    mode: Literal["teaching", "presentation"] = "teaching"
+    mode: Literal["auto", "teaching", "presentation"] = "teaching"
     audience: str = ""
     theme_id: str = "angkor_royal"
     domain: str = "general"
@@ -99,14 +103,14 @@ class PresentationBlueprint(BaseModel):
 class SlideGenerationRequest(BaseModel):
     topic: str = ""
     source_text: str = ""
-    mode: Literal["teaching", "presentation"] = "teaching"
+    mode: Literal["auto", "teaching", "presentation"] = "auto"
     # 0 = Auto (automatically adapts slide count to full document length without limit!)
     slide_count: int = Field(default=0, ge=0)
     theme_id: str = "angkor_royal"
     custom_template_id: Optional[str] = None
-    audience: str = "សិស្ស-និស្សិត និងអ្នកជំនាញ"
-    domain: str = "general"
-    animation_style: Literal["modern_smooth", "executive_crisp", "dynamic_story", "teaching_step", "none"] = "modern_smooth"
+    audience: str = ""
+    domain: str = "auto"
+    animation_style: Literal["auto", "modern_smooth", "executive_crisp", "dynamic_story", "teaching_step", "none"] = "auto"
     include_animations: bool = True
     include_mascot: bool = True
     include_animated_visuals: bool = True

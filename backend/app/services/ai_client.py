@@ -954,7 +954,7 @@ NON-NEGOTIABLE QUALITY RULES:
 5. Return ONLY valid JSON."""
 
         diagram_rule = (
-            "Choose content-matched visual layouts (layered_cards, kpi_cards, key_points, two_column, visual_explain, hierarchy, comparison, table, and workflow/roadmap/flowchart ONLY where real processes exist)."
+            "Choose content-matched visual layouts (layered_cards, kpi_cards, key_points, two_column, visual_explain, hierarchy, pyramid, matrix_2x2, chevron_process, funnel, comparison, table, and workflow/roadmap/flowchart ONLY where real processes exist)."
             if include_diagrams
             else "Use clean layered_cards, kpi_cards, key_points, two_column, visual_explain, and table layouts."
         )
@@ -983,7 +983,7 @@ Return STRICT JSON matching:
   "slides": [
     {{
       "slide_number": {start_slide_num},
-      "layout_type": "cover|agenda|layered_cards|kpi_cards|roadmap|key_points|two_column|workflow|flowchart|cycle|hierarchy|timeline|comparison|table|chart|visual_explain|quiz_activity|summary",
+      "layout_type": "cover|agenda|layered_cards|kpi_cards|roadmap|key_points|two_column|workflow|flowchart|cycle|hierarchy|timeline|pyramid|matrix_2x2|chevron_process|funnel|comparison|table|chart|visual_explain|quiz_activity|summary",
       "title": "ចំណងជើងស្លាយខ្លីច្បាស់ (< 65 តួអក្សរ)",
       "subtitle": "គំនិតសង្ខេបនៃស្លាយ (< 95 តួអក្សរ)",
       "bullets": ["ចំណុចសង្ខេបខ្លីច្បាស់ទី១ (< 130 តួអក្សរ)", "ចំណុចសង្ខេបខ្លីច្បាស់ទី២"],
@@ -1642,11 +1642,14 @@ def _build_faithful_local_blueprint(
         [
             "visual_explain",
             "layered_cards",
-            "workflow",
+            "pyramid",
+            "matrix_2x2",
+            "chevron_process",
+            "funnel",
             "table",
             "comparison",
             "roadmap",
-            "visual_explain",
+            "workflow",
             "kpi_cards",
             "hierarchy",
             "cycle",
@@ -1680,8 +1683,10 @@ def _build_faithful_local_blueprint(
         elif include_diagrams and is_process_sec and n_pts >= 3 and ltype in ("key_points", "two_column") and prev_layout not in ("workflow", "roadmap"):
             ltype = "workflow" if idx % 2 == 0 else "roadmap"
 
-        if ltype in ("workflow", "roadmap", "hierarchy", "cycle", "kpi_cards") and n_pts < 3:
+        if ltype in ("workflow", "roadmap", "hierarchy", "cycle", "kpi_cards", "pyramid", "chevron_process", "funnel") and n_pts < 3:
             ltype = "visual_explain" if prev_layout != "visual_explain" else "layered_cards"
+        if ltype == "matrix_2x2" and n_pts < 4:
+            ltype = "layered_cards" if prev_layout != "layered_cards" else "key_points"
         if ltype == "two_column" and n_pts < 4:
             ltype = "layered_cards" if prev_layout != "layered_cards" else "key_points"
         if ltype == "comparison" and n_pts < 2:
@@ -1690,20 +1695,28 @@ def _build_faithful_local_blueprint(
             ltype = "layered_cards" if prev_layout != "layered_cards" else "key_points"
         prev_layout = ltype
 
-        if ltype in ("workflow", "roadmap", "hierarchy", "cycle"):
-            max_items = 4 if ltype in ("workflow", "roadmap", "cycle") else 3
-            max_desc = 185 if ltype in ("workflow", "hierarchy") else (155 if ltype == "roadmap" else 115)
+        if ltype in ("workflow", "roadmap", "hierarchy", "cycle", "pyramid", "matrix_2x2", "chevron_process", "funnel"):
+            max_items = 4 if ltype in ("workflow", "roadmap", "cycle", "matrix_2x2", "chevron_process", "funnel") else (5 if ltype == "pyramid" else 3)
+            max_desc = 185 if ltype in ("workflow", "hierarchy", "matrix_2x2") else (155 if ltype in ("roadmap", "pyramid", "chevron_process", "funnel") else 115)
             prefix_map = {
                 "workflow": "ជំហានទី",
                 "roadmap": "ដំណាក់កាលទី",
                 "hierarchy": "ចំណុចទី",
                 "cycle": "ធាតុផ្សំទី",
+                "pyramid": "កម្រិតទី",
+                "matrix_2x2": "ផ្នែកទី",
+                "chevron_process": "ជំហានទី",
+                "funnel": "តម្រងទី",
             }
             sub_map = {
                 "workflow": "ដំណើរការអនុវត្តជាជំហាន (Workflow Diagram)",
                 "roadmap": "ផែនទីដំណើរការ និងលំដាប់អនុវត្ត (Milestone Roadmap)",
                 "hierarchy": "រចនាសម្ព័ន្ធ និងសមាសធាតុសំខាន់ៗ (Hierarchy Tree)",
                 "cycle": "វដ្តទំនាក់ទំនងនៃគោលគំនិតស្នូល (Cycle Diagram)",
+                "pyramid": "រចនាសម្ព័ន្ធកម្រិតពីរ៉ាមីត (Pyramid Tiers Diagram)",
+                "matrix_2x2": "តារាងវិភាគ ៤ ផ្នែក (2x2 Executive Matrix)",
+                "chevron_process": "ខ្សែច្រវាក់ដំណើរការការងារ (Chevron Process)",
+                "funnel": "ដ្យាក្រាមតម្រងវិភាគតាមលំដាប់ (Funnel Analysis)",
             }
             steps = []
             for i, pt in enumerate(sec_pts[:max_items]):

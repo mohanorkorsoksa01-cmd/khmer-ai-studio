@@ -44,6 +44,68 @@ DOMAIN_ANIMATION_PROFILES: dict[str, dict[str, str]] = {
     "general": {"transition": "fade", "effect": "fade", "preset_id": "10", "subtype": "0"},
 }
 
+# 54 Curated PowerPoint Transition + Shape Entrance Presets (`Animation PowerPoint 50+`)
+ANIMATION_PRESETS: list[dict[str, str]] = [
+    {"id": "fade_clean", "transition": "fade", "speed": "med", "effect": "fade", "preset_id": "10", "subtype": "0"},
+    {"id": "fade_fast", "transition": "fade", "speed": "fast", "effect": "fade", "preset_id": "10", "subtype": "0"},
+    {"id": "push_left_wipe", "transition": "push", "speed": "med", "effect": "wipe(right)", "preset_id": "22", "subtype": "8"},
+    {"id": "push_wipe_down", "transition": "push", "speed": "med", "effect": "wipe(down)", "preset_id": "22", "subtype": "4"},
+    {"id": "push_wipe_up", "transition": "push", "speed": "med", "effect": "wipe(up)", "preset_id": "22", "subtype": "1"},
+    {"id": "push_barn_vert", "transition": "push", "speed": "med", "effect": "barn(inVertical)", "preset_id": "16", "subtype": "21"},
+    {"id": "push_barn_horiz", "transition": "push", "speed": "med", "effect": "barn(inHorizontal)", "preset_id": "16", "subtype": "26"},
+    {"id": "wipe_right", "transition": "wipe", "speed": "med", "effect": "wipe(right)", "preset_id": "22", "subtype": "8"},
+    {"id": "wipe_left", "transition": "wipe", "speed": "med", "effect": "wipe(left)", "preset_id": "22", "subtype": "2"},
+    {"id": "wipe_down", "transition": "wipe", "speed": "med", "effect": "wipe(down)", "preset_id": "22", "subtype": "4"},
+    {"id": "wipe_up", "transition": "wipe", "speed": "fast", "effect": "wipe(up)", "preset_id": "22", "subtype": "1"},
+    {"id": "cover_fade", "transition": "cover", "speed": "med", "effect": "fade", "preset_id": "10", "subtype": "0"},
+    {"id": "cover_box_out", "transition": "cover", "speed": "med", "effect": "box(out)", "preset_id": "19", "subtype": "16"},
+    {"id": "cover_box_in", "transition": "cover", "speed": "med", "effect": "box(in)", "preset_id": "19", "subtype": "32"},
+    {"id": "split_barn_vert", "transition": "split", "speed": "med", "effect": "barn(inVertical)", "preset_id": "16", "subtype": "21"},
+    {"id": "split_barn_horiz", "transition": "split", "speed": "med", "effect": "barn(inHorizontal)", "preset_id": "16", "subtype": "26"},
+    {"id": "split_barn_out_v", "transition": "split", "speed": "med", "effect": "barn(outVertical)", "preset_id": "16", "subtype": "10"},
+    {"id": "split_barn_out_h", "transition": "split", "speed": "med", "effect": "barn(outHorizontal)", "preset_id": "16", "subtype": "5"},
+    {"id": "fade_blinds_h", "transition": "fade", "speed": "med", "effect": "blinds(horizontal)", "preset_id": "3", "subtype": "10"},
+    {"id": "fade_blinds_v", "transition": "fade", "speed": "med", "effect": "blinds(vertical)", "preset_id": "3", "subtype": "5"},
+    {"id": "wipe_checker_a", "transition": "wipe", "speed": "med", "effect": "checkerboard(across)", "preset_id": "5", "subtype": "10"},
+    {"id": "wipe_checker_d", "transition": "wipe", "speed": "med", "effect": "checkerboard(down)", "preset_id": "5", "subtype": "5"},
+    {"id": "fade_diamond_in", "transition": "fade", "speed": "med", "effect": "diamond(in)", "preset_id": "8", "subtype": "32"},
+    {"id": "fade_diamond_out", "transition": "fade", "speed": "med", "effect": "diamond(out)", "preset_id": "8", "subtype": "16"},
+    {"id": "fade_dissolve", "transition": "fade", "speed": "fast", "effect": "dissolve", "preset_id": "9", "subtype": "0"},
+    {"id": "push_plus_in", "transition": "push", "speed": "med", "effect": "plus(in)", "preset_id": "15", "subtype": "32"},
+    {"id": "push_plus_out", "transition": "push", "speed": "med", "effect": "plus(out)", "preset_id": "15", "subtype": "16"},
+    {"id": "cover_strips_dl", "transition": "cover", "speed": "med", "effect": "strips(downLeft)", "preset_id": "18", "subtype": "6"},
+    {"id": "cover_strips_dr", "transition": "cover", "speed": "med", "effect": "strips(downRight)", "preset_id": "18", "subtype": "12"},
+    {"id": "cover_strips_ul", "transition": "cover", "speed": "med", "effect": "strips(upLeft)", "preset_id": "18", "subtype": "3"},
+    {"id": "cover_strips_ur", "transition": "cover", "speed": "med", "effect": "strips(upRight)", "preset_id": "18", "subtype": "9"},
+    {"id": "fade_wedge", "transition": "fade", "speed": "med", "effect": "wedge", "preset_id": "20", "subtype": "0"},
+    {"id": "push_wheel_1", "transition": "push", "speed": "med", "effect": "wheel(1)", "preset_id": "21", "subtype": "1"},
+    {"id": "push_wheel_2", "transition": "push", "speed": "med", "effect": "wheel(2)", "preset_id": "21", "subtype": "2"},
+    {"id": "push_wheel_3", "transition": "push", "speed": "med", "effect": "wheel(3)", "preset_id": "21", "subtype": "3"},
+    {"id": "push_wheel_4", "transition": "push", "speed": "med", "effect": "wheel(4)", "preset_id": "21", "subtype": "4"},
+    {"id": "split_wheel_8", "transition": "split", "speed": "med", "effect": "wheel(8)", "preset_id": "21", "subtype": "8"},
+    {"id": "wipe_randombar_h", "transition": "wipe", "speed": "med", "effect": "randombar(horizontal)", "preset_id": "14", "subtype": "10"},
+    {"id": "wipe_randombar_v", "transition": "wipe", "speed": "med", "effect": "randombar(vertical)", "preset_id": "14", "subtype": "5"},
+    {"id": "fade_box_out_fast", "transition": "fade", "speed": "fast", "effect": "box(out)", "preset_id": "19", "subtype": "16"},
+    {"id": "fade_box_in_fast", "transition": "fade", "speed": "fast", "effect": "box(in)", "preset_id": "19", "subtype": "32"},
+    {"id": "cover_wipe_right", "transition": "cover", "speed": "med", "effect": "wipe(right)", "preset_id": "22", "subtype": "8"},
+    {"id": "cover_wipe_left", "transition": "cover", "speed": "med", "effect": "wipe(left)", "preset_id": "22", "subtype": "2"},
+    {"id": "cover_wipe_down", "transition": "cover", "speed": "med", "effect": "wipe(down)", "preset_id": "22", "subtype": "4"},
+    {"id": "cover_wipe_up", "transition": "cover", "speed": "med", "effect": "wipe(up)", "preset_id": "22", "subtype": "1"},
+    {"id": "split_fade_fast", "transition": "split", "speed": "fast", "effect": "fade", "preset_id": "10", "subtype": "0"},
+    {"id": "push_dissolve", "transition": "push", "speed": "fast", "effect": "dissolve", "preset_id": "9", "subtype": "0"},
+    {"id": "wipe_plus_out", "transition": "wipe", "speed": "fast", "effect": "plus(out)", "preset_id": "15", "subtype": "16"},
+    {"id": "wipe_diamond_out", "transition": "wipe", "speed": "fast", "effect": "diamond(out)", "preset_id": "8", "subtype": "16"},
+    {"id": "cover_blinds_v", "transition": "cover", "speed": "med", "effect": "blinds(vertical)", "preset_id": "3", "subtype": "5"},
+    {"id": "cover_blinds_h", "transition": "cover", "speed": "med", "effect": "blinds(horizontal)", "preset_id": "3", "subtype": "10"},
+    {"id": "split_wipe_right", "transition": "split", "speed": "med", "effect": "wipe(right)", "preset_id": "22", "subtype": "8"},
+    {"id": "split_box_out", "transition": "split", "speed": "med", "effect": "box(out)", "preset_id": "19", "subtype": "16"},
+    {"id": "fade_slow_exec", "transition": "fade", "speed": "slow", "effect": "fade", "preset_id": "10", "subtype": "0"},
+]
+
+
+def get_animation_presets_count() -> int:
+    return len(ANIMATION_PRESETS)
+
 
 def _p(tag: str) -> str:
     return f"{{{_P_NS}}}{tag}"
@@ -105,6 +167,7 @@ def apply_staggered_entrance_animations(
     animation_style: str = "modern_smooth",
     domain: str = "general",
     is_cover: bool = False,
+    slide_index: int = 1,
 ) -> None:
     """
     Build a genuine MS PowerPoint `<p:timing>` animation tree that smoothly animates
@@ -125,21 +188,29 @@ def apply_staggered_entrance_animations(
         return
 
     prof = DOMAIN_ANIMATION_PROFILES.get(domain, DOMAIN_ANIMATION_PROFILES["general"])
+    preset = ANIMATION_PRESETS[(max(0, slide_index - 1) * 3 + len(domain)) % len(ANIMATION_PRESETS)]
     if animation_style == "executive_crisp":
         default_filter = "barn(inVertical)"
         preset_id, preset_sub = "16", "21"
         dur_ms = "450"
         stagger_ms = "150"
     elif animation_style == "dynamic_story":
-        default_filter = prof["effect"]
-        preset_id, preset_sub = prof["preset_id"], prof["subtype"]
+        default_filter = preset["effect"]
+        preset_id, preset_sub = preset["preset_id"], preset["subtype"]
         dur_ms = "520"
         stagger_ms = "180"
     elif animation_style == "teaching_step":
-        default_filter = "fade"
-        preset_id, preset_sub = "10", "0"
+        default_filter = "fade" if is_cover else preset["effect"]
+        preset_id = "10" if is_cover else preset["preset_id"]
+        preset_sub = "0" if is_cover else preset["subtype"]
         dur_ms = "420"
         stagger_ms = "160"
+    elif animation_style == "auto":
+        default_filter = "fade" if is_cover else preset["effect"]
+        preset_id = "10" if is_cover else preset["preset_id"]
+        preset_sub = "0" if is_cover else preset["subtype"]
+        dur_ms = "460"
+        stagger_ms = "155"
     else:  # modern_smooth
         default_filter = "fade" if is_cover else prof["effect"]
         preset_id = "10" if is_cover else prof["preset_id"]
@@ -307,9 +378,10 @@ def apply_staggered_entrance_animations(
 def animate_slide_auto(
     slide,
     chrome_shape_ids: Iterable[int],
-    animation_style: str = "modern_smooth",
+    animation_style: str = "auto",
     domain: str = "general",
     is_cover: bool = False,
+    slide_index: int = 1,
 ) -> int:
     """
     High-level helper: applies a domain-matched Slide Transition AND staggered entrance
@@ -320,13 +392,14 @@ def animate_slide_auto(
         return 0
 
     prof = DOMAIN_ANIMATION_PROFILES.get(domain, DOMAIN_ANIMATION_PROFILES["general"])
-    trans_type = "fade" if is_cover else prof["transition"]
+    preset = ANIMATION_PRESETS[(max(0, slide_index - 1) * 3 + len(domain)) % len(ANIMATION_PRESETS)]
+    trans_type = "fade" if is_cover else (preset["transition"] if animation_style == "auto" else prof["transition"])
     if animation_style == "executive_crisp":
         trans_type = "fade" if is_cover else "wipe"
     elif animation_style == "dynamic_story":
         trans_type = "cover" if is_cover else "push"
 
-    apply_slide_transition(slide, transition_type=trans_type, speed="med")
+    apply_slide_transition(slide, transition_type=trans_type, speed=preset["speed"] if animation_style == "auto" else "med")
 
     skip_set = set(chrome_shape_ids)
     fg_ids: list[int] = []
@@ -341,5 +414,6 @@ def animate_slide_auto(
         animation_style=animation_style,
         domain=domain,
         is_cover=is_cover,
+        slide_index=slide_index,
     )
     return len(fg_ids[:14])

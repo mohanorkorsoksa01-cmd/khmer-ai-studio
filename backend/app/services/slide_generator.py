@@ -18,6 +18,7 @@ Major v2.0 upgrades:
 from __future__ import annotations
 
 import io
+import re
 import uuid
 from pathlib import Path
 from typing import Any, Optional
@@ -46,18 +47,23 @@ from ..models.schemas import (
     PresentationBlueprint,
     SlideGenerationRequest,
     SlideSpec,
+    WorkflowStep,
 )
 from .ai_client import AIClient
 from .animation_engine import animate_slide_auto
 from .diagram_engine import (
+    draw_chevron_process_diagram,
     draw_comparison_cards,
     draw_cycle_diagram,
     draw_flowchart_diagram,
+    draw_funnel_diagram,
     draw_hierarchy_diagram,
     draw_kpi_khmer_cards,
     draw_layered_callout_cards,
+    draw_matrix_2x2_diagram,
     draw_milestone_roadmap,
     draw_native_chart,
+    draw_pyramid_diagram,
     draw_styled_table,
     draw_timeline_diagram,
     draw_workflow_diagram,
@@ -73,6 +79,8 @@ from .template_engine import (
 from .visual_assets_engine import (
     get_domain_mascot_gif,
     get_domain_topic_visual_gif,
+    get_visual_asset_gif,
+    pick_auto_visuals_for_deck,
 )
 
 
@@ -344,20 +352,28 @@ async def render_blueprint_to_pptx(
     animated_slides_count = 0
     visual_assets_count = 0
 
-    # Pre-generate cached animated domain mascot + 4 DISTINCT animated topic GIF variants!
+    # Pre-generate varied animated characters, animals, legal/business objects & 4 topic visual GIFs!
     cover_bg_rgb = theme.primary if not theme.is_dark else theme.bg
+    auto_visual_ids = pick_auto_visuals_for_deck(active_domain, bp.mode, total_slides)
     mascot_cover_gif = (
-        get_domain_mascot_gif(active_domain, theme.primary, theme.secondary, theme.accent, bg_rgb=cover_bg_rgb)
-        if include_mascot
-        else None
+        get_visual_asset_gif(auto_visual_ids[0], theme.primary, theme.secondary, theme.accent, bg_rgb=cover_bg_rgb)
+        if include_mascot and auto_visual_ids
+        else (get_domain_mascot_gif(active_domain, theme.primary, theme.secondary, theme.accent, bg_rgb=cover_bg_rgb) if include_mascot else None)
     )
-    mascot_light_gif = (
-        get_domain_mascot_gif(active_domain, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.bg)
-        if include_mascot
-        else None
+    mascot_light_gifs: list[bytes] = (
+        [
+            get_visual_asset_gif(aid, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.bg)
+            for aid in auto_visual_ids[:6]
+        ]
+        if include_mascot and auto_visual_ids
+        else ([get_domain_mascot_gif(active_domain, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.bg)] if include_mascot else [])
     )
     topic_visual_gifs: list[bytes] = (
         [
+            get_visual_asset_gif(aid, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.surface)
+            for aid in auto_visual_ids[2:10]
+        ]
+        + [
             get_domain_topic_visual_gif(active_domain, theme.primary, theme.secondary, theme.accent, surface_rgb=theme.surface, variant=v)
             for v in range(4)
         ]
@@ -419,6 +435,24 @@ async def render_blueprint_to_pptx(
         elif spec.layout_type == "timeline" and spec.workflow_steps:
             _add_slide_header(slide, spec, theme)
             draw_timeline_diagram(slide, spec.workflow_steps, theme)
+        elif spec.layout_type in ("pyramid", "matrix_2x2", "chevron_process", "funnel"):
+            _add_slide_header(slide, spec, theme)
+            steps_or_bullets = spec.workflow_steps or [
+                WorkflowStep(
+                    step_number=bi + 1,
+                    title=truncate_khmer_clean(b.split(":", 1)[0] if ":" in b else b, 34),
+                    description=truncate_khmer_clean(b.split(":", 1)[1].strip() if ":" in b else b, 150),
+                )
+                for bi, b in enumerate(spec.bullets[:5])
+            ]
+            if spec.layout_type == "pyramid":
+                draw_pyramid_diagram(slide, steps_or_bullets, theme)
+            elif spec.layout_type == "matrix_2x2":
+                draw_matrix_2x2_diagram(slide, steps_or_bullets, theme)
+            elif spec.layout_type == "chevron_process":
+                draw_chevron_process_diagram(slide, steps_or_bullets, theme)
+            else:
+                draw_funnel_diagram(slide, steps_or_bullets, theme)
         elif spec.layout_type == "comparison" and spec.comparison_columns:
             _add_slide_header(slide, spec, theme)
             draw_comparison_cards(slide, spec.comparison_columns, theme)
@@ -448,13 +482,15 @@ async def render_blueprint_to_pptx(
             visual_slide_idx += 1
         elif spec.layout_type == "quiz_activity":
             _add_slide_header(slide, spec, theme)
-            _render_quiz_slide(slide, spec, theme, mascot_gif=mascot_light_gif)
-            if mascot_light_gif:
+            m_gif = mascot_light_gifs[idx % len(mascot_light_gifs)] if mascot_light_gifs else None
+            _render_quiz_slide(slide, spec, theme, mascot_gif=m_gif)
+            if m_gif:
                 visual_assets_count += 1
         elif spec.layout_type == "summary":
             _add_slide_header(slide, spec, theme)
-            _render_summary_slide(slide, spec, theme, mascot_gif=mascot_light_gif)
-            if mascot_light_gif:
+            m_gif = mascot_light_gifs[(idx + 1) % len(mascot_light_gifs)] if mascot_light_gifs else None
+            _render_summary_slide(slide, spec, theme, mascot_gif=m_gif)
+            if m_gif:
                 visual_assets_count += 1
         elif spec.layout_type == "two_column":
             _add_slide_header(slide, spec, theme)
@@ -476,6 +512,7 @@ async def render_blueprint_to_pptx(
                 animation_style=animation_style,
                 domain=active_domain,
                 is_cover=is_cover,
+                slide_index=idx,
             )
             if n_anim > 0:
                 animated_slides_count += 1
@@ -891,6 +928,83 @@ def _render_summary_slide(
     )
 
 
+def auto_detect_document_profile(source_text: str, topic: str = "", filename: str = "") -> dict[str, str]:
+    """
+    Automatically understand any dropped document or prompt text so the user never has to
+    manually configure mode, domain, title, audience, or animation style.
+    Returns resolved: mode, domain, topic, audience, animation_style.
+    """
+    blob = f"{filename}\n{topic}\n{(source_text or '')[:5000]}".lower()
+
+    # 1. Auto-detect domain with weighted keyword scoring
+    domain_rules = [
+        ("law", ("ច្បាប់", "មាត្រា", "នីតិ", "តុលាការ", "កិច្ចសន្យា", "បទប្បញ្ញត្តិ", "អនុក្រឹត្យ", "ប្រកាស", "រដ្ឋធម្មនុញ្ញ", "ព្រះរាជក្រម", "law", "legal", "article", "court", "contract", "statute", "judicial")),
+        ("audit_eval", ("សវនកម្ម", "អធិការកិច្ច", "ហានិភ័យ", "អនុលោមភាព", "របាយការណ៍គុណភាព", "audit", "compliance", "inspection", "assurance", "internal control")),
+        ("accounting", ("គណនេយ្យ", "តុល្យការ", "សមតុល្យ", "បំណុល", "ទ្រព្យសកម្ម", "ចំណូលចំណាយ", "accounting", "ledger", "balance sheet", "ifrs", "journal entry")),
+        ("finance", ("ហិរញ្ញវត្ថុ", "ធនាគារ", "វិនិយោគ", "ឥណទាន", "មូលបត្រ", "ថវិកា", "finance", "banking", "investment", "budget", "fiscal", "treasury")),
+        ("economics", ("សេដ្ឋកិច្ច", "ផលិតផលក្នុងស្រុក", "អតិផរណា", "ពាណិជ្ជកម្ម", "ម៉ាក្រូសេដ្ឋកិច្ច", "economics", "gdp", "inflation", "monetary", "macroeconomic", "trade")),
+        ("marketing", ("ទីផ្សារ", "ផ្សព្វផ្សាយ", "អតិថិជន", "ម៉ាកយីហោ", "លក់", "marketing", "branding", "campaign", "customer", "sales")),
+        ("management", ("គ្រប់គ្រង", "ភាពជាអ្នកដឹកនាំ", "ធនធានមនុស្ស", "យុទ្ធសាស្ត្រ", "រចនាសម្ព័ន្ធស្ថាប័ន", "management", "leadership", "strategy", "operations", "governance")),
+        ("data_evaluation", ("វាយតម្លៃ", "សូចនាករ", "លទ្ធផលការងារ", "kpi", "evaluation", "assessment", "impact", "monitoring", "m&e", "rubric")),
+        ("data_analysis", ("វិភាគទិន្នន័យ", "ស្ថិតិ", "ទិន្នន័យ", "ដ្យាក្រាម", "data analysis", "analytics", "statistics", "dataset", "dashboard", "machine learning")),
+        ("tech", ("បច្ចេកវិទ្យា", "សូហ្វវែរ", "ឌីជីថល", "បញ្ញាសិប្បនិម្មិត", "software", "digital", "cyber", "cloud", "system", "programming")),
+        ("medical", ("សុខាភិបាល", "វេជ្ជសាស្ត្រ", "ជំងឺ", "ព្យាបាល", "ឱសថ", "medical", "health", "clinical", "patient", "hospital")),
+        ("education", ("គរុកោសល្យ", "មេរៀន", "ការបង្រៀន", "កម្មវិធីសិក្សា", "វិញ្ញាសា", "pedagogy", "curriculum", "lesson", "classroom", "syllabus")),
+    ]
+    best_domain = "general"
+    best_score = 0
+    for dom_name, kws in domain_rules:
+        sc = sum(blob.count(k) for k in kws)
+        if sc > best_score:
+            best_score = sc
+            best_domain = dom_name
+
+    # 2. Auto-detect mode (teaching vs presentation)
+    teaching_kws = ("មេរៀន", "ជំពូក", "បង្រៀន", "សិស្ស", "និស្សិត", "សំណួរ", "លំហាត់", "គរុកោសល្យ", "សាកលវិទ្យាល័យ", "lesson", "chapter", "lecture", "syllabus", "course", "study text", "student", "tutorial")
+    pres_kws = ("របាយការណ៍", "បទបង្ហាញ", "សវនកម្ម", "យុទ្ធសាស្ត្រ", "ផែនការសកម្មភាព", "ប្រចាំឆ្នាំ", "ក្រសួង", "ស្ថាប័ន", "report", "executive", "quarterly", "annual", "strategy", "proposal", "presentation")
+    t_score = sum(blob.count(k) for k in teaching_kws)
+    p_score = sum(blob.count(k) for k in pres_kws)
+    if t_score > p_score or best_domain == "education":
+        detected_mode = "teaching"
+    else:
+        detected_mode = "presentation"
+
+    # 3. Auto-extract clean topic/title if omitted
+    resolved_topic = (topic or "").strip()
+    if not resolved_topic:
+        for ln in (source_text or "").splitlines():
+            cand = re.sub(r"^[#*\-•\d.\s]+", "", ln).strip()
+            if 6 <= len(cand) <= 110 and "@" not in cand and "http" not in cand.lower():
+                resolved_topic = cand
+                break
+    if not resolved_topic and filename:
+        resolved_topic = safe_khmer_filename(filename, fallback="បទបង្ហាញភាសាខ្មែរ").replace("_", " ")
+    if not resolved_topic:
+        resolved_topic = "បទបង្ហាញភាសាខ្មែរវិជ្ជាជីវៈ"
+
+    # 4. Auto audience & animation style
+    if detected_mode == "teaching":
+        resolved_audience = "សិស្ស និស្សិត និងសិក្ខាកាម"
+        resolved_anim = "teaching_step"
+    elif best_domain in ("law", "audit_eval", "finance", "accounting", "economics"):
+        resolved_audience = "ថ្នាក់ដឹកនាំ មន្ត្រីជំនាញ និងសវនករ"
+        resolved_anim = "executive_crisp"
+    elif best_domain in ("marketing", "management"):
+        resolved_audience = "អ្នកគ្រប់គ្រង និងក្រុមការងារអាជីវកម្ម"
+        resolved_anim = "dynamic_story"
+    else:
+        resolved_audience = "ថ្នាក់ដឹកនាំ និងអ្នកជំនាញ"
+        resolved_anim = "modern_smooth"
+
+    return {
+        "mode": detected_mode,
+        "domain": best_domain,
+        "topic": resolved_topic,
+        "audience": resolved_audience,
+        "animation_style": resolved_anim,
+    }
+
+
 async def generate_khmer_slides(
     req: SlideGenerationRequest,
     uploaded_bytes: Optional[bytes] = None,
@@ -904,19 +1018,22 @@ async def generate_khmer_slides(
         extracted, ocr_pages = await extract_source_document_text(uploaded_bytes, uploaded_filename, ai)
         source_text = f"{source_text}\n\n{extracted}".strip()
 
-    topic = req.topic.strip()
-    if not topic and uploaded_filename:
-        topic = safe_khmer_filename(uploaded_filename, fallback="បទបង្ហាញភាសាខ្មែរ").replace("_", " ")
+    profile = auto_detect_document_profile(source_text, req.topic, uploaded_filename)
+    topic = req.topic.strip() or profile["topic"]
+    eff_mode = profile["mode"] if (not req.mode or req.mode == "auto") else req.mode
+    eff_domain = profile["domain"] if (not req.domain or req.domain in ("auto", "general")) and profile["domain"] != "general" else (profile["domain"] if req.domain == "auto" else req.domain)
+    eff_audience = (req.audience or "").strip() or profile["audience"]
+    eff_anim_style = profile["animation_style"] if (not req.animation_style or req.animation_style == "auto") else req.animation_style
 
     bp = await ai.plan_khmer_presentation(
         topic=topic,
         source_text=source_text,
-        mode=req.mode,
+        mode=eff_mode,
         slide_count=req.slide_count,
         theme_id=req.theme_id,
-        audience=req.audience,
+        audience=eff_audience,
         include_diagrams=req.include_diagrams,
-        domain=req.domain,
+        domain=eff_domain,
     )
 
     out_path, preview_slides, anim_count, vis_count = await render_blueprint_to_pptx(
@@ -924,8 +1041,8 @@ async def generate_khmer_slides(
         custom_template_id=req.custom_template_id,
         include_images=req.include_images,
         include_speaker_notes=req.include_speaker_notes,
-        domain=req.domain,
-        animation_style=req.animation_style,
+        domain=eff_domain,
+        animation_style=eff_anim_style,
         include_animations=req.include_animations,
         include_mascot=req.include_mascot,
         include_animated_visuals=req.include_animated_visuals,
@@ -936,7 +1053,12 @@ async def generate_khmer_slides(
         1
         for s in bp.slides
         if s.layout_type
-        in ("layered_cards", "kpi_cards", "roadmap", "workflow", "flowchart", "cycle", "hierarchy", "timeline", "comparison", "table", "chart")
+        in (
+            "layered_cards", "kpi_cards", "roadmap", "workflow", "flowchart",
+            "cycle", "hierarchy", "timeline", "comparison",
+            "pyramid", "matrix_2x2", "chevron_process", "funnel",
+            "table", "chart",
+        )
     )
 
     warnings_list = [ai.quota_warning_km] if ai.quota_warning_km else []
@@ -952,7 +1074,7 @@ async def generate_khmer_slides(
         khmer_quality_score=1.0,
         warnings=warnings_list,
         summary_km=(
-            f"បានបង្កើតស្លាយចំនួន {len(bp.slides)} ទំព័រ (∞ គ្មានដែនកំណត់ | Animation {anim_count} ស្លាយ | "
+            f"បានបង្កើតស្លាយចំនួន {len(bp.slides)} ទំព័រ (Auto-AI: {eff_mode}/{eff_domain} | Animation {anim_count} ស្លាយ | "
             f"រូបភាព & តុក្កតា Animation {vis_count} | ដ្យាក្រាម/Workflow/តារាង {diagram_count} ស្លាយ"
             + (f" | 300 DPI Khmer OCR {ocr_pages} ទំព័រ" if ocr_pages else "")
             + ") — ពុម្ពអក្សរ Khmer OS Muol Light & Siemreap ពេញលេញ មិនលោតជើង!"

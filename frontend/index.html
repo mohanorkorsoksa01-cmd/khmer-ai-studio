@@ -45,19 +45,13 @@
         </div>
       </div>
 
-      <div class="nav-group-label">ស្លាយបទបង្ហាញ (Presentations)</div>
+      <div class="nav-group-label">ស្លាយ AI ស្វ័យប្រវត្តិ (Slides)</div>
       <div class="nav-list">
-        <button class="nav-item active" data-tab="teaching" type="button">
-          <span class="nav-svg">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-          </span>
-          <span>ស្លាយបង្រៀនខ្មែរ</span>
-        </button>
-        <button class="nav-item" data-tab="presentation" type="button">
+        <button class="nav-item active" data-tab="slides" type="button">
           <span class="nav-svg">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><path d="M7 12l3-3 2 2 5-5"/></svg>
           </span>
-          <span>ស្លាយបទបង្ហាញវិជ្ជាជីវៈ</span>
+          <span>ស្លាយបង្រៀន &amp; បទបង្ហាញ AI</span>
         </button>
       </div>
 
@@ -138,18 +132,18 @@
           <!-- MODULE 1 & 2: Slide Generator -->
           <div id="panel-slides" class="tab-content active">
             <div class="card-hdr">
-              <h2 id="slides-heading">បង្កើតស្លាយបង្រៀនភាសាខ្មែរ</h2>
-              <p id="slides-desc">បញ្ចូលឯកសារ Word (.docx), PDF ឬប្រធានបទ — រៀបចំស្លាយស្តង់ដារខ្ពស់ មាន Animation, តុក្កតា &amp; រូបភាព Animation, ក្បាច់ខ្មែរទំនើប និង Workflow/Diagram ស្វ័យប្រវត្តិ។</p>
+              <h2 id="slides-heading">បង្កើតស្លាយបង្រៀន &amp; បទបង្ហាញ AI ស្វ័យប្រវត្តិ</h2>
+              <p id="slides-desc">ទម្លាក់ឯកសារ Word/PDF ឬសរសេរខ្លឹមសារ — កម្មវិធីវិភាគស្វ័យប្រវត្តិ រើស Animation 50+, រូបភាព &amp; តុក្កតា 520+, និងដ្យាក្រាម 15 ប្រភេទឱ្យសមស្របតាមឯកសារ!</p>
+            </div>
+
+            <div class="auto-ai-pill">
+              <span>🤖</span>
+              <span><strong>Auto-AI ឆ្លាតវៃពេញលេញ៖</strong> គ្មានកំណត់ទំព័រ • កំណត់ចំនួនស្លាយ, ប្រភេទមេរៀន/របាយការណ៍, Animation និងតុក្កតា/វត្ថុ 520+ ដោយស្វ័យប្រវត្តិ។</span>
             </div>
 
             <form id="form-slides" class="stack">
               <div class="field">
-                <label for="slide-topic">ប្រធានបទមេរៀន ឬចំណងជើងបទបង្ហាញ</label>
-                <input id="slide-topic" type="text" placeholder="ឧ. ការវិភាគវាយតម្លៃសមិទ្ធកម្មសវនកម្មផ្ទៃក្នុង ឬ នីតិប្រតិបត្តិការដែលមានកិច្ចធានា..." />
-              </div>
-
-              <div class="field">
-                <label>ឯកសារមេរៀន / របាយការណ៍ (Word .docx ឬ PDF .pdf — គ្មានដែនកំណត់ទំព័រ)</label>
+                <label>ទម្លាក់ឯកសារ Word (.docx) ឬ PDF (∞ គ្មានដែនកំណត់)</label>
                 <div class="dropzone" id="drop-slide-file">
                   <input type="file" id="slide-file" accept=".docx,.pdf,.txt" hidden />
                   <div class="drop-text" id="slide-file-label">ចុច ឬអូសឯកសារ Word / PDF មកដាក់ទីនេះ</div>
@@ -158,90 +152,36 @@
               </div>
 
               <div class="field">
-                <label for="slide-source-text">ឬបិទភ្ជាប់ខ្លឹមសារអត្ថបទ (ស្រេចចិត្ត)</label>
-                <textarea id="slide-source-text" rows="2" placeholder="បិទភ្ជាប់ខ្លឹមសារដែលបងចង់ឱ្យរៀបចំជាស្លាយ..."></textarea>
-              </div>
-
-              <div class="grid-2">
-                <div class="field">
-                  <label class="row-between">
-                    <span>ចំនួនស្លាយ (∞ គ្មានដែនកំណត់)</span>
-                    <label class="mini-check"><input type="checkbox" id="opt-auto-slides" checked /> Auto តាមឯកសារ</label>
-                  </label>
-                  <input id="slide-count" type="number" min="3" max="500" value="10" disabled />
-                </div>
-                <div class="field">
-                  <label for="slide-audience">ក្រុមគោលដៅ / កម្រិតថ្នាក់</label>
-                  <input id="slide-audience" type="text" value="សិស្ស-និស្សិត និងអ្នកជំនាញ" />
-                </div>
-              </div>
-
-              <div class="grid-2">
-                <div class="field">
-                  <label for="slide-domain">វិស័យប្រធានបទ (សម្រាប់ Animation &amp; Visuals)</label>
-                  <select id="slide-domain">
-                    <option value="audit_eval">ការវិភាគវាយតម្លៃទិន្នន័យ និងព័ត៌មាន / សវនកម្ម</option>
-                    <option value="law">នីតិសាស្ត្រ និងច្បាប់ (Law)</option>
-                    <option value="economics">សេដ្ឋកិច្ច (Economics)</option>
-                    <option value="accounting">គណនេយ្យ (Accounting)</option>
-                    <option value="finance">ហិរញ្ញវត្ថុ (Finance)</option>
-                    <option value="management">គ្រប់គ្រង (Management)</option>
-                    <option value="marketing">ទីផ្សារ (Marketing)</option>
-                    <option value="data_analysis">វិភាគទិន្នន័យ និងព័ត៌មាន</option>
-                    <option value="data_evaluation">វាយតម្លៃទិន្នន័យ និងព័ត៌មាន</option>
-                    <option value="education">អប់រំ និងគរុកោសល្យ</option>
-                    <option value="tech">បច្ចេកវិទ្យា IT</option>
-                    <option value="medical">វេជ្ជសាស្ត្រ</option>
-                    <option value="general">ទូទៅ / ផ្លូវការ</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="slide-anim-style">រចនាបថ Animation PowerPoint</label>
-                  <select id="slide-anim-style">
-                    <option value="modern_smooth">ទំនើបរលូនស្វ័យប្រវត្តិ (Modern Smooth)</option>
-                    <option value="executive_crisp">ផ្លូវការស្ថាប័ន-សវនកម្ម (Executive Crisp)</option>
-                    <option value="dynamic_story">រស់រវើកទាក់ទាញខ្ពស់ (Dynamic Story)</option>
-                    <option value="teaching_step">បង្រៀនបង្ហាញម្តងមួយចំណុច (Click-by-Click)</option>
-                    <option value="none">គ្មាន Animation (Static)</option>
-                  </select>
-                </div>
+                <label for="slide-source-text">ប្រធានបទ ឬបិទភ្ជាប់ខ្លឹមសារអត្ថបទ</label>
+                <textarea id="slide-source-text" rows="3" placeholder="វាយប្រធានបទ ឬបិទភ្ជាប់អត្ថបទទីនេះ (បើបានទម្លាក់ឯកសារខាងលើហើយ ទុកទទេក៏បាន)..."></textarea>
               </div>
 
               <div class="field">
-                <div class="row-between" style="margin-bottom:6px;">
-                  <label style="margin:0;">រចនាបថស្លាយទំនើប ២០២៦ (៣០ ស្តង់ដារក្នុងស្រុក &amp; អន្តរជាតិ)</label>
+                <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                  <label style="margin:0;">ជ្រើសរើសរចនាបថស្លាយគំរូ (៨០ Themes ទំនើប ២០២៦)</label>
                   <div class="filter-pills">
-                    <button type="button" class="fpill active" data-filter="all">ទាំងអស់ (30)</button>
-                    <button type="button" class="fpill" data-filter="local">ក្នុងស្រុក (16)</button>
-                    <button type="button" class="fpill" data-filter="international">អន្តរជាតិ (14)</button>
+                    <button type="button" class="fpill active" data-filter="all">ទាំងអស់ (80)</button>
+                    <button type="button" class="fpill" data-filter="local">ក្នុងស្រុក (36)</button>
+                    <button type="button" class="fpill" data-filter="international">អន្តរជាតិ (44)</button>
                   </div>
                 </div>
                 <div id="theme-grid" class="theme-grid"></div>
               </div>
 
-              <div class="field section-box">
-                <div class="row-between" style="margin-bottom:6px;">
-                  <label style="margin:0;">គំរូស្លាយផ្ទាល់ខ្លួន (.pptx — រក្សាទម្រង់ ឡូហ្គោ ផ្ទៃក្រោយដើម ១០០%)</label>
+              <details class="compact-optional">
+                <summary>🎨 ឬប្រើគំរូស្លាយ .pptx ផ្ទាល់ខ្លួនរបស់បង (រក្សាទម្រង់ និងឡូហ្គោដើម ១០០%)</summary>
+                <div class="row-between" style="margin-bottom:8px;">
+                  <span class="muted" style="font-size:0.78rem;">បញ្ចូលឯកសារ .pptx គំរូដើម្បីចម្លងរចនាបថដោយស្វ័យប្រវត្តិ</span>
                   <button type="button" id="btn-upload-tpl" class="btn-mini">+ បន្ថែមគំរូ .pptx</button>
                   <input type="file" id="tpl-file-input" accept=".pptx" hidden />
                 </div>
                 <div class="row-between">
                   <select id="custom-template-select" style="flex:1;">
-                    <option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (30 Themes ទំនើប)</option>
+                    <option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (80 Themes ទំនើប)</option>
                   </select>
                   <button type="button" id="btn-del-tpl" class="btn-mini hidden">លុប</button>
                 </div>
-              </div>
-
-              <div class="toggle-grid">
-                <label class="toggle"><input type="checkbox" id="opt-animations" checked /><span>Animation PowerPoint ពិតៗ</span></label>
-                <label class="toggle"><input type="checkbox" id="opt-mascot" checked /><span>តុក្កតា Animation តាមប្រធានបទ</span></label>
-                <label class="toggle"><input type="checkbox" id="opt-anim-visuals" checked /><span>រូបភាព Animation តាមប្រធានបទ</span></label>
-                <label class="toggle"><input type="checkbox" id="opt-khmer-motifs" checked /><span>ក្បាច់ម៉ូតខ្មែរកែច្នៃទំនើបកម្ម</span></label>
-                <label class="toggle"><input type="checkbox" id="opt-diagrams" checked /><span>Workflow / Flowchart / KPI / តារាង</span></label>
-                <label class="toggle"><input type="checkbox" id="opt-notes" checked /><span>កំណត់ចំណាំគ្រូ/អ្នកបង្ហាញ</span></label>
-              </div>
-              <input type="checkbox" id="opt-images" checked hidden />
+              </details>
 
               <button type="submit" class="btn-primary btn-lg" id="btn-gen-slides">បង្កើតស្លាយភាសាខ្មែរ (.pptx)</button>
             </form>
@@ -347,8 +287,8 @@
           <!-- MODULE 6: 42 Modern 2025/2026 Canva / Novoresume / Enhancv / UN CV & Cover Letter Studio -->
           <div id="panel-cv" class="tab-content">
             <div class="card-hdr">
-              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារទំនើប ៤២ គំរូ (Canva / Novoresume / UN 2026)</h2>
-              <p>ជ្រើសរើសពី ៤២ គំរូទំនើប ២០២៦ (៨ រចនាសម្ព័ន្ធស្អាត គ្មានស៊េរីចាស់!) • ∞ គ្មានដែនកំណត់ទំព័រ • ស្មើគែមក្រដាសល្អ • តម្រឹមរូបថតស្វ័យប្រវត្តិ • ប្រអប់អ្នកធានាបើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV។</p>
+              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារទំនើប (៤២ គំរូ)</h2>
+              <p>រើសគំរូ ៤២ ស្តង់ដារអន្តរជាតិ • ∞ គ្មានដែនកំណត់ • អក្សរស្មើគែមក្រដាស • រូបថតតម្រឹមស្វ័យប្រវត្តិ។</p>
             </div>
             <form id="form-cv" class="stack">
               <div class="field">
@@ -411,20 +351,9 @@
                 </div>
               </div>
 
-              <div class="grid-2">
-                <div class="field">
-                  <label for="cv-email">អ៊ីមែល (Email)</label>
-                  <input id="cv-email" type="text" placeholder="example@gmail.com" />
-                </div>
-                <div class="field">
-                  <label for="cv-address">អាសយដ្ឋាន (Address)</label>
-                  <input id="cv-address" type="text" placeholder="រាជធានីភ្នំពេញ, កម្ពុជា" />
-                </div>
-              </div>
-
               <div class="field">
-                <label for="cv-summary">សង្ខេបប្រវត្តិវិជ្ជាជីវៈ (ទុកទទេឱ្យ AI សរសេរជូនក៏បាន)</label>
-                <textarea id="cv-summary" rows="2" placeholder="សង្ខេបខ្លីពីបទពិសោធន៍ និងគុណសម្បត្តិលេចធ្លោ..."></textarea>
+                <label for="cv-email">អ៊ីមែល (Email)</label>
+                <input id="cv-email" type="text" placeholder="example@gmail.com" />
               </div>
 
               <div class="field">
@@ -437,27 +366,38 @@
                 <textarea id="cv-education" rows="2" placeholder="បរិញ្ញាបត្រជាន់ខ្ពស់នីតិសាស្ត្រ | សាកលវិទ្យាល័យភូមិន្ទនីតិសាស្ត្រ | 2020–2022"></textarea>
               </div>
 
-              <div class="grid-2">
-                <div class="field">
-                  <label for="cv-skills">ជំនាញឯកទេស (ដាក់សញ្ញា , បំបែក)</label>
-                  <input id="cv-skills" type="text" placeholder="សវនកម្ម, វិភាគទិន្នន័យ, នីតិសាស្ត្រ, Excel Pro" />
-                </div>
-                <div class="field">
-                  <label for="cv-languages">ភាសា (ដាក់សញ្ញា , បំបែក)</label>
-                  <input id="cv-languages" type="text" value="ភាសាខ្មែរ (ភាសាកំណើត), ភាសាអង់គ្លេស (ល្អប្រសើរ)" />
-                </div>
+              <div class="field">
+                <label for="cv-skills">ជំនាញឯកទេស (ដាក់សញ្ញា , បំបែក)</label>
+                <input id="cv-skills" type="text" placeholder="សវនកម្ម, វិភាគទិន្នន័យ, នីតិសាស្ត្រ, Excel Pro" />
               </div>
 
-              <div class="grid-2">
-                <div class="field">
-                  <label for="cv-certs">វិញ្ញាបនបត្រ / វគ្គបណ្តុះបណ្តាល (ស្រេចចិត្ត)</label>
-                  <input id="cv-certs" type="text" placeholder="បើមិនមានទុកទទេ" />
+              <details class="compact-optional">
+                <summary>⚙️ ព័ត៌មានបន្ថែមស្រេចចិត្ត (អាសយដ្ឋាន, សង្ខេប, ភាសា, វិញ្ញាបនបត្រ, អ្នកធានា)</summary>
+                <div class="stack">
+                  <div class="field">
+                    <label for="cv-address">អាសយដ្ឋាន (Address)</label>
+                    <input id="cv-address" type="text" placeholder="រាជធានីភ្នំពេញ, កម្ពុជា" />
+                  </div>
+                  <div class="field">
+                    <label for="cv-summary">សង្ខេបប្រវត្តិវិជ្ជាជីវៈ (ទុកទទេឱ្យ AI សរសេរជូនក៏បាន)</label>
+                    <textarea id="cv-summary" rows="2" placeholder="សង្ខេបខ្លីពីបទពិសោធន៍ និងគុណសម្បត្តិលេចធ្លោ..."></textarea>
+                  </div>
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="cv-languages">ភាសា (ដាក់សញ្ញា , បំបែក)</label>
+                      <input id="cv-languages" type="text" value="ភាសាខ្មែរ (ភាសាកំណើត), ភាសាអង់គ្លេស (ល្អប្រសើរ)" />
+                    </div>
+                    <div class="field">
+                      <label for="cv-certs">វិញ្ញាបនបត្រ / វគ្គបណ្តុះបណ្តាល</label>
+                      <input id="cv-certs" type="text" placeholder="បើមិនមានទុកទទេ" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="cv-refs">អ្នកធានា / References (បើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV)</label>
+                    <input id="cv-refs" type="text" placeholder="ទុកទទេ បើមិនចង់ដាក់អ្នកធានាក្នុង CV" />
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="cv-refs">អ្នកធានា / References (បើមិនបំពេញនឹងមិនបង្ហាញក្នុង CV)</label>
-                  <input id="cv-refs" type="text" placeholder="ទុកទទេ បើមិនចង់ដាក់អ្នកធានាក្នុង CV" />
-                </div>
-              </div>
+              </details>
 
               <label class="toggle">
                 <input type="checkbox" id="opt-cv-cover" checked />
@@ -472,7 +412,7 @@
           <div id="panel-email" class="tab-content">
             <div class="card-hdr">
               <h2>សរសេរ E-mail ការទូត-ផ្លូវការ &amp; បកប្រែ E-mail</h2>
-              <p>ទម្រង់ស្តង់ដារការទូតអន្តរជាតិពេញលេញ (ក្បាល To/Subject, គារវកិច្ច, ខ្លឹមសារបែងចែកកថាខណ្ឌច្បាស់ និង Signature ផ្លូវការ) + បកប្រែជាភាសាខ្មែរ ១០០% មិនខុសន័យដើម!</p>
+              <p>ទម្រង់ស្តង់ដារការទូតអន្តរជាតិពេញលេញ (Header, Greeting, Body, Signature) និងបកប្រែជាខ្មែរច្បាស់លាស់។</p>
             </div>
 
             <div class="subtab-row">
@@ -502,60 +442,30 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label for="em-scope">វិសាលភាព</label>
-                  <select id="em-scope">
-                    <option value="international">ក្រៅស្រុក / អន្តរជាតិ (International)</option>
-                    <option value="local">ក្នុងស្រុក (Cambodia Domestic)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid-2">
-                <div class="field">
                   <label for="em-purpose">គោលបំណងនៃ E-mail</label>
                   <select id="em-purpose">
-                    <option value="fee_waiver_training">ស្នើសុំចូលរួមវគ្គបណ្តុះបណ្តាល (មិនគិតថ្លៃចុះឈ្មោះ)</option>
-                    <option value="fee_waiver_workshop">ស្នើសុំចូលរួមសិក្ខាសាលា (មិនគិតថ្លៃចុះឈ្មោះ)</option>
-                    <option value="fee_waiver_assembly">ស្នើសុំចូលរួមមហាសន្និបាត (មិនគិតថ្លៃចុះឈ្មោះ)</option>
-                    <option value="fee_waiver_conference">ស្នើសុំចូលរួមសន្និសីទ (មិនគិតថ្លៃចុះឈ្មោះ)</option>
-                    <option value="fee_waiver_outreach">ស្នើសុំចូលរួមកម្មវិធីផ្សព្វផ្សាយ (មិនគិតថ្លៃចុះឈ្មោះ)</option>
-                    <option value="fee_waiver_annual_meeting">ស្នើសុំចូលរួមប្រជុំប្រចាំឆ្នាំ (មិនគិតថ្លៃចុះឈ្មោះ)</option>
+                    <option value="fee_waiver_training">ស្នើសុំចូលរួមវគ្គបណ្តុះបណ្តាល (មិនគិតថ្លៃ)</option>
+                    <option value="fee_waiver_workshop">ស្នើសុំចូលរួមសិក្ខាសាលា (មិនគិតថ្លៃ)</option>
+                    <option value="fee_waiver_assembly">ស្នើសុំចូលរួមមហាសន្និបាត (មិនគិតថ្លៃ)</option>
+                    <option value="fee_waiver_conference">ស្នើសុំចូលរួមសន្និសីទ (មិនគិតថ្លៃ)</option>
+                    <option value="fee_waiver_outreach">ស្នើសុំចូលរួមកម្មវិធីផ្សព្វផ្សាយ (មិនគិតថ្លៃ)</option>
+                    <option value="fee_waiver_annual_meeting">ស្នើសុំចូលរួមប្រជុំប្រចាំឆ្នាំ (មិនគិតថ្លៃ)</option>
                     <option value="diplomatic_protocol">លិខិតការទូតផ្លូវការ (Diplomatic Protocol)</option>
                     <option value="official_institutional">លិខិតផ្លូវការស្ថាប័ន-ក្រុមហ៊ុន (Formal Official)</option>
                     <option value="gratitude_thank_you">លិខិតថ្លែងអំណរគុណ និងដឹងគុណ (Formal Thank-You)</option>
                     <option value="relationship_building">រក្សាទំនាក់ទំនងល្អ &amp; កិច្ចសហប្រតិបត្តិការ</option>
                   </select>
                 </div>
-                <div class="field">
-                  <label for="em-tone">កម្រិតវេយ្យាករណ៍ &amp; ភាសា</label>
-                  <select id="em-tone">
-                    <option value="diplomatic">ភាសាការទូតកម្រិតខ្ពស់ (High Diplomatic)</option>
-                    <option value="formal_official">ភាសាផ្លូវការស្ថាប័ន (Formal Official)</option>
-                    <option value="warm_relationship">ភាសាទំនាក់ទំនងល្អ (Executive Courtesy)</option>
-                    <option value="gratitude">ភាសាថ្លែងអំណរគុណ និងដឹងគុណ</option>
-                  </select>
-                </div>
               </div>
 
               <div class="grid-2">
                 <div class="field">
-                  <label for="em-rec-name">ឈ្មោះ / តួនាទីអ្នកទទួល</label>
-                  <input id="em-rec-name" type="text" placeholder="ឧ. H.E. Ambassador / Organizing Committee" />
-                </div>
-                <div class="field">
-                  <label for="em-rec-org">ឈ្មោះក្រសួង / ស្ថាប័ន / អង្គការ / ក្រុមហ៊ុនគោលដៅ</label>
+                  <label for="em-rec-org">ឈ្មោះស្ថាប័ន / អង្គការ / ក្រុមហ៊ុនគោលដៅ</label>
                   <input id="em-rec-org" type="text" placeholder="ឧ. ASEAN Secretariat / ADB / Embassy of..." />
                 </div>
-              </div>
-
-              <div class="grid-2">
                 <div class="field">
-                  <label for="em-topic">ឈ្មោះកម្មវិធី / វគ្គសិក្សា / ប្រធានបទ</label>
+                  <label for="em-topic">ឈ្មោះកម្មវិធី ឬប្រធានបទ</label>
                   <input id="em-topic" type="text" placeholder="ឧ. International Audit & Governance Summit 2026" />
-                </div>
-                <div class="field">
-                  <label for="em-date-loc">កាលបរិច្ឆេទ &amp; ទីកន្លែង (ស្រេចចិត្ត)</label>
-                  <input id="em-date-loc" type="text" placeholder="ឧ. 15–17 October 2026, Singapore" />
                 </div>
               </div>
 
@@ -565,21 +475,54 @@
                   <input id="em-sender-name" type="text" placeholder="ឧ. Sok Samnang" />
                 </div>
                 <div class="field">
-                  <label for="em-sender-title">តួនាទី និងស្ថាប័ន (Position &amp; Organization)</label>
+                  <label for="em-sender-title">តួនាទី និងស្ថាប័ន (Position &amp; Org)</label>
                   <input id="em-sender-title" type="text" placeholder="ឧ. Senior Audit Officer, Internal Audit Unit" />
                 </div>
               </div>
 
-              <div class="grid-2">
-                <div class="field">
-                  <label for="em-sender-email">អ៊ីមែលទំនាក់ទំនង (ស្រេចចិត្ត)</label>
-                  <input id="em-sender-email" type="text" placeholder="ទុកទទេបើមិនចាំបាច់" />
+              <details class="compact-optional">
+                <summary>⚙️ ការកំណត់បន្ថែមស្រេចចិត្ត (វិសាលភាព, កាលបរិច្ឆេទ, អ៊ីមែល/ទូរសព្ទ)</summary>
+                <div class="stack">
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="em-scope">វិសាលភាព</label>
+                      <select id="em-scope">
+                        <option value="international">ក្រៅស្រុក / អន្តរជាតិ (International)</option>
+                        <option value="local">ក្នុងស្រុក (Cambodia Domestic)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="em-tone">កម្រិតវេយ្យាករណ៍ &amp; ភាសា</label>
+                      <select id="em-tone">
+                        <option value="diplomatic">ភាសាការទូតកម្រិតខ្ពស់ (High Diplomatic)</option>
+                        <option value="formal_official">ភាសាផ្លូវការស្ថាប័ន (Formal Official)</option>
+                        <option value="warm_relationship">ភាសាទំនាក់ទំនងល្អ (Executive Courtesy)</option>
+                        <option value="gratitude">ភាសាថ្លែងអំណរគុណ និងដឹងគុណ</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="em-rec-name">ឈ្មោះ / តួនាទីអ្នកទទួល</label>
+                      <input id="em-rec-name" type="text" placeholder="ឧ. H.E. Ambassador / Organizing Committee" />
+                    </div>
+                    <div class="field">
+                      <label for="em-date-loc">កាលបរិច្ឆេទ &amp; ទីកន្លែង</label>
+                      <input id="em-date-loc" type="text" placeholder="ឧ. 15–17 October 2026, Singapore" />
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="em-sender-email">អ៊ីមែលទំនាក់ទំនង</label>
+                      <input id="em-sender-email" type="text" placeholder="ទុកទទេបើមិនចាំបាច់" />
+                    </div>
+                    <div class="field">
+                      <label for="em-sender-phone">លេខទូរសព្ទ</label>
+                      <input id="em-sender-phone" type="text" placeholder="ទុកទទេបើមិនចាំបាច់" />
+                    </div>
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="em-sender-phone">លេខទូរសព្ទ (ស្រេចចិត្ត)</label>
-                  <input id="em-sender-phone" type="text" placeholder="ទុកទទេបើមិនចាំបាច់" />
-                </div>
-              </div>
+              </details>
               <input id="em-sender-org" type="hidden" value="" />
 
               <div class="field">
@@ -856,6 +799,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=11.0"></script>
+  <script src="/static/app.js?v=12.0"></script>
 </body>
 </html>

@@ -83,13 +83,22 @@ def _add_km_para(
     first_line_indent_in: float = 0.0,
 ):
     p = doc_or_cell.add_paragraph()
-    p.alignment = align
+    eff_align = align
+    clean_t = (text or "").strip()
+    if (
+        align == WD_ALIGN_PARAGRAPH.LEFT
+        and not is_heading
+        and len(clean_t) >= 65
+        and not clean_t.startswith(("•", "-", "*", "◦", "▪", "«", "\"", "១", "២", "៣"))
+    ):
+        eff_align = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.alignment = eff_align
     p.paragraph_format.space_before = Pt(space_before)
     p.paragraph_format.space_after = Pt(space_after)
     p.paragraph_format.line_spacing = line_spacing
     if first_line_indent_in > 0:
         p.paragraph_format.first_line_indent = Inches(first_line_indent_in)
-    run = p.add_run(prepare_khmer_for_office(text, segment_words=False))
+    run = p.add_run(prepare_khmer_for_office(text, segment_words=(not is_heading)))
     set_docx_khmer_font(
         run,
         font_name=FONT_KHMER_HEADING if is_heading else FONT_KHMER_BODY,

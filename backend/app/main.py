@@ -48,6 +48,8 @@ from .services.pdf_to_khmer_pptx import convert_english_pdf_to_khmer_pptx
 from .services.slide_generator import generate_khmer_slides
 from .services.telegram_bot import telegram_bot_manager
 from .services.template_engine import list_custom_templates, list_themes
+from .services.visual_assets_engine import get_visual_catalog_count
+from .services.animation_engine import get_animation_presets_count
 from .services.work_teaching_docs import generate_work_or_teaching_doc
 
 
@@ -61,8 +63,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v11.0 PRO MAX — 8-in-1 Executive Workspace + Telegram Bot",
-    version="11.0.0",
+    title="Khmer AI Studio v12.0 PRO MAX — Auto-AI Slides, Docs & Telegram Bot",
+    version="12.0.0",
     lifespan=_lifespan,
 )
 
@@ -125,11 +127,14 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "11.0.0",
-        "modules_count": 8,
+        "version": "12.0.0",
+        "modules_count": 7,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
         "themes_count": len(list_themes()),
+        "visual_assets_count": get_visual_catalog_count(),
+        "animation_presets_count": get_animation_presets_count(),
+        "diagram_types_count": 15,
         "cv_templates_count": len(list_cv_templates()),
         "animations_ready": True,
         "three_pass_translation": True,
@@ -228,13 +233,13 @@ async def api_khmer_normalize(body: KhmerCheckBody):
 async def api_generate_slides(
     topic: str = Form(""),
     source_text: str = Form(""),
-    mode: str = Form("teaching"),
+    mode: str = Form("auto"),
     slide_count: int = Form(0),  # 0 = Auto unlimited based on full document!
     theme_id: str = Form("khmer_audit_exec"),
     custom_template_id: Optional[str] = Form(None),
-    audience: str = Form("សិស្ស-និស្សិត និងអ្នកជំនាញ"),
-    domain: str = Form("general"),
-    animation_style: str = Form("modern_smooth"),
+    audience: str = Form(""),
+    domain: str = Form("auto"),
+    animation_style: str = Form("auto"),
     include_animations: bool = Form(True),
     include_mascot: bool = Form(True),
     include_animated_visuals: bool = Form(True),
