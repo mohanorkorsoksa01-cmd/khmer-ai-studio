@@ -63,8 +63,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.2 PRO MAX — 9-in-1 Slides, Docs, Proofreader & Telegram Bot",
-    version="12.2.0",
+    title="Khmer AI Studio v12.3 PRO MAX — 9-in-1 Slides, Canva CV & Cover Letter, Docs & Telegram Bot",
+    version="12.3.0",
     lifespan=_lifespan,
 )
 
@@ -127,7 +127,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.2.0",
+        "version": "12.3.0",
         "modules_count": 9,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -351,6 +351,7 @@ async def api_generate_cv(
     full_name: str = Form(""),
     job_title: str = Form(""),
     target_organization: str = Form(""),
+    recipient_name: str = Form(""),
     email: str = Form(""),
     phone: str = Form(""),
     address: str = Form(""),
@@ -364,6 +365,8 @@ async def api_generate_cv(
     references_text: str = Form(""),
     language: str = Form("both"),
     template_id: str = Form("canva_navy_sidebar"),
+    font_en: str = Form("Calibri"),
+    font_km: str = Form("Khmer OS Siemreap"),
     include_cover_letter: bool = Form(True),
     ai_config_json: str = Form("{}"),
     photo: Optional[UploadFile] = File(None),
@@ -381,6 +384,7 @@ async def api_generate_cv(
         "job_title": job_title,
         "target_role": job_title,
         "target_organization": target_organization,
+        "recipient_name": recipient_name,
         "email": email,
         "phone": phone,
         "address": address,
@@ -400,6 +404,8 @@ async def api_generate_cv(
         include_cover_letter=include_cover_letter,
         photo_bytes=photo_bytes,
         ai_config=_parse_ai_config(ai_config_json),
+        font_en=font_en,
+        font_km=font_km,
     )
 
 

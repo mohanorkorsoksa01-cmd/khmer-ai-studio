@@ -1,5 +1,5 @@
 /**
- * Khmer AI Studio v12.2 PRO MAX — 9-in-1 Executive Controller
+ * Khmer AI Studio v12.3 PRO MAX — 9-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៨០ Themes + ៥២០ Visuals)",
@@ -21,6 +21,8 @@ const state = {
   cvTemplates: [],
   selectedCvTemplate: "canva_navy_sidebar",
   cvFilter: "all",
+  pendingPreviewKind: "",
+  pendingPreviewId: "",
   previewSlides: [],
   currentSlideIdx: 0,
   timerInterval: null,
@@ -68,6 +70,7 @@ async function init() {
   bindTelegramBot();
   bindHistory();
   bindSlideControls();
+  bindTemplatePreviewModal();
 
   try {
     const r = await fetch("/api/auth/status", { headers: authHeaders(), credentials: "same-origin" });
@@ -296,6 +299,395 @@ async function loadThemesAndTemplates() {
   }
 }
 
+function _photoShapeSvg(cx, cy, r, shape, ringCol, fillBg) {
+  if (shape === "rounded_rect") {
+    const x = cx - r * 0.85, y = cy - r * 1.05, w = r * 1.7, h = r * 2.1;
+    return `
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#ffffff" stroke="${ringCol}" stroke-width="2"/>
+      <circle cx="${cx}" cy="${cy - r * 0.25}" r="${r * 0.34}" fill="${ringCol}" opacity="0.72"/>
+      <path d="M${cx - r * 0.56} ${y + h - 2} C${cx - r * 0.45} ${cy + r * 0.15}, ${cx + r * 0.45} ${cy + r * 0.15}, ${cx + r * 0.56} ${y + h - 2}Z" fill="${ringCol}" opacity="0.55"/>
+    `;
+  }
+  return `
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="${ringCol}" stroke-width="2.2"/>
+    <circle cx="${cx}" cy="${cy - r * 0.2}" r="${r * 0.32}" fill="${ringCol}" opacity="0.75"/>
+    <path d="M${cx - r * 0.55} ${cy + r * 0.72} C${cx - r * 0.42} ${cy + r * 0.14}, ${cx + r * 0.42} ${cy + r * 0.14}, ${cx + r * 0.55} ${cy + r * 0.72}Z" fill="${ringCol}" opacity="0.58"/>
+  `;
+}
+
+function buildCvPreviewSvg(t) {
+  const p = t.primary || "#0f2342";
+  const s = t.secondary || "#ca8a04";
+  const bg = t.bg || "#f1f5f9";
+  const soft = t.accent_soft || "#f8fafc";
+  const darkSb = (t.sidebar_text || "#0f172a").toLowerCase().startsWith("#f");
+  const sbLine = darkSb ? "#cbd5e1" : "#475569";
+  const sbHdr = darkSb ? s : p;
+  const lay = t.layout || "sidebar_left";
+
+  if (lay === "sidebar_left" || lay === "sidebar_right") {
+    const sbX = lay === "sidebar_left" ? 0 : 120;
+    const mnX = lay === "sidebar_left" ? 68 : 10;
+    return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+      <rect width="180" height="245" fill="#ffffff"/>
+      <rect x="${sbX}" y="0" width="60" height="245" fill="${bg}"/>
+      ${_photoShapeSvg(sbX + 30, 32, 17, t.photo_shape, s, bg)}
+      <rect x="${sbX + 8}" y="58" width="26" height="4" rx="1.5" fill="${sbHdr}"/>
+      <rect x="${sbX + 8}" y="65" width="44" height="2" rx="1" fill="${s}"/>
+      <rect x="${sbX + 8}" y="71" width="38" height="3" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="${sbX + 8}" y="78" width="42" height="3" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="${sbX + 8}" y="85" width="34" height="3" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="${sbX + 8}" y="99" width="24" height="4" rx="1.5" fill="${sbHdr}"/>
+      <rect x="${sbX + 8}" y="108" width="44" height="4" rx="2" fill="${sbLine}" opacity="0.25"/>
+      <rect x="${sbX + 8}" y="108" width="38" height="4" rx="2" fill="${s}"/>
+      <rect x="${sbX + 8}" y="117" width="44" height="4" rx="2" fill="${sbLine}" opacity="0.25"/>
+      <rect x="${sbX + 8}" y="117" width="33" height="4" rx="2" fill="${s}"/>
+      <rect x="${sbX + 8}" y="126" width="44" height="4" rx="2" fill="${sbLine}" opacity="0.25"/>
+      <rect x="${sbX + 8}" y="126" width="29" height="4" rx="2" fill="${s}"/>
+      <rect x="${sbX + 8}" y="142" width="28" height="4" rx="1.5" fill="${sbHdr}"/>
+      <rect x="${sbX + 8}" y="150" width="38" height="3" rx="1" fill="${sbLine}" opacity="0.65"/>
+      <rect x="${sbX + 8}" y="157" width="32" height="3" rx="1" fill="${sbLine}" opacity="0.65"/>
+      <rect x="${mnX}" y="14" width="84" height="9" rx="2" fill="${p}"/>
+      <rect x="${mnX}" y="27" width="56" height="4.5" rx="1.5" fill="${s}"/>
+      <rect x="${mnX}" y="35" width="102" height="2" fill="${p}"/>
+      <rect x="${mnX}" y="44" width="54" height="4.5" rx="1" fill="${p}"/>
+      <rect x="${mnX}" y="51" width="102" height="1.5" fill="${s}"/>
+      <rect x="${mnX}" y="56" width="100" height="3" rx="1" fill="#475569"/>
+      <rect x="${mnX}" y="62" width="94" height="3" rx="1" fill="#475569"/>
+      <rect x="${mnX}" y="68" width="82" height="3" rx="1" fill="#475569"/>
+      <rect x="${mnX}" y="82" width="52" height="4.5" rx="1" fill="${p}"/>
+      <rect x="${mnX}" y="89" width="102" height="1.5" fill="${s}"/>
+      <rect x="${mnX}" y="95" width="66" height="4" rx="1" fill="${p}" opacity="0.88"/>
+      <rect x="${mnX}" y="102" width="98" height="3" rx="1" fill="#64748b"/>
+      <rect x="${mnX}" y="108" width="90" height="3" rx="1" fill="#64748b"/>
+      <rect x="${mnX}" y="118" width="60" height="4" rx="1" fill="${p}" opacity="0.88"/>
+      <rect x="${mnX}" y="125" width="96" height="3" rx="1" fill="#64748b"/>
+      <rect x="${mnX}" y="131" width="85" height="3" rx="1" fill="#64748b"/>
+      <rect x="${mnX}" y="146" width="44" height="4.5" rx="1" fill="${p}"/>
+      <rect x="${mnX}" y="153" width="102" height="1.5" fill="${s}"/>
+      <rect x="${mnX}" y="159" width="76" height="3.5" rx="1" fill="#334155"/>
+      <rect x="${mnX}" y="166" width="64" height="3" rx="1" fill="#64748b"/>
+    </svg>`;
+  }
+
+  if (lay === "banner_2col" || lay === "dual_accent_banner") {
+    const rightHdrFill = lay === "dual_accent_banner" ? s : p;
+    return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+      <rect width="180" height="245" fill="#ffffff"/>
+      <rect x="0" y="0" width="132" height="46" fill="${p}"/>
+      <rect x="132" y="0" width="48" height="46" fill="${rightHdrFill}"/>
+      <rect x="10" y="10" width="78" height="8" rx="2" fill="#ffffff"/>
+      <rect x="10" y="22" width="52" height="4" rx="1.5" fill="#e2e8f0"/>
+      <rect x="10" y="30" width="96" height="3" rx="1" fill="#cbd5e1" opacity="0.85"/>
+      ${_photoShapeSvg(156, 23, 15, t.photo_shape, lay === "dual_accent_banner" ? "#ffffff" : s, rightHdrFill)}
+      <rect x="0" y="50" width="58" height="195" fill="${bg}"/>
+      <rect x="8" y="60" width="30" height="4" rx="1" fill="${p}"/>
+      <rect x="8" y="67" width="42" height="3" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="8" y="74" width="38" height="3" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="8" y="88" width="28" height="4" rx="1" fill="${p}"/>
+      <rect x="8" y="96" width="42" height="4" rx="2" fill="#cbd5e1"/>
+      <rect x="8" y="96" width="36" height="4" rx="2" fill="${s}"/>
+      <rect x="8" y="104" width="42" height="4" rx="2" fill="#cbd5e1"/>
+      <rect x="8" y="104" width="30" height="4" rx="2" fill="${s}"/>
+      <rect x="66" y="58" width="54" height="4.5" rx="1" fill="${p}"/>
+      <rect x="66" y="65" width="104" height="1.5" fill="${s}"/>
+      <rect x="66" y="70" width="102" height="3" rx="1" fill="#475569"/>
+      <rect x="66" y="76" width="94" height="3" rx="1" fill="#475569"/>
+      <rect x="66" y="90" width="56" height="4.5" rx="1" fill="${p}"/>
+      <rect x="66" y="97" width="104" height="1.5" fill="${s}"/>
+      <rect x="66" y="103" width="70" height="4" rx="1" fill="${p}" opacity="0.85"/>
+      <rect x="66" y="110" width="98" height="3" rx="1" fill="#64748b"/>
+      <rect x="66" y="116" width="90" height="3" rx="1" fill="#64748b"/>
+      <rect x="66" y="130" width="52" height="4.5" rx="1" fill="${p}"/>
+      <rect x="66" y="137" width="104" height="1.5" fill="${s}"/>
+      <rect x="66" y="143" width="84" height="3.5" rx="1" fill="#334155"/>
+    </svg>`;
+  }
+
+  // split_card, timeline_modern, exec_stripe, classic_ats
+  const isCard = lay === "split_card" || lay === "timeline_modern";
+  return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+    <rect width="180" height="245" fill="#ffffff"/>
+    <rect x="0" y="0" width="115" height="5" fill="${p}"/>
+    <rect x="115" y="0" width="65" height="5" fill="${s}"/>
+    ${isCard ? `<rect x="8" y="10" width="164" height="40" rx="5" fill="${soft}"/>` : ""}
+    ${lay === "timeline_modern" ? `<rect x="8" y="10" width="4" height="40" rx="1" fill="${p}"/>` : ""}
+    <rect x="16" y="16" width="82" height="8" rx="2" fill="${p}"/>
+    <rect x="16" y="28" width="56" height="4" rx="1.5" fill="${s}"/>
+    <rect x="16" y="36" width="96" height="3" rx="1" fill="#64748b"/>
+    ${_photoShapeSvg(150, 30, 14, t.photo_shape, s, "#ffffff")}
+    <rect x="10" y="54" width="160" height="2" fill="${p}"/>
+    <rect x="10" y="64" width="58" height="4.5" rx="1" fill="${p}"/>
+    <rect x="10" y="71" width="160" height="1.5" fill="${s}"/>
+    <rect x="10" y="76" width="156" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="82" width="144" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="96" width="58" height="4.5" rx="1" fill="${p}"/>
+    <rect x="10" y="103" width="160" height="1.5" fill="${s}"/>
+    ${lay === "timeline_modern" ? `<rect x="46" y="109" width="2" height="44" fill="${s}"/>` : ""}
+    <rect x="${lay === "timeline_modern" ? 54 : 10}" y="110" width="90" height="4" rx="1" fill="${p}"/>
+    <rect x="${lay === "timeline_modern" ? 54 : 10}" y="117" width="112" height="3" rx="1" fill="#64748b"/>
+    <rect x="${lay === "timeline_modern" ? 54 : 10}" y="123" width="102" height="3" rx="1" fill="#64748b"/>
+    <rect x="${lay === "timeline_modern" ? 54 : 10}" y="135" width="84" height="4" rx="1" fill="${p}"/>
+    <rect x="${lay === "timeline_modern" ? 54 : 10}" y="142" width="108" height="3" rx="1" fill="#64748b"/>
+    <rect x="10" y="160" width="52" height="4.5" rx="1" fill="${p}"/>
+    <rect x="10" y="167" width="160" height="1.5" fill="${s}"/>
+    <rect x="10" y="173" width="126" height="3.5" rx="1" fill="#334155"/>
+    <rect x="10" y="180" width="94" height="3" rx="1" fill="#64748b"/>
+  </svg>`;
+}
+
+function buildCoverLetterPreviewSvg(t) {
+  const p = t.primary || "#0f2342";
+  const s = t.secondary || "#ca8a04";
+  const bg = t.bg || "#f1f5f9";
+  const darkSb = (t.sidebar_text || "#0f172a").toLowerCase().startsWith("#f");
+  const sbLine = darkSb ? "#cbd5e1" : "#475569";
+  const sbHdr = darkSb ? s : p;
+  const lay = t.layout || "sidebar_left";
+  const useCanvaSidebar = lay === "sidebar_left" || lay === "sidebar_right" || lay === "split_card";
+
+  if (useCanvaSidebar) {
+    return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+      <rect width="180" height="245" fill="#ffffff"/>
+      <rect x="0" y="0" width="82" height="5" fill="${p}"/>
+      <rect x="82" y="0" width="98" height="5" fill="${s}"/>
+      <rect x="0" y="5" width="60" height="240" fill="${bg}"/>
+      ${_photoShapeSvg(30, 34, 17, "circle", s, bg)}
+      <rect x="10" y="56" width="40" height="5" rx="1.5" fill="${darkSb ? "#ffffff" : p}"/>
+      <rect x="14" y="64" width="32" height="3" rx="1" fill="${s}"/>
+      <rect x="10" y="71" width="40" height="1" fill="${s}"/>
+      <rect x="8" y="79" width="24" height="4" rx="1" fill="${sbHdr}"/>
+      <rect x="8" y="86" width="44" height="2.5" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="8" y="91" width="40" height="2.5" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="8" y="96" width="36" height="2.5" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="8" y="109" width="22" height="4" rx="1" fill="${sbHdr}"/>
+      <rect x="8" y="116" width="44" height="4" rx="2" fill="${sbLine}" opacity="0.25"/>
+      <rect x="8" y="116" width="39" height="4" rx="2" fill="${s}"/>
+      <rect x="8" y="124" width="44" height="4" rx="2" fill="${sbLine}" opacity="0.25"/>
+      <rect x="8" y="124" width="34" height="4" rx="2" fill="${s}"/>
+      <rect x="8" y="132" width="44" height="4" rx="2" fill="${sbLine}" opacity="0.25"/>
+      <rect x="8" y="132" width="30" height="4" rx="2" fill="${s}"/>
+      <rect x="8" y="146" width="26" height="4" rx="1" fill="${sbHdr}"/>
+      <rect x="8" y="154" width="40" height="2.5" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="8" y="160" width="35" height="2.5" rx="1" fill="${sbLine}" opacity="0.7"/>
+      <rect x="68" y="18" width="44" height="4.5" rx="1" fill="${p}"/>
+      <rect x="68" y="25" width="36" height="3" rx="1" fill="#64748b"/>
+      <rect x="68" y="30" width="40" height="3" rx="1" fill="#64748b"/>
+      <rect x="136" y="18" width="34" height="3.5" rx="1" fill="#475569"/>
+      <rect x="68" y="45" width="42" height="4.5" rx="1" fill="${p}"/>
+      <rect x="68" y="55" width="102" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="61" width="98" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="67" width="92" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="73" width="76" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="84" width="102" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="90" width="96" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="96" width="100" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="102" width="84" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="113" width="102" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="119" width="94" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="125" width="68" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="142" width="32" height="3.5" rx="1" fill="#64748b"/>
+      <rect x="68" y="156" width="48" height="4.5" rx="1" fill="${p}"/>
+      <rect x="68" y="163" width="36" height="3" rx="1" fill="#64748b"/>
+    </svg>`;
+  }
+
+  // Novoresume Executive Banner Cover Letter
+  return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+    <rect width="180" height="245" fill="#ffffff"/>
+    <rect x="10" y="12" width="78" height="8" rx="2" fill="${p}"/>
+    <rect x="10" y="23" width="54" height="4" rx="1" fill="${s}"/>
+    ${_photoShapeSvg(156, 20, 12, t.photo_shape, s, "#ffffff")}
+    <rect x="10" y="36" width="160" height="24" rx="4" fill="${p}"/>
+    <rect x="18" y="42" width="52" height="3" rx="1" fill="#f8fafc"/>
+    <rect x="96" y="42" width="52" height="3" rx="1" fill="#f8fafc"/>
+    <rect x="18" y="50" width="46" height="3" rx="1" fill="#cbd5e1"/>
+    <rect x="96" y="50" width="48" height="3" rx="1" fill="#cbd5e1"/>
+    <rect x="10" y="67" width="48" height="4" rx="1" fill="${p}"/>
+    <rect x="10" y="73" width="40" height="3" rx="1" fill="#64748b"/>
+    <rect x="136" y="67" width="34" height="3.5" rx="1" fill="#475569"/>
+    <rect x="10" y="84" width="56" height="2.5" fill="${p}"/>
+    <rect x="66" y="84" width="104" height="2.5" fill="${s}"/>
+    <rect x="10" y="94" width="44" height="4" rx="1" fill="${p}"/>
+    <rect x="10" y="103" width="160" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="109" width="154" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="115" width="140" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="125" width="160" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="131" width="156" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="137" width="128" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="147" width="158" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="153" width="144" height="3" rx="1" fill="#475569"/>
+    <rect x="10" y="166" width="56" height="2.5" fill="${p}"/>
+    <rect x="66" y="166" width="104" height="2.5" fill="${s}"/>
+    <rect x="10" y="176" width="30" height="3.5" rx="1" fill="#64748b"/>
+    <rect x="10" y="188" width="50" height="4.5" rx="1" fill="${p}"/>
+  </svg>`;
+}
+
+function _singleSlideTileSvg(t, kind) {
+  const bg = t.bg || "#ffffff";
+  const surf = t.surface || (t.is_dark ? "#1e293b" : "#ffffff");
+  const p = t.primary || "#0a2a72";
+  const s = t.secondary || "#0d7a86";
+  const acc = t.accent || s;
+  const txt = t.is_dark ? "#f8fafc" : "#1e293b";
+  const muted = t.is_dark ? "#cbd5e1" : "#64748b";
+
+  if (kind === "cover") {
+    return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+      <rect width="160" height="90" fill="${bg}"/>
+      <polygon points="0,0 105,0 76,90 0,90" fill="${p}"/>
+      <polygon points="76,90 105,0 113,0 84,90" fill="${s}"/>
+      <rect x="12" y="24" width="42" height="5" rx="2" fill="${acc}"/>
+      <rect x="12" y="34" width="66" height="9" rx="2" fill="#ffffff"/>
+      <rect x="12" y="47" width="52" height="7" rx="2" fill="#e2e8f0"/>
+      <circle cx="128" cy="45" r="21" fill="${surf}" stroke="${acc}" stroke-width="2.5"/>
+      <rect x="118" y="38" width="20" height="14" rx="3" fill="${s}" opacity="0.85"/>
+    </svg>`;
+  }
+  if (kind === "exec") {
+    return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+      <rect width="160" height="90" fill="${bg}"/>
+      <polygon points="94,0 160,0 160,72" fill="${p}"/>
+      <polygon points="90,0 98,0 160,66 160,76" fill="${acc}"/>
+      <rect x="116" y="14" width="34" height="5" rx="1.5" fill="#ffffff"/>
+      <rect x="12" y="16" width="64" height="6" rx="1.5" fill="${p}"/>
+      <rect x="12" y="30" width="76" height="4" rx="1" fill="${txt}" opacity="0.75"/>
+      <rect x="12" y="38" width="68" height="4" rx="1" fill="${muted}"/>
+      <rect x="12" y="50" width="76" height="4" rx="1" fill="${txt}" opacity="0.75"/>
+      <rect x="12" y="58" width="64" height="4" rx="1" fill="${muted}"/>
+    </svg>`;
+  }
+  if (kind === "overview") {
+    return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+      <rect width="160" height="90" fill="${p}"/>
+      <rect x="18" y="10" width="84" height="6" rx="2" fill="#ffffff"/>
+      <rect x="18" y="24" width="124" height="16" rx="4" fill="${surf}"/>
+      <rect x="24" y="27" width="12" height="10" rx="2" fill="${s}"/>
+      <rect x="42" y="28" width="72" height="3.5" rx="1" fill="${txt}"/>
+      <rect x="42" y="34" width="88" height="2.5" rx="1" fill="${muted}"/>
+      <rect x="18" y="45" width="124" height="16" rx="4" fill="${surf}"/>
+      <rect x="24" y="48" width="12" height="10" rx="2" fill="${acc}"/>
+      <rect x="42" y="49" width="68" height="3.5" rx="1" fill="${txt}"/>
+      <rect x="42" y="55" width="82" height="2.5" rx="1" fill="${muted}"/>
+      <rect x="18" y="66" width="124" height="16" rx="4" fill="${surf}"/>
+      <rect x="24" y="69" width="12" height="10" rx="2" fill="${p}"/>
+      <rect x="42" y="70" width="74" height="3.5" rx="1" fill="${txt}"/>
+    </svg>`;
+  }
+  if (kind === "swot") {
+    return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+      <rect width="160" height="90" fill="${bg}"/>
+      <rect x="44" y="8" width="72" height="6" rx="2" fill="${txt}"/>
+      <rect x="10" y="20" width="33" height="62" rx="3" fill="${p}"/>
+      <rect x="46" y="20" width="33" height="62" rx="3" fill="${s}"/>
+      <rect x="82" y="20" width="33" height="62" rx="3" fill="${p}" opacity="0.88"/>
+      <rect x="118" y="20" width="32" height="62" rx="3" fill="${s}" opacity="0.9"/>
+      <rect x="14" y="27" width="24" height="4" rx="1" fill="#ffffff"/>
+      <rect x="50" y="27" width="24" height="4" rx="1" fill="#ffffff"/>
+      <rect x="86" y="27" width="24" height="4" rx="1" fill="#ffffff"/>
+      <rect x="122" y="27" width="24" height="4" rx="1" fill="#ffffff"/>
+    </svg>`;
+  }
+  if (kind === "chevron") {
+    return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+      <rect width="160" height="90" fill="${bg}"/>
+      <rect x="10" y="8" width="64" height="6" rx="2" fill="${p}"/>
+      <polygon points="10,22 42,22 48,30 42,38 10,38 15,30" fill="${p}"/>
+      <polygon points="46,22 78,22 84,30 78,38 46,38 51,30" fill="${s}"/>
+      <polygon points="82,22 114,22 120,30 114,38 82,38 87,30" fill="${acc}"/>
+      <polygon points="118,22 148,22 154,30 148,38 118,38 123,30" fill="${p}"/>
+      <rect x="12" y="46" width="66" height="32" rx="4" fill="${surf}" stroke="${s}" stroke-width="1"/>
+      <rect x="84" y="46" width="66" height="32" rx="4" fill="${surf}" stroke="${p}" stroke-width="1"/>
+    </svg>`;
+  }
+  // chart
+  return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+    <rect width="160" height="90" fill="${bg}"/>
+    <rect x="104" y="0" width="56" height="90" fill="${p}"/>
+    <rect x="12" y="10" width="52" height="6" rx="2" fill="${txt}"/>
+    <rect x="16" y="52" width="12" height="24" rx="2" fill="${s}"/>
+    <rect x="33" y="40" width="12" height="36" rx="2" fill="${p}"/>
+    <rect x="50" y="28" width="12" height="48" rx="2" fill="${acc}"/>
+    <rect x="67" y="44" width="12" height="32" rx="2" fill="${s}"/>
+    <rect x="84" y="34" width="12" height="42" rx="2" fill="${p}"/>
+    <rect x="112" y="22" width="38" height="4" rx="1" fill="#ffffff"/>
+    <rect x="112" y="32" width="34" height="3" rx="1" fill="#cbd5e1"/>
+    <rect x="112" y="39" width="36" height="3" rx="1" fill="#cbd5e1"/>
+  </svg>`;
+}
+
+function buildSlideDeckPreviewSvg(t) {
+  return `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%;height:100%;padding:3px;background:#e2e8f0;">
+      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "cover")}</div>
+      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "exec")}</div>
+      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "chevron")}</div>
+      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "chart")}</div>
+    </div>
+  `;
+}
+
+function openTemplateShowcaseModal(kind, id) {
+  const modal = $("tpl-preview-modal");
+  const titleEl = $("tpl-preview-title");
+  const subEl = $("tpl-preview-subtitle");
+  const bodyEl = $("tpl-preview-body");
+  state.pendingPreviewKind = kind;
+  state.pendingPreviewId = id;
+
+  if (kind === "cv") {
+    const t = state.cvTemplates.find((x) => x.id === id);
+    if (!t) return;
+    titleEl.textContent = `គំរូ CV & Cover Letter៖ ${t.name_km}`;
+    subEl.textContent = `ប្រភេទ៖ ${t.badge || "2026"} • ប្លង់៖ ${t.layout} • Cover Letter ភាសាអង់គ្លេសសុទ្ធតាមស្តង់ដារ Canva / Novoresume`;
+    bodyEl.innerHTML = `
+      <div class="tpl-preview-dual">
+        <div class="tpl-preview-page-card">
+          <div class="tpl-preview-page-cap">ទំព័រទី ១ — ប្រវត្តិរូបសង្ខេប (CV + PROFESSIONAL SUMMARY)</div>
+          ${buildCvPreviewSvg(t)}
+        </div>
+        <div class="tpl-preview-page-card">
+          <div class="tpl-preview-page-cap">ទំព័រទី ២ — Cover Letter (ភាសាអង់គ្លេសសុទ្ធ ១០០%)</div>
+          ${buildCoverLetterPreviewSvg(t)}
+        </div>
+      </div>
+    `;
+  } else {
+    const t = state.themes.find((x) => x.id === id);
+    if (!t) return;
+    titleEl.textContent = `គំរូស្លាយ ៦ ទម្រង់៖ ${t.name_km}`;
+    subEl.textContent = `${t.description_km || t.name_en} • Auto-AI រើសដ្យាក្រាម & Animation ស្វ័យប្រវត្តិ`;
+    bodyEl.innerHTML = `
+      <div class="tpl-preview-slides-6">
+        <div class="tpl-preview-slide-tile">${_singleSlideTileSvg(t, "cover")}</div>
+        <div class="tpl-preview-slide-tile">${_singleSlideTileSvg(t, "exec")}</div>
+        <div class="tpl-preview-slide-tile">${_singleSlideTileSvg(t, "overview")}</div>
+        <div class="tpl-preview-slide-tile">${_singleSlideTileSvg(t, "swot")}</div>
+        <div class="tpl-preview-slide-tile">${_singleSlideTileSvg(t, "chevron")}</div>
+        <div class="tpl-preview-slide-tile">${_singleSlideTileSvg(t, "chart")}</div>
+      </div>
+    `;
+  }
+  modal.classList.remove("hidden");
+}
+
+function bindTemplatePreviewModal() {
+  $("btn-close-tpl-preview").addEventListener("click", () => {
+    $("tpl-preview-modal").classList.add("hidden");
+  });
+  $("btn-select-previewed-tpl").addEventListener("click", () => {
+    if (state.pendingPreviewKind === "cv" && state.pendingPreviewId) {
+      state.selectedCvTemplate = state.pendingPreviewId;
+      renderCvThemeGrid();
+    } else if (state.pendingPreviewKind === "slide" && state.pendingPreviewId) {
+      state.selectedTheme = state.pendingPreviewId;
+      renderThemeGrid();
+    }
+    $("tpl-preview-modal").classList.add("hidden");
+  });
+}
+
 function renderCvThemeGrid() {
   const grid = $("cv-theme-grid");
   if (!grid) return;
@@ -306,16 +698,17 @@ function renderCvThemeGrid() {
     card.className = `theme-card ${t.id === state.selectedCvTemplate ? "selected" : ""}`;
     card.title = `${t.name_km} (${t.layout})`;
     card.innerHTML = `
-      <div class="row-between" style="margin-bottom:4px;">
-        <div class="theme-swatches" style="margin:0;">
-          <span class="swatch" style="background:${t.primary}"></span>
-          <span class="swatch" style="background:${t.secondary}"></span>
-          <span class="swatch" style="background:${t.bg || "#f8fafc"}"></span>
-        </div>
-        <span style="font-size:0.64rem;color:#0d7a86;font-weight:700;">${escapeHtml(t.badge || "2026")}</span>
+      <div class="cv-thumb-wrap">${buildCvPreviewSvg(t)}</div>
+      <div class="theme-badge-row">
+        <span class="theme-style-tag">${escapeHtml(t.badge || "2026")}</span>
+        <button type="button" class="btn-zoom-tpl">🔍 មើលធំ</button>
       </div>
       <div class="theme-name">${escapeHtml(t.name_km)}</div>
     `;
+    card.querySelector(".btn-zoom-tpl").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openTemplateShowcaseModal("cv", t.id);
+    });
     card.addEventListener("click", () => {
       state.selectedCvTemplate = t.id;
       grid.querySelectorAll(".theme-card").forEach((el) => el.classList.remove("selected"));
@@ -333,29 +726,18 @@ function renderThemeGrid() {
     const card = document.createElement("div");
     card.className = `theme-card ${t.id === state.selectedTheme ? "selected" : ""}`;
     card.title = t.description_km;
-    const acc = t.accent || t.secondary;
-    const surf = t.surface || (t.is_dark ? "#1e293b" : "#ffffff");
-    const txtCol = t.is_dark ? "#f8fafc" : t.primary;
-    const lineCol = t.is_dark ? "#cbd5e1" : "#475569";
     card.innerHTML = `
-      <div class="theme-mini-slide" style="background:${t.bg};">
-        <div class="theme-mini-bar" style="background:linear-gradient(90deg, ${t.primary} 0%, ${t.secondary} 70%, ${acc} 100%);"></div>
-        <div class="theme-mini-title" style="color:${txtCol};">${escapeHtml(t.name_en || t.id)}</div>
-        <div class="theme-mini-body">
-          <div class="theme-mini-lines">
-            <span style="width:92%;background:${lineCol};"></span>
-            <span style="width:74%;background:${t.secondary};"></span>
-            <span style="width:82%;background:${lineCol};"></span>
-          </div>
-          <div class="theme-mini-card" style="background:${surf};border-left-color:${acc};box-shadow:0 1px 4px rgba(0,0,0,0.08);"></div>
-        </div>
-      </div>
+      <div class="slide-showcase-thumb">${buildSlideDeckPreviewSvg(t)}</div>
       <div class="theme-badge-row">
-        <span class="theme-style-tag">${escapeHtml(t.chrome_style || "modern")}</span>
         <span class="theme-style-tag">${t.category === "local" ? "🇰🇭 ខ្មែរ" : "🌍 សកល"}</span>
+        <button type="button" class="btn-zoom-tpl">🔍 មើលធំ</button>
       </div>
       <div class="theme-name">${escapeHtml(t.name_km)}</div>
     `;
+    card.querySelector(".btn-zoom-tpl").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openTemplateShowcaseModal("slide", t.id);
+    });
     card.addEventListener("click", () => {
       state.selectedTheme = t.id;
       grid.querySelectorAll(".theme-card").forEach((el) => el.classList.remove("selected"));
@@ -638,9 +1020,11 @@ function bindForms() {
     fd.append("full_name", $("cv-name").value.trim());
     fd.append("job_title", $("cv-title").value.trim());
     fd.append("target_organization", $("cv-target-org").value.trim());
+    fd.append("recipient_name", $("cv-recipient-name").value.trim());
     fd.append("email", $("cv-email").value.trim());
     fd.append("phone", $("cv-phone").value.trim());
     fd.append("address", $("cv-address").value.trim());
+    fd.append("linkedin_or_web", $("cv-web").value.trim());
     fd.append("summary_text", $("cv-summary").value.trim());
     fd.append("experience_text", $("cv-experience").value.trim());
     fd.append("education_text", $("cv-education").value.trim());
@@ -650,6 +1034,8 @@ function bindForms() {
     fd.append("references_text", $("cv-refs").value.trim());
     fd.append("language", $("cv-language").value);
     fd.append("template_id", state.selectedCvTemplate);
+    fd.append("font_en", $("cv-font-en").value);
+    fd.append("font_km", $("cv-font-km").value);
     fd.append("include_cover_letter", $("opt-cv-cover").checked ? "true" : "false");
     fd.append("ai_config_json", JSON.stringify(state.aiConfig));
     const photo = $("cv-photo").files[0];

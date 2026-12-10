@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>Khmer AI Studio v12.2 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
+  <title>Khmer AI Studio v12.3 PRO MAX — ស្ទូឌីយោឯកសារ ស្លាយ CV E-mail &amp; Telegram Bot</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0c1932" />
-  <link rel="stylesheet" href="/static/styles.css?v=12.2" />
+  <link rel="stylesheet" href="/static/styles.css?v=12.3" />
 </head>
 <body>
   <!-- Password Gate -->
@@ -15,7 +15,7 @@
       <div class="login-logo">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
-      <h1>Khmer AI Studio v12.2 PRO MAX</h1>
+      <h1>Khmer AI Studio v12.3 PRO MAX</h1>
       <p class="muted" style="margin:6px 0 20px;">ប្រព័ន្ធការពារសុវត្ថិភាពផ្ទាល់ខ្លួន • សូមបញ្ចូលពាក្យសម្ងាត់ដើម្បីចូលប្រើប្រាស់</p>
       <form id="form-login" class="stack">
         <div class="field" style="text-align:left;">
@@ -41,7 +41,7 @@
         <div class="brand-mark">KA</div>
         <div>
           <div class="brand-name">Khmer AI Studio</div>
-          <div class="brand-ver">v12.2 PRO MAX • Unlimited</div>
+          <div class="brand-ver">v12.3 PRO MAX • Unlimited</div>
         </div>
       </div>
 
@@ -305,23 +305,42 @@
           <!-- MODULE 6: 42 Modern 2025/2026 Canva / Novoresume / Enhancv / UN CV & Cover Letter Studio -->
           <div id="panel-cv" class="tab-content">
             <div class="card-hdr">
-              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារទំនើប (៤២ គំរូ)</h2>
-              <p>រើសគំរូ ៤២ ស្តង់ដារអន្តរជាតិ • ∞ គ្មានដែនកំណត់ • អក្សរស្មើគែមក្រដាស • រូបថតតម្រឹមស្វ័យប្រវត្តិ។</p>
+              <h2>បង្កើត CV &amp; Cover Letter ស្តង់ដារ Canva / Novoresume (៤២ គំរូ)</h2>
+              <p>ភាសាខ្មែរសុទ្ធ ឬអង់គ្លេសសុទ្ធហាមលាយគ្នា • Cover Letter ភាសាអង់គ្លេសសុទ្ធ • អក្សរស្អាតតម្រឹមឆ្វេងស្មើ • ចុច «មើលធំ» លើគំរូនីមួយៗបាន!</p>
             </div>
             <form id="form-cv" class="stack">
               <div class="field">
-                <label for="cv-language">ភាសា CV &amp; Cover Letter</label>
+                <label for="cv-language">ភាសា CV &amp; Cover Letter (ហាមលាយភាសា)</label>
                 <select id="cv-language">
-                  <option value="both">ទាំងភាសាខ្មែរ និងភាសាអង់គ្លេស (២ ភាសា — លឿន Parallel)</option>
-                  <option value="km">ភាសាខ្មែរសុទ្ធ (ស្តង់ដារផ្លូវការ)</option>
-                  <option value="en">ភាសាអង់គ្លេសសុទ្ធ (International ATS)</option>
+                  <option value="both">ទាំងភាសាខ្មែរសុទ្ធ + អង់គ្លេសសុទ្ធ + Cover Letter អង់គ្លេសសុទ្ធ</option>
+                  <option value="km">CV ភាសាខ្មែរសុទ្ធ + Cover Letter អង់គ្លេសសុទ្ធ</option>
+                  <option value="en">CV ភាសាអង់គ្លេសសុទ្ធ + Cover Letter អង់គ្លេសសុទ្ធ (ATS)</option>
                 </select>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-font-en">ពុម្ពអក្សរអង់គ្លេសស្តង់ដារ (CV &amp; Cover Letter)</label>
+                  <select id="cv-font-en">
+                    <option value="Calibri" selected>Calibri (ស្តង់ដារក្រុមហ៊ុន &amp; UN)</option>
+                    <option value="Segoe UI">Segoe UI (ទំនើប Canva / Novoresume)</option>
+                    <option value="Georgia">Georgia (ផ្លូវការ Executive / Law)</option>
+                    <option value="Arial">Arial (ATS Clean Classic)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cv-font-km">ពុម្ពអក្សរខ្មែរស្តង់ដារ (សម្រាប់ CV ខ្មែរ)</label>
+                  <select id="cv-font-km">
+                    <option value="Khmer OS Siemreap" selected>Khmer OS Siemreap (ស្អាតច្បាស់ងាយអាន)</option>
+                    <option value="Khmer OS Battambang">Khmer OS Battambang (ពេញនិយមរដ្ឋបាល)</option>
+                  </select>
+                </div>
               </div>
 
               <!-- Visual 42 Modern CV Template Gallery -->
               <div class="field">
-                <div class="row-between" style="margin-bottom:6px;">
-                  <label style="margin:0;">ជ្រើសរើសគំរូ CV ទំនើប ២០២៥–២០២៦ (៤២ គំរូស្តង់ដារអន្តរជាតិ)</label>
+                <div class="row-between" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                  <label style="margin:0;">ជ្រើសរើសគំរូ CV &amp; Cover Letter (៤២ គំរូ — ចុច «មើលធំ» ដើម្បីមើលរូបរាង)</label>
                   <div class="filter-pills" id="cv-filter-pills">
                     <button type="button" class="fpill cv-fpill active" data-cvfilter="all">ទាំងអស់ (42)</button>
                     <button type="button" class="fpill cv-fpill" data-cvfilter="executive">Executive</button>
@@ -331,12 +350,12 @@
                     <button type="button" class="fpill cv-fpill" data-cvfilter="creative_tech">Tech &amp; Data</button>
                   </div>
                 </div>
-                <div id="cv-theme-grid" class="theme-grid"></div>
+                <div id="cv-theme-grid" class="cv-theme-grid"></div>
               </div>
 
               <!-- Compact Filename-Only Photo Uploader (NO Giant Image!) -->
               <div class="field section-box">
-                <label style="margin-bottom:6px;">រូបថតដាក់ក្នុង CV (ស្រេចចិត្ត — កម្មវិធីនឹងកាត់តម្រឹមស្តង់ដារស្វ័យប្រវត្តិក្នុង .docx)</label>
+                <label style="margin-bottom:6px;">រូបថតដាក់ក្នុង CV (ស្រេចចិត្ត — កម្មវិធីតម្រឹមផ្ទៃមុខ និងស៊ុមមូល/4x6 ស្វ័យប្រវត្តិ)</label>
                 <div class="file-chip-row">
                   <input type="file" id="cv-photo" accept="image/*" hidden />
                   <button type="button" id="btn-pick-cv-photo" class="btn-outline">ជ្រើសរើសរូបថត (JPG / PNG)</button>
@@ -350,7 +369,7 @@
               <div class="grid-2">
                 <div class="field">
                   <label for="cv-name">ឈ្មោះពេញ (Full Name) *</label>
-                  <input id="cv-name" type="text" placeholder="ឧ. សុខ សំណាង / SOK SAMNANG" required />
+                  <input id="cv-name" type="text" placeholder="ឧ. សុខ សំណាង / Sok Samnang" required />
                 </div>
                 <div class="field">
                   <label for="cv-title">មុខតំណែងបច្ចុប្បន្ន / មុខតំណែងស្នើសុំ</label>
@@ -360,8 +379,8 @@
 
               <div class="grid-2">
                 <div class="field">
-                  <label for="cv-target-org">ក្រសួង / ស្ថាប័ន / ក្រុមហ៊ុនគោលដៅ (សម្រាប់ Cover Letter)</label>
-                  <input id="cv-target-org" type="text" placeholder="ឧ. អាជ្ញាធរសេវាហិរញ្ញវត្ថុ / World Bank" />
+                  <label for="cv-target-org">ក្រសួង / ស្ថាប័ន / ក្រុមហ៊ុនគោលដៅ (Cover Letter)</label>
+                  <input id="cv-target-org" type="text" placeholder="ឧ. ក្រសួង / World Bank / Deloitte" />
                 </div>
                 <div class="field">
                   <label for="cv-phone">លេខទូរសព្ទ (Phone)</label>
@@ -369,41 +388,54 @@
                 </div>
               </div>
 
+              <div class="grid-2">
+                <div class="field">
+                  <label for="cv-email">អ៊ីមែល (Email)</label>
+                  <input id="cv-email" type="text" placeholder="example@gmail.com" />
+                </div>
+                <div class="field">
+                  <label for="cv-address">អាសយដ្ឋាន (Address)</label>
+                  <input id="cv-address" type="text" placeholder="រាជធានីភ្នំពេញ / Phnom Penh, Cambodia" />
+                </div>
+              </div>
+
               <div class="field">
-                <label for="cv-email">អ៊ីមែល (Email)</label>
-                <input id="cv-email" type="text" placeholder="example@gmail.com" />
+                <label for="cv-summary">សេចក្តីសង្ខេបវិជ្ជាជីវៈ / PROFESSIONAL SUMMARY (បង្ហាញលើក្បាល CV — ទុកទទេ AI សរសេរជូន)</label>
+                <textarea id="cv-summary" rows="2" placeholder="សង្ខេបពីបទពិសោធន៍ គុណសម្បត្តិលេចធ្លោ និងគោលដៅវិជ្ជាជីវៈរបស់អ្នក (បើទុកទទេ AI នឹងព្រាងឱ្យស្វ័យប្រវត្តិ)..."></textarea>
               </div>
 
               <div class="field">
                 <label for="cv-experience">បទពិសោធន៍ការងារ (មួយជួរមួយតួនាទី៖ តួនាទី | ស្ថាប័ន | ឆ្នាំ | ស្នាដៃ)</label>
-                <textarea id="cv-experience" rows="3" placeholder="មន្ត្រីសវនកម្មផ្ទៃក្នុង | អ.ស.ហ. | 2022–បច្ចុប្បន្ន | វិភាគទិន្នន័យ និងរៀបចំរបាយការណ៍សវនកម្ម"></textarea>
+                <textarea id="cv-experience" rows="3" placeholder="Senior Internal Auditor | ABC Institution | 2022–Present | Led risk-based audits and compliance reviews"></textarea>
               </div>
 
               <div class="field">
                 <label for="cv-education">កម្រិតវប្បធម៌ និងការសិក្សា (សញ្ញាបត្រ | សាកលវិទ្យាល័យ | ឆ្នាំ)</label>
-                <textarea id="cv-education" rows="2" placeholder="បរិញ្ញាបត្រជាន់ខ្ពស់នីតិសាស្ត្រ | សាកលវិទ្យាល័យភូមិន្ទនីតិសាស្ត្រ | 2020–2022"></textarea>
+                <textarea id="cv-education" rows="2" placeholder="Master of Laws | Royal University of Law and Economics | 2020–2022"></textarea>
               </div>
 
               <div class="field">
                 <label for="cv-skills">ជំនាញឯកទេស (ដាក់សញ្ញា , បំបែក)</label>
-                <input id="cv-skills" type="text" placeholder="សវនកម្ម, វិភាគទិន្នន័យ, នីតិសាស្ត្រ, Excel Pro" />
+                <input id="cv-skills" type="text" placeholder="Internal Audit, Data Analysis, Risk Management, Excel Pro" />
               </div>
 
               <details class="compact-optional">
-                <summary>⚙️ ព័ត៌មានបន្ថែមស្រេចចិត្ត (អាសយដ្ឋាន, សង្ខេប, ភាសា, វិញ្ញាបនបត្រ, អ្នកធានា)</summary>
+                <summary>⚙️ ព័ត៌មានបន្ថែមស្រេចចិត្ត (អ្នកទទួល Cover Letter, LinkedIn, ភាសា, វិញ្ញាបនបត្រ, អ្នកធានា)</summary>
                 <div class="stack">
-                  <div class="field">
-                    <label for="cv-address">អាសយដ្ឋាន (Address)</label>
-                    <input id="cv-address" type="text" placeholder="រាជធានីភ្នំពេញ, កម្ពុជា" />
-                  </div>
-                  <div class="field">
-                    <label for="cv-summary">សង្ខេបប្រវត្តិវិជ្ជាជីវៈ (ទុកទទេឱ្យ AI សរសេរជូនក៏បាន)</label>
-                    <textarea id="cv-summary" rows="2" placeholder="សង្ខេបខ្លីពីបទពិសោធន៍ និងគុណសម្បត្តិលេចធ្លោ..."></textarea>
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="cv-recipient-name">ឈ្មោះអ្នកទទួល Cover Letter (ស្រេចចិត្ត)</label>
+                      <input id="cv-recipient-name" type="text" placeholder="ឧ. Mr. John Doe / Hiring Manager" />
+                    </div>
+                    <div class="field">
+                      <label for="cv-web">LinkedIn / គេហទំព័រ (ស្រេចចិត្ត)</label>
+                      <input id="cv-web" type="text" placeholder="linkedin.com/in/yourname" />
+                    </div>
                   </div>
                   <div class="grid-2">
                     <div class="field">
                       <label for="cv-languages">ភាសា (ដាក់សញ្ញា , បំបែក)</label>
-                      <input id="cv-languages" type="text" value="ភាសាខ្មែរ (ភាសាកំណើត), ភាសាអង់គ្លេស (ល្អប្រសើរ)" />
+                      <input id="cv-languages" type="text" placeholder="ឧ. Khmer (Native), English (Fluent) ឬទុកទទេ" />
                     </div>
                     <div class="field">
                       <label for="cv-certs">វិញ្ញាបនបត្រ / វគ្គបណ្តុះបណ្តាល</label>
@@ -419,7 +451,7 @@
 
               <label class="toggle">
                 <input type="checkbox" id="opt-cv-cover" checked />
-                <span>បង្កើត Cover Letter ភ្ជាប់មកជាមួយដោយស្វ័យប្រវត្តិ (ស៊ីគ្នានឹងរចនាបថ CV)</span>
+                <span>បង្កើត Cover Letter ភ្ជាប់មកជាមួយ (ភាសាអង់គ្លេសសុទ្ធ តាមស្តង់ដារ Canva / Novoresume)</span>
               </label>
 
               <button type="submit" class="btn-primary btn-lg">បង្កើត CV &amp; Cover Letter (.docx)</button>
@@ -775,7 +807,7 @@
           </div>
 
           <div id="empty-preview" class="empty-preview">
-            <div class="empty-badge">Khmer AI Studio v12.2 PRO MAX • ∞ គ្មានដែនកំណត់</div>
+            <div class="empty-badge">Khmer AI Studio v12.3 PRO MAX • ∞ គ្មានដែនកំណត់</div>
             <h4>ត្រៀមរួចរាល់សម្រាប់ការប្រើប្រាស់ផ្លូវការ ២៤/៧</h4>
             <ul class="feature-checklist">
               <li>• <strong>ស្លាយបង្រៀន &amp; បទបង្ហាញ AI៖</strong> Auto-AI ស្វ័យប្រវត្តិ • 80 Themes ទំនើប ២០២៦, 520+ តុក្កតា-សត្វ-វត្ថុ Animation, 54 Animations &amp; ដ្យាក្រាម 15 ប្រភេទ</li>
@@ -886,6 +918,23 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=12.2"></script>
+  <!-- Full-Size Visual Template Showcase Modal (CV + Cover Letter or 6-Slide Deck) -->
+  <div id="tpl-preview-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-showcase">
+      <div class="row-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h3 id="tpl-preview-title" style="margin:0;">មើលគំរូរចនាបថ</h3>
+          <p id="tpl-preview-subtitle" class="muted" style="margin:2px 0 0;font-size:0.82rem;"></p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btn-select-previewed-tpl" class="btn-primary" type="button" style="padding:8px 16px;">ជ្រើសរើសប្រើគំរូនេះ</button>
+          <button id="btn-close-tpl-preview" class="btn-mini" type="button">បិទ</button>
+        </div>
+      </div>
+      <div id="tpl-preview-body" class="tpl-preview-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=12.3"></script>
 </body>
 </html>

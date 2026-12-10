@@ -89,13 +89,17 @@ def set_docx_khmer_font(
             rPr.append(szCs)
         szCs.set(docx_qn("w:val"), half_pt)
 
-    # 3. Complex script bold tag (w:bCs)
+    # 3. Complex script bold tag (w:bCs) — insert right after w:b for strict OOXML CT_RPr order
     if effective_bold is not None:
+        b = rPr.find(docx_qn("w:b"))
         bCs = rPr.find(docx_qn("w:bCs"))
         if effective_bold:
             if bCs is None:
                 bCs = DocxOxmlElement("w:bCs")
-                rPr.append(bCs)
+                if b is not None:
+                    b.addnext(bCs)
+                else:
+                    rPr.append(bCs)
         elif bCs is not None:
             rPr.remove(bCs)
 
