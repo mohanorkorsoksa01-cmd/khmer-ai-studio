@@ -1,12 +1,12 @@
 /**
- * Khmer AI Studio v12.3 PRO MAX — 9-in-1 Executive Controller
+ * Khmer AI Studio v12.4 PRO MAX — 9-in-1 Executive Controller
  */
 const TAB_TITLES = {
-  slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៨០ Themes + ៥២០ Visuals)",
+  slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
-  cv: "បង្កើត CV & Cover Letter ស្តង់ដារ Canva / អន្តរជាតិ (៤២ គំរូ)",
+  cv: "បង្កើត CV & Cover Letter ស្តង់ដារ Canva / Novoresume (៥៤ គំរូ)",
   email: "សរសេរ E-mail ការទូត-ផ្លូវការ & បកប្រែ E-mail",
   proofread: "កែអក្ខរាវិរុទ្ធ & សម្រួលខ្លឹមសារ (ខ្មែរ/អង់គ្លេស)",
   summarize: "សង្ខេបរបាយការណ៍ ច្បាប់ & សៀវភៅ (គ្មានដែនកំណត់)",
@@ -404,6 +404,90 @@ function buildCvPreviewSvg(t) {
     </svg>`;
   }
 
+  // canva_angled_hero (Katie Slater coral/charcoal diagonal wedge top banner)
+  if (lay === "canva_angled_hero") {
+    return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+      <rect width="180" height="245" fill="#ffffff"/>
+      <rect x="0" y="0" width="60" height="245" fill="${bg}"/>
+      <polygon points="0,0 130,0 76,34 0,44" fill="${p}"/>
+      <polygon points="0,0 180,0 180,30" fill="${s}"/>
+      ${_photoShapeSvg(30, 34, 17, "circle", s, bg)}
+      <rect x="10" y="57" width="40" height="5" rx="1.5" fill="${p}"/>
+      <rect x="14" y="65" width="32" height="3" rx="1" fill="#64748b"/>
+      <rect x="8" y="75" width="44" height="1" fill="${s}"/>
+      <rect x="8" y="82" width="24" height="4" rx="1" fill="${p}"/>
+      <rect x="8" y="89" width="42" height="3" rx="1" fill="#475569"/>
+      <rect x="8" y="95" width="38" height="3" rx="1" fill="#475569"/>
+      <rect x="8" y="108" width="22" height="4" rx="1" fill="${p}"/>
+      <rect x="8" y="116" width="44" height="4" rx="2" fill="#cbd5e1"/><rect x="8" y="116" width="38" height="4" rx="2" fill="${s}"/>
+      <rect x="8" y="124" width="44" height="4" rx="2" fill="#cbd5e1"/><rect x="8" y="124" width="33" height="4" rx="2" fill="${s}"/>
+      <rect x="8" y="132" width="44" height="4" rx="2" fill="#cbd5e1"/><rect x="8" y="132" width="28" height="4" rx="2" fill="${s}"/>
+      <rect x="68" y="34" width="84" height="8" rx="2" fill="${p}"/>
+      <rect x="68" y="45" width="56" height="4" rx="1" fill="${s}"/>
+      <rect x="68" y="54" width="102" height="1.5" fill="${s}"/>
+      <rect x="68" y="62" width="56" height="4" rx="1" fill="${p}"/>
+      <rect x="68" y="69" width="100" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="75" width="92" height="3" rx="1" fill="#475569"/>
+      <rect x="68" y="88" width="56" height="4" rx="1" fill="${p}"/>
+      <rect x="68" y="95" width="102" height="1.5" fill="${s}"/>
+      <rect x="68" y="101" width="70" height="4" rx="1" fill="${p}"/>
+      <rect x="68" y="108" width="96" height="3" rx="1" fill="#64748b"/>
+      <rect x="68" y="114" width="88" height="3" rx="1" fill="#64748b"/>
+      <rect x="68" y="128" width="52" height="4" rx="1" fill="${p}"/>
+      <rect x="68" y="135" width="100" height="3" rx="1" fill="#475569"/>
+    </svg>`;
+  }
+
+  // novoresume_pill_bar (Martin Lane dark contact banner + dual-tone bar)
+  if (lay === "novoresume_pill_bar") {
+    return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+      <rect width="180" height="245" fill="#ffffff"/>
+      <rect x="10" y="11" width="82" height="8" rx="2" fill="${p}"/>
+      <rect x="10" y="22" width="56" height="4" rx="1" fill="${s}"/>
+      ${_photoShapeSvg(156, 20, 12, t.photo_shape, s, "#ffffff")}
+      <rect x="10" y="36" width="160" height="22" rx="4" fill="${p}"/>
+      <rect x="18" y="42" width="52" height="3" rx="1" fill="#ffffff"/>
+      <rect x="96" y="42" width="52" height="3" rx="1" fill="#ffffff"/>
+      <rect x="18" y="49" width="44" height="3" rx="1" fill="#cbd5e1"/>
+      <rect x="96" y="49" width="48" height="3" rx="1" fill="#cbd5e1"/>
+      <rect x="10" y="63" width="56" height="2.5" fill="${p}"/><rect x="66" y="63" width="104" height="2.5" fill="${s}"/>
+      <rect x="10" y="73" width="58" height="4.5" rx="1" fill="${p}"/>
+      <rect x="10" y="81" width="156" height="3" rx="1" fill="#475569"/>
+      <rect x="10" y="87" width="144" height="3" rx="1" fill="#475569"/>
+      <rect x="10" y="100" width="58" height="4.5" rx="1" fill="${p}"/>
+      <rect x="10" y="107" width="160" height="1.5" fill="${s}"/>
+      <rect x="10" y="113" width="88" height="4" rx="1" fill="${p}"/>
+      <rect x="10" y="120" width="150" height="3" rx="1" fill="#64748b"/>
+      <rect x="10" y="126" width="138" height="3" rx="1" fill="#64748b"/>
+      <rect x="10" y="140" width="52" height="4.5" rx="1" fill="${p}"/>
+      <rect x="10" y="147" width="160" height="1.5" fill="${s}"/>
+      <rect x="10" y="153" width="110" height="3.5" rx="1" fill="#334155"/>
+    </svg>`;
+  }
+
+  // minimal_framed_box & modern_bento_cards
+  if (lay === "minimal_framed_box" || lay === "modern_bento_cards") {
+    const isBento = lay === "modern_bento_cards";
+    return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
+      <rect width="180" height="245" fill="#ffffff"/>
+      <rect x="10" y="10" width="160" height="42" rx="${isBento ? 6 : 2}" fill="${isBento ? p : soft}" stroke="${isBento ? p : s}" stroke-width="1.5"/>
+      <rect x="18" y="18" width="82" height="8" rx="2" fill="${isBento ? "#ffffff" : p}"/>
+      <rect x="18" y="29" width="54" height="4" rx="1" fill="${isBento ? "#e2e8f0" : s}"/>
+      <rect x="18" y="37" width="90" height="3" rx="1" fill="${isBento ? "#cbd5e1" : "#64748b"}"/>
+      ${_photoShapeSvg(148, 31, 13, t.photo_shape, s, "#ffffff")}
+      ${isBento ? `<rect x="10" y="57" width="160" height="24" rx="5" fill="${soft}"/><rect x="16" y="62" width="52" height="4" rx="1" fill="${p}"/><rect x="16" y="69" width="142" height="3" rx="1" fill="#475569"/><rect x="16" y="74" width="128" height="3" rx="1" fill="#475569"/>` : `<rect x="10" y="60" width="58" height="4.5" rx="1" fill="${p}"/><rect x="10" y="67" width="160" height="1.5" fill="${s}"/><rect x="10" y="72" width="154" height="3" rx="1" fill="#475569"/><rect x="10" y="78" width="140" height="3" rx="1" fill="#475569"/>`}
+      <rect x="10" y="92" width="58" height="4.5" rx="1" fill="${p}"/>
+      <rect x="10" y="99" width="160" height="1.5" fill="${s}"/>
+      <rect x="10" y="105" width="90" height="4" rx="1" fill="${p}"/>
+      <rect x="10" y="112" width="152" height="3" rx="1" fill="#64748b"/>
+      <rect x="10" y="118" width="140" height="3" rx="1" fill="#64748b"/>
+      <rect x="10" y="132" width="76" height="4" rx="1" fill="${p}"/>
+      <rect x="10" y="139" width="146" height="3" rx="1" fill="#64748b"/>
+      <rect x="10" y="156" width="74" height="28" rx="4" fill="${soft}"/>
+      <rect x="92" y="156" width="78" height="28" rx="4" fill="${soft}"/>
+    </svg>`;
+  }
+
   // split_card, timeline_modern, exec_stripe, classic_ats
   const isCard = lay === "split_card" || lay === "timeline_modern";
   return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
@@ -444,14 +528,16 @@ function buildCoverLetterPreviewSvg(t) {
   const sbLine = darkSb ? "#cbd5e1" : "#475569";
   const sbHdr = darkSb ? s : p;
   const lay = t.layout || "sidebar_left";
-  const useCanvaSidebar = lay === "sidebar_left" || lay === "sidebar_right" || lay === "split_card";
+  const useCanvaSidebar = lay === "sidebar_left" || lay === "sidebar_right" || lay === "split_card" || lay === "canva_angled_hero";
 
   if (useCanvaSidebar) {
+    const topArt = lay === "canva_angled_hero"
+      ? `<polygon points="0,0 130,0 76,34 0,44" fill="${p}"/><polygon points="0,0 180,0 180,30" fill="${s}"/>`
+      : `<rect x="0" y="0" width="82" height="5" fill="${p}"/><rect x="82" y="0" width="98" height="5" fill="${s}"/>`;
     return `<svg viewBox="0 0 180 245" xmlns="http://www.w3.org/2000/svg">
       <rect width="180" height="245" fill="#ffffff"/>
-      <rect x="0" y="0" width="82" height="5" fill="${p}"/>
-      <rect x="82" y="0" width="98" height="5" fill="${s}"/>
       <rect x="0" y="5" width="60" height="240" fill="${bg}"/>
+      ${topArt}
       ${_photoShapeSvg(30, 34, 17, "circle", s, bg)}
       <rect x="10" y="56" width="40" height="5" rx="1.5" fill="${darkSb ? "#ffffff" : p}"/>
       <rect x="14" y="64" width="32" height="3" rx="1" fill="${s}"/>
@@ -532,8 +618,102 @@ function _singleSlideTileSvg(t, kind) {
   const acc = t.accent || s;
   const txt = t.is_dark ? "#f8fafc" : "#1e293b";
   const muted = t.is_dark ? "#cbd5e1" : "#64748b";
+  const st = t.chrome_style || "dual_bar";
 
+  // 1. COVER SLIDE VARIANTS (Truly distinct architectures matching actual .pptx!)
   if (kind === "cover") {
+    if (st === "slidesgo_wave" || st === "academic_wave") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <path d="M0,56 C38,40 72,72 115,52 C136,42 150,48 160,54 L160,90 L0,90 Z" fill="${s}" opacity="0.88"/>
+        <path d="M0,66 C44,54 88,80 132,62 C146,56 154,60 160,64 L160,90 L0,90 Z" fill="${bg}"/>
+        <rect x="44" y="15" width="72" height="4" rx="2" fill="#e2e8f0" opacity="0.85"/>
+        <rect x="26" y="23" width="108" height="9" rx="2" fill="#ffffff"/>
+        <rect x="46" y="36" width="68" height="5" rx="1.5" fill="${acc}"/>
+        <circle cx="140" cy="18" r="10" fill="#ffffff" opacity="0.92"/>
+        <rect x="66" y="64" width="28" height="18" rx="3" fill="${p}" opacity="0.9"/>
+        <rect x="20" y="68" width="32" height="5" rx="1.5" fill="${p}" opacity="0.7"/>
+        <rect x="108" y="68" width="32" height="5" rx="1.5" fill="${p}" opacity="0.7"/>
+      </svg>`;
+    }
+    if (st === "canva_arch") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <circle cx="130" cy="45" r="32" fill="${acc}" opacity="0.28"/>
+        <path d="M104,90 L104,36 A26,26 0 0,1 156,36 L156,90 Z" fill="${s}" opacity="0.82"/>
+        <path d="M110,90 L110,38 A20,20 0 0,1 150,38 L150,90 Z" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.75"/>
+        <rect x="12" y="24" width="36" height="5" rx="2.5" fill="${acc}"/>
+        <rect x="12" y="34" width="78" height="10" rx="2" fill="#ffffff"/>
+        <rect x="12" y="48" width="62" height="6" rx="2" fill="#e2e8f0"/>
+        <rect x="12" y="66" width="34" height="3.5" rx="1.5" fill="${acc}"/>
+      </svg>`;
+    }
+    if (st === "bento_modern") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <rect x="12" y="22" width="40" height="5" rx="2.5" fill="${acc}"/>
+        <rect x="12" y="32" width="72" height="10" rx="2" fill="#ffffff"/>
+        <rect x="12" y="46" width="56" height="6" rx="2" fill="#cbd5e1"/>
+        <rect x="94" y="10" width="54" height="32" rx="6" fill="${s}" opacity="0.82" stroke="#ffffff" stroke-width="1"/>
+        <rect x="94" y="46" width="25" height="32" rx="5" fill="${acc}" opacity="0.85" stroke="#ffffff" stroke-width="1"/>
+        <rect x="123" y="46" width="25" height="32" rx="5" fill="${surf}" opacity="0.35" stroke="#ffffff" stroke-width="1"/>
+      </svg>`;
+    }
+    if (st === "glass_dark" || st === "dark_glow" || st === "keynote_glow") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${bg}"/>
+        <circle cx="132" cy="18" r="36" fill="${p}" opacity="0.30"/>
+        <circle cx="28" cy="78" r="28" fill="${acc}" opacity="0.22"/>
+        <rect x="14" y="18" width="132" height="54" rx="8" fill="${surf}" stroke="${p}" stroke-width="1.3" opacity="0.92"/>
+        <rect x="24" y="28" width="44" height="4.5" rx="2" fill="${acc}"/>
+        <rect x="24" y="37" width="88" height="9" rx="2" fill="#ffffff"/>
+        <rect x="24" y="50" width="66" height="5" rx="1.5" fill="#94a3b8"/>
+      </svg>`;
+    }
+    if (st === "chalkboard_edu") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <rect x="7" y="7" width="146" height="76" rx="6" fill="none" stroke="${s}" stroke-width="3"/>
+        <rect x="116" y="3" width="24" height="8" rx="3" fill="${acc}"/>
+        <rect x="20" y="26" width="52" height="5" rx="2" fill="${acc}"/>
+        <rect x="20" y="36" width="104" height="10" rx="2" fill="#ffffff"/>
+        <rect x="20" y="51" width="76" height="5" rx="1.5" fill="#e2e8f0"/>
+      </svg>`;
+    }
+    if (st === "bauhaus_bold") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <path d="M150,8 A36,36 0 0,0 114,44 L150,44 Z" fill="${s}"/>
+        <rect x="118" y="48" width="32" height="32" fill="${acc}"/>
+        <circle cx="110" cy="64" r="14" fill="none" stroke="#ffffff" stroke-width="2"/>
+        <rect x="12" y="24" width="38" height="5" fill="${acc}"/>
+        <rect x="12" y="34" width="84" height="10" fill="#ffffff"/>
+        <rect x="12" y="48" width="64" height="6" fill="#e2e8f0"/>
+      </svg>`;
+    }
+    if (st === "khmer_modern" || st === "royal_ribbon" || st === "ministry_crest") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <rect x="6" y="6" width="148" height="78" fill="none" stroke="${s}" stroke-width="1.6"/>
+        <rect x="10" y="10" width="140" height="70" fill="none" stroke="${acc}" stroke-width="0.8"/>
+        <polygon points="80,14 86,20 80,26 74,20" fill="${acc}"/>
+        <rect x="34" y="32" width="92" height="9" rx="2" fill="#ffffff"/>
+        <rect x="48" y="46" width="64" height="5" rx="1.5" fill="${s}"/>
+        <rect x="56" y="58" width="48" height="2.5" fill="${acc}"/>
+      </svg>`;
+    }
+    if (st === "mckinsey_exec" || st === "editorial_band" || st === "minimal_frame") {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${p}"/>
+        <rect x="118" y="0" width="42" height="90" fill="${s}" opacity="0.28"/>
+        <rect x="0" y="0" width="5" height="90" fill="${acc}"/>
+        <rect x="14" y="22" width="42" height="4" fill="${acc}"/>
+        <rect x="14" y="32" width="88" height="10" fill="#ffffff"/>
+        <rect x="14" y="47" width="72" height="5" fill="#cbd5e1"/>
+        <rect x="14" y="64" width="92" height="1.5" fill="#ffffff" opacity="0.4"/>
+      </svg>`;
+    }
+    // Default SlideShare / Audit Slant diagonal corporate split
     return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
       <rect width="160" height="90" fill="${bg}"/>
       <polygon points="0,0 105,0 76,90 0,90" fill="${p}"/>
@@ -545,7 +725,36 @@ function _singleSlideTileSvg(t, kind) {
       <rect x="118" y="38" width="20" height="14" rx="3" fill="${s}" opacity="0.85"/>
     </svg>`;
   }
+
+  // 2. INTERIOR SLIDE TILES (Matched to each style family!)
+  const isWave = st === "slidesgo_wave" || st === "academic_wave";
+  const isArch = st === "canva_arch";
+  const isBento = st === "bento_modern" || st === "glass_dark";
+
   if (kind === "exec") {
+    if (isWave) {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${bg}"/>
+        <path d="M0,0 L94,0 C74,34 86,58 64,90 L0,90 Z" fill="${p}"/>
+        <rect x="12" y="18" width="22" height="7" rx="2" fill="${acc}"/>
+        <rect x="12" y="29" width="48" height="7" rx="2" fill="#ffffff"/>
+        <rect x="12" y="42" width="44" height="3.5" rx="1" fill="#e2e8f0"/>
+        <circle cx="122" cy="54" r="18" fill="${s}" opacity="0.25"/>
+        <rect x="108" y="46" width="28" height="22" rx="4" fill="${p}"/>
+      </svg>`;
+    }
+    if (isArch || isBento) {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${bg}"/>
+        <rect x="8" y="10" width="70" height="70" rx="6" fill="${surf}" stroke="${t.border || '#cbd5e1'}" stroke-width="1"/>
+        <rect x="84" y="10" width="68" height="70" rx="${isArch ? 24 : 6}" fill="${p}"/>
+        <rect x="16" y="20" width="46" height="5" rx="1.5" fill="${p}"/>
+        <rect x="16" y="31" width="54" height="3" rx="1" fill="${txt}" opacity="0.7"/>
+        <rect x="16" y="38" width="48" height="3" rx="1" fill="${muted}"/>
+        <rect x="96" y="28" width="44" height="6" rx="1.5" fill="#ffffff"/>
+        <rect x="96" y="40" width="36" height="4" rx="1" fill="#e2e8f0"/>
+      </svg>`;
+    }
     return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
       <rect width="160" height="90" fill="${bg}"/>
       <polygon points="94,0 160,0 160,72" fill="${p}"/>
@@ -559,6 +768,19 @@ function _singleSlideTileSvg(t, kind) {
     </svg>`;
   }
   if (kind === "overview") {
+    if (isWave) {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${bg}"/>
+        <path d="M0,74 C44,62 96,84 160,68 L160,90 L0,90 Z" fill="${p}"/>
+        <rect x="44" y="12" width="72" height="6" rx="2" fill="${p}"/>
+        <circle cx="34" cy="40" r="12" fill="${s}" opacity="0.28"/><circle cx="34" cy="40" r="6" fill="${p}"/>
+        <circle cx="80" cy="40" r="12" fill="${p}"/><circle cx="80" cy="40" r="5" fill="#ffffff"/>
+        <circle cx="126" cy="40" r="12" fill="${acc}" opacity="0.28"/><circle cx="126" cy="40" r="6" fill="${acc}"/>
+        <rect x="20" y="56" width="28" height="3" rx="1" fill="${muted}"/>
+        <rect x="66" y="56" width="28" height="3" rx="1" fill="${muted}"/>
+        <rect x="112" y="56" width="28" height="3" rx="1" fill="${muted}"/>
+      </svg>`;
+    }
     return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
       <rect width="160" height="90" fill="${p}"/>
       <rect x="18" y="10" width="84" height="6" rx="2" fill="#ffffff"/>
@@ -576,6 +798,20 @@ function _singleSlideTileSvg(t, kind) {
     </svg>`;
   }
   if (kind === "swot") {
+    if (isWave) {
+      return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
+        <rect width="160" height="90" fill="${bg}"/>
+        <path d="M0,0 L160,0 L160,24 C112,38 56,12 0,28 Z" fill="${p}"/>
+        <rect x="18" y="7" width="74" height="5" rx="1.5" fill="#ffffff"/>
+        <circle cx="80" cy="56" r="16" fill="${acc}" opacity="0.88"/>
+        <rect x="14" y="36" width="42" height="11" rx="3" fill="${surf}" stroke="${p}" stroke-width="0.8"/>
+        <rect x="14" y="52" width="42" height="11" rx="3" fill="${p}"/>
+        <rect x="14" y="68" width="42" height="11" rx="3" fill="${surf}" stroke="${s}" stroke-width="0.8"/>
+        <rect x="104" y="36" width="42" height="11" rx="3" fill="${surf}" stroke="${p}" stroke-width="0.8"/>
+        <rect x="104" y="52" width="42" height="11" rx="3" fill="${s}"/>
+        <rect x="104" y="68" width="42" height="11" rx="3" fill="${surf}" stroke="${acc}" stroke-width="0.8"/>
+      </svg>`;
+    }
     return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
       <rect width="160" height="90" fill="${bg}"/>
       <rect x="44" y="8" width="72" height="6" rx="2" fill="${txt}"/>
@@ -601,7 +837,7 @@ function _singleSlideTileSvg(t, kind) {
       <rect x="84" y="46" width="66" height="32" rx="4" fill="${surf}" stroke="${p}" stroke-width="1"/>
     </svg>`;
   }
-  // chart
+  // chart / radial summary
   return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">
     <rect width="160" height="90" fill="${bg}"/>
     <rect x="104" y="0" width="56" height="90" fill="${p}"/>
@@ -619,13 +855,80 @@ function _singleSlideTileSvg(t, kind) {
 
 function buildSlideDeckPreviewSvg(t) {
   return `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%;height:100%;padding:3px;background:#e2e8f0;">
-      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "cover")}</div>
-      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "exec")}</div>
-      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "chevron")}</div>
-      <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "chart")}</div>
+    <div style="display:flex;flex-direction:column;gap:3px;width:100%;height:100%;padding:3px;background:#e2e8f0;">
+      <div style="border-radius:3px;overflow:hidden;flex:1.15;">${_singleSlideTileSvg(t, "cover")}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;flex:0.85;">
+        <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "exec")}</div>
+        <div style="border-radius:3px;overflow:hidden;">${_singleSlideTileSvg(t, "overview")}</div>
+      </div>
     </div>
   `;
+}
+
+function buildSlidePosterHtml(t) {
+  return `
+    <div class="hover-poster-hdr">
+      <div class="hover-poster-title">${escapeHtml(t.name_km)}</div>
+      <span class="hover-poster-src">${escapeHtml(t.source_label || "2026 Pro")}</span>
+    </div>
+    <div class="hover-poster-hero">${_singleSlideTileSvg(t, "cover")}</div>
+    <div class="hover-poster-grid6">
+      <div class="hover-poster-tile">${_singleSlideTileSvg(t, "exec")}</div>
+      <div class="hover-poster-tile">${_singleSlideTileSvg(t, "overview")}</div>
+      <div class="hover-poster-tile">${_singleSlideTileSvg(t, "swot")}</div>
+      <div class="hover-poster-tile">${_singleSlideTileSvg(t, "chevron")}</div>
+      <div class="hover-poster-tile">${_singleSlideTileSvg(t, "chart")}</div>
+      <div class="hover-poster-tile">${_singleSlideTileSvg(t, "overview")}</div>
+    </div>
+  `;
+}
+
+function showHoverPopover(kind, id, anchorEl) {
+  if (window.innerWidth <= 900) return;
+  const pop = $("tpl-hover-popover");
+  if (!pop) return;
+
+  if (kind === "slide") {
+    const t = state.themes.find((x) => x.id === id);
+    if (!t) return;
+    pop.innerHTML = buildSlidePosterHtml(t);
+  } else {
+    const t = state.cvTemplates.find((x) => x.id === id);
+    if (!t) return;
+    pop.innerHTML = `
+      <div class="hover-poster-hdr">
+        <div class="hover-poster-title">${escapeHtml(t.name_km)}</div>
+        <span class="hover-poster-src">${escapeHtml(t.badge || "2026")}</span>
+      </div>
+      <div class="hover-poster-cv-dual">
+        <div class="hover-poster-cv-card">
+          <div class="hover-poster-cv-cap">ទំព័រទី ១ — CV</div>
+          ${buildCvPreviewSvg(t)}
+        </div>
+        <div class="hover-poster-cv-card">
+          <div class="hover-poster-cv-cap">ទំព័រទី ២ — Cover Letter (EN)</div>
+          ${buildCoverLetterPreviewSvg(t)}
+        </div>
+      </div>
+    `;
+  }
+
+  pop.classList.remove("hidden");
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = pop.offsetWidth || 472;
+  const ph = pop.offsetHeight || 420;
+  let left = rect.right + 14;
+  if (left + pw > window.innerWidth - 12) {
+    left = Math.max(12, rect.left - pw - 14);
+  }
+  let top = Math.max(12, Math.min(window.innerHeight - ph - 12, rect.top - 40));
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function hideHoverPopover() {
+  const pop = $("tpl-hover-popover");
+  if (pop) pop.classList.add("hidden");
 }
 
 function openTemplateShowcaseModal(kind, id) {
@@ -705,8 +1008,11 @@ function renderCvThemeGrid() {
       </div>
       <div class="theme-name">${escapeHtml(t.name_km)}</div>
     `;
+    card.addEventListener("mouseenter", () => showHoverPopover("cv", t.id, card));
+    card.addEventListener("mouseleave", hideHoverPopover);
     card.querySelector(".btn-zoom-tpl").addEventListener("click", (ev) => {
       ev.stopPropagation();
+      hideHoverPopover();
       openTemplateShowcaseModal("cv", t.id);
     });
     card.addEventListener("click", () => {
@@ -721,7 +1027,7 @@ function renderCvThemeGrid() {
 function renderThemeGrid() {
   const grid = $("theme-grid");
   grid.innerHTML = "";
-  const filtered = state.themes.filter((t) => state.themeFilter === "all" || t.category === state.themeFilter);
+  const filtered = state.themes.filter((t) => state.themeFilter === "all" || t.style_group === state.themeFilter);
   filtered.forEach((t) => {
     const card = document.createElement("div");
     card.className = `theme-card ${t.id === state.selectedTheme ? "selected" : ""}`;
@@ -729,13 +1035,16 @@ function renderThemeGrid() {
     card.innerHTML = `
       <div class="slide-showcase-thumb">${buildSlideDeckPreviewSvg(t)}</div>
       <div class="theme-badge-row">
-        <span class="theme-style-tag">${t.category === "local" ? "🇰🇭 ខ្មែរ" : "🌍 សកល"}</span>
+        <span class="theme-style-tag">${escapeHtml(t.source_label || "2026 Pro")}</span>
         <button type="button" class="btn-zoom-tpl">🔍 មើលធំ</button>
       </div>
       <div class="theme-name">${escapeHtml(t.name_km)}</div>
     `;
+    card.addEventListener("mouseenter", () => showHoverPopover("slide", t.id, card));
+    card.addEventListener("mouseleave", hideHoverPopover);
     card.querySelector(".btn-zoom-tpl").addEventListener("click", (ev) => {
       ev.stopPropagation();
+      hideHoverPopover();
       openTemplateShowcaseModal("slide", t.id);
     });
     card.addEventListener("click", () => {
@@ -749,7 +1058,7 @@ function renderThemeGrid() {
 
 function renderCustomTemplates(list, selectId = "") {
   const sel = $("custom-template-select");
-  sel.innerHTML = '<option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (80 Themes ទំនើប)</option>';
+  sel.innerHTML = '<option value="">ប្រើរចនាបថស្តង់ដារខាងលើ (96 គំរូ Slidesgo / Canva / SlideShare)</option>';
   list.forEach((t) => {
     const opt = document.createElement("option");
     opt.value = t.id;
@@ -1036,6 +1345,10 @@ function bindForms() {
     fd.append("template_id", state.selectedCvTemplate);
     fd.append("font_en", $("cv-font-en").value);
     fd.append("font_km", $("cv-font-km").value);
+    if ($("cv-use-custom-color").checked) {
+      fd.append("custom_primary", $("cv-custom-primary").value);
+      fd.append("custom_secondary", $("cv-custom-secondary").value);
+    }
     fd.append("include_cover_letter", $("opt-cv-cover").checked ? "true" : "false");
     fd.append("ai_config_json", JSON.stringify(state.aiConfig));
     const photo = $("cv-photo").files[0];

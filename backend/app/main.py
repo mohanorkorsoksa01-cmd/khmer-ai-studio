@@ -63,8 +63,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.3 PRO MAX — 9-in-1 Slides, Canva CV & Cover Letter, Docs & Telegram Bot",
-    version="12.3.0",
+    title="Khmer AI Studio v12.4 PRO MAX — 96 Diverse Slide Styles, 54 Canva/Novoresume CV Layouts & 9-in-1 Suite",
+    version="12.4.0",
     lifespan=_lifespan,
 )
 
@@ -127,7 +127,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.3.0",
+        "version": "12.4.0",
         "modules_count": 9,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -367,6 +367,8 @@ async def api_generate_cv(
     template_id: str = Form("canva_navy_sidebar"),
     font_en: str = Form("Calibri"),
     font_km: str = Form("Khmer OS Siemreap"),
+    custom_primary: str = Form(""),
+    custom_secondary: str = Form(""),
     include_cover_letter: bool = Form(True),
     ai_config_json: str = Form("{}"),
     photo: Optional[UploadFile] = File(None),
@@ -406,6 +408,8 @@ async def api_generate_cv(
         ai_config=_parse_ai_config(ai_config_json),
         font_en=font_en,
         font_km=font_km,
+        custom_primary=custom_primary,
+        custom_secondary=custom_secondary,
     )
 
 

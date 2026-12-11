@@ -9,14 +9,17 @@ geometric chrome architectures, cover layouts, and high-contrast Khmer OS typogr
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import io
+import math
 from typing import Optional
 
+from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
-from pptx.util import Inches
+from pptx.util import Inches, Pt
 
 from ..config import TEMPLATES_DIR
 
@@ -398,7 +401,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="បឹងទន្លេសាប ទឹកខៀវស្រស់",
         name_en="Tonle Sap Horizon Azure",
         category="local",
-        chrome_style="clean_card_frame",
+        chrome_style="slidesgo_wave",
         is_dark=False,
         bg=(240, 249, 255),
         surface=(255, 255, 255),
@@ -432,7 +435,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="មេគង្គ ថ្ងៃលិចមាស",
         name_en="Mekong Sunset Crimson & Gold",
         category="local",
-        chrome_style="ribbon_footer",
+        chrome_style="canva_arch",
         is_dark=False,
         bg=(255, 248, 245),
         surface=(255, 255, 255),
@@ -449,7 +452,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="បន្ទាយស្រី ផ្កាថ្មពណ៌ផ្កាឈូក",
         name_en="Banteay Srei Carved Rose Quartz",
         category="local",
-        chrome_style="clean_card_frame",
+        chrome_style="canva_arch",
         is_dark=False,
         bg=(255, 245, 247),
         surface=(255, 255, 255),
@@ -483,7 +486,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="បាត់ដំបង បេតិកភណ្ឌអាណានិគម",
         name_en="Battambang Heritage Saffron & Brick",
         category="local",
-        chrome_style="corner_accent",
+        chrome_style="khmer_modern",
         is_dark=False,
         bg=(254, 251, 243),
         surface=(255, 255, 255),
@@ -551,7 +554,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="គោលនយោបាយរូបិយវត្ថុ និងធនាគារ",
         name_en="Cambodia Central Monetary Sapphire",
         category="local",
-        chrome_style="clean_card_frame",
+        chrome_style="slideshare_geo",
         is_dark=False,
         bg=(243, 247, 253),
         surface=(255, 255, 255),
@@ -585,7 +588,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="ពាណិជ្ជកម្ម និងទីផ្សារសកល",
         name_en="Khmer Commerce & Global Market",
         category="local",
-        chrome_style="ribbon_footer",
+        chrome_style="slideshare_geo",
         is_dark=False,
         bg=(255, 251, 245),
         surface=(255, 255, 255),
@@ -602,7 +605,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="គរុកោសល្យ និងក្តារខៀនបៃតង",
         name_en="Khmer Pedagogy Classroom Fresh",
         category="local",
-        chrome_style="clean_card_frame",
+        chrome_style="chalkboard_edu",
         is_dark=False,
         bg=(244, 251, 247),
         surface=(255, 255, 255),
@@ -636,7 +639,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="រដ្ឋាភិបាលឌីជីថល កម្ពុជា",
         name_en="Digital Cambodia GovTech Cyber",
         category="local",
-        chrome_style="dual_bar",
+        chrome_style="bento_modern",
         is_dark=False,
         bg=(240, 253, 250),
         surface=(255, 255, 255),
@@ -961,7 +964,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="PwC ប្រឹក្សាយោបល់ ទឹកក្រូចមាស",
         name_en="PwC Executive Warm Tangerine",
         category="international",
-        chrome_style="ribbon_footer",
+        chrome_style="slideshare_geo",
         is_dark=False,
         bg=(255, 250, 247),
         surface=(255, 255, 255),
@@ -995,7 +998,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="KPMG ហិរញ្ញវត្ថុ កូប៉ាល់ខៀវ",
         name_en="KPMG Advisory Cobalt Blue",
         category="international",
-        chrome_style="clean_card_frame",
+        chrome_style="slideshare_geo",
         is_dark=False,
         bg=(244, 247, 254),
         surface=(255, 255, 255),
@@ -1063,7 +1066,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="Cambridge ស្រាវជ្រាវ បៃតងមីន",
         name_en="Cambridge Scholar Mint & Slate",
         category="international",
-        chrome_style="ribbon_footer",
+        chrome_style="slidesgo_wave",
         is_dark=False,
         bg=(245, 252, 250),
         surface=(255, 255, 255),
@@ -1097,7 +1100,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="Stanford ស្រាវជ្រាវ ក្រហមឆើត",
         name_en="Stanford Cardinal & Cool Gray",
         category="international",
-        chrome_style="corner_accent",
+        chrome_style="chalkboard_edu",
         is_dark=False,
         bg=(250, 250, 250),
         surface=(255, 255, 255),
@@ -1199,7 +1202,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="Vercel ស-ខ្មៅ ទំនើបដាច់ខាត",
         name_en="Vercel High-Contrast Monochrome",
         category="international",
-        chrome_style="dual_bar",
+        chrome_style="bento_modern",
         is_dark=False,
         bg=(250, 250, 250),
         surface=(255, 255, 255),
@@ -1318,7 +1321,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="ស្វ៊ីស ក្រាហ្វិកធរណីមាត្រ",
         name_en="Swiss Bauhaus Geometric Modern",
         category="international",
-        chrome_style="corner_accent",
+        chrome_style="bauhaus_bold",
         is_dark=False,
         bg=(250, 250, 248),
         surface=(255, 255, 255),
@@ -1352,7 +1355,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="ក្យូតូ តែបៃតងស្ងប់ស្ងាត់",
         name_en="Kyoto Matcha & Rice Paper Zen",
         category="international",
-        chrome_style="ribbon_footer",
+        chrome_style="canva_arch",
         is_dark=False,
         bg=(250, 249, 244),
         surface=(255, 255, 255),
@@ -1369,7 +1372,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="សេអ៊ូល ពណ៌ Pastel ទំនើប",
         name_en="Seoul Creative Lavender & Sky",
         category="international",
-        chrome_style="clean_card_frame",
+        chrome_style="canva_arch",
         is_dark=False,
         bg=(248, 247, 255),
         surface=(255, 255, 255),
@@ -1386,7 +1389,7 @@ THEMES: dict[str, SlideTheme] = {
         name_km="សិង្ហបុរី Smart City ទំនើប",
         name_en="Singapore Smart City Coral & Navy",
         category="international",
-        chrome_style="dual_bar",
+        chrome_style="bento_modern",
         is_dark=False,
         bg=(246, 248, 252),
         surface=(255, 255, 255),
@@ -1449,6 +1452,279 @@ THEMES: dict[str, SlideTheme] = {
         border=(51, 65, 85),
         palette=((45, 212, 191), (129, 140, 248), (244, 114, 182), (251, 191, 36), (56, 189, 248), (167, 139, 250)),
     ),
+    # === v12.4 NEW FLAGSHIP SLIDESGO WAVE / CANVA ARCH / SLIDESHARE GEO / BENTO / CHALKBOARD / BAUHAUS (+16) ===
+    "slidesgo_economics_wave": SlideTheme(
+        id="slidesgo_economics_wave",
+        name_km="Slidesgo សេដ្ឋកិច្ច រលកខៀវមហាសមុទ្រ",
+        name_en="Slidesgo Economics Ocean Wave",
+        category="international",
+        chrome_style="slidesgo_wave",
+        is_dark=False,
+        bg=(224, 242, 254),
+        surface=(255, 255, 255),
+        primary=(12, 68, 148),
+        secondary=(56, 189, 248),
+        accent=(245, 158, 11),
+        text_dark=(15, 23, 42),
+        text_muted=(51, 65, 85),
+        border=(186, 230, 253),
+        palette=((12, 68, 148), (56, 189, 248), (245, 158, 11), (16, 185, 129), (99, 102, 241), (225, 29, 72)),
+    ),
+    "slidesgo_law_crest_wave": SlideTheme(
+        id="slidesgo_law_crest_wave",
+        name_km="Slidesgo នីតិសាស្ត្រ រលករាជវង្សមាស",
+        name_en="Slidesgo Legal Majesty Wave",
+        category="local",
+        chrome_style="slidesgo_wave",
+        is_dark=False,
+        bg=(248, 250, 252),
+        surface=(255, 255, 255),
+        primary=(19, 41, 88),
+        secondary=(196, 142, 24),
+        accent=(14, 116, 144),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(203, 213, 225),
+        palette=((19, 41, 88), (196, 142, 24), (14, 116, 144), (185, 28, 28), (5, 150, 105), (79, 70, 229)),
+    ),
+    "slidesgo_medical_wave": SlideTheme(
+        id="slidesgo_medical_wave",
+        name_km="Slidesgo វិទ្យាសាស្ត្រ-សុខាភិបាល រលកមីន",
+        name_en="Slidesgo Medical Aqua Wave",
+        category="international",
+        chrome_style="slidesgo_wave",
+        is_dark=False,
+        bg=(236, 254, 255),
+        surface=(255, 255, 255),
+        primary=(14, 116, 144),
+        secondary=(16, 185, 129),
+        accent=(249, 115, 22),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(165, 243, 252),
+        palette=((14, 116, 144), (16, 185, 129), (249, 115, 22), (59, 130, 246), (139, 92, 246), (225, 29, 72)),
+    ),
+    "slidesgo_botanical_wave": SlideTheme(
+        id="slidesgo_botanical_wave",
+        name_km="Slidesgo រុក្ខជាតិបៃតងធម្មជាតិ",
+        name_en="Slidesgo Botanical Forest Wave",
+        category="international",
+        chrome_style="slidesgo_wave",
+        is_dark=False,
+        bg=(240, 253, 244),
+        surface=(255, 255, 255),
+        primary=(20, 83, 45),
+        secondary=(34, 197, 94),
+        accent=(217, 119, 6),
+        text_dark=(20, 35, 25),
+        text_muted=(71, 85, 105),
+        border=(187, 247, 208),
+        palette=((20, 83, 45), (34, 197, 94), (217, 119, 6), (13, 148, 136), (124, 58, 237), (190, 24, 93)),
+    ),
+    "canva_terracotta_arch": SlideTheme(
+        id="canva_terracotta_arch",
+        name_km="Canva 2026 ក្លោងទ្វារដីដុតកក់ក្តៅ",
+        name_en="Canva Terracotta Editorial Arch",
+        category="international",
+        chrome_style="canva_arch",
+        is_dark=False,
+        bg=(253, 248, 244),
+        surface=(255, 255, 255),
+        primary=(136, 48, 32),
+        secondary=(217, 119, 6),
+        accent=(45, 79, 68),
+        text_dark=(41, 28, 24),
+        text_muted=(108, 88, 82),
+        border=(236, 214, 202),
+        palette=((136, 48, 32), (217, 119, 6), (45, 79, 68), (180, 83, 9), (14, 116, 144), (91, 33, 182)),
+    ),
+    "canva_sage_editorial_arch": SlideTheme(
+        id="canva_sage_editorial_arch",
+        name_km="Canva 2026 បៃតងស្លឹក Sage & Linen",
+        name_en="Canva Sage & Warm Linen Arch",
+        category="international",
+        chrome_style="canva_arch",
+        is_dark=False,
+        bg=(246, 248, 244),
+        surface=(255, 255, 255),
+        primary=(45, 79, 68),
+        secondary=(132, 169, 140),
+        accent=(194, 89, 54),
+        text_dark=(28, 35, 32),
+        text_muted=(82, 92, 88),
+        border=(209, 222, 214),
+        palette=((45, 79, 68), (132, 169, 140), (194, 89, 54), (202, 138, 4), (15, 76, 117), (124, 58, 237)),
+    ),
+    "canva_blush_studio_arch": SlideTheme(
+        id="canva_blush_studio_arch",
+        name_km="Canva 2026 ផ្កាឈូកស្តង់ដារកាហ្វេ",
+        name_en="Canva Blush & Espresso Studio Arch",
+        category="international",
+        chrome_style="canva_arch",
+        is_dark=False,
+        bg=(254, 246, 246),
+        surface=(255, 255, 255),
+        primary=(88, 28, 68),
+        secondary=(225, 115, 130),
+        accent=(196, 142, 48),
+        text_dark=(40, 24, 34),
+        text_muted=(105, 82, 92),
+        border=(244, 214, 218),
+        palette=((88, 28, 68), (225, 115, 130), (196, 142, 48), (13, 122, 134), (79, 70, 229), (21, 128, 61)),
+    ),
+    "canva_ocean_arch": SlideTheme(
+        id="canva_ocean_arch",
+        name_km="Canva 2026 ខៀវអណ្តែតទំនើប",
+        name_en="Canva Ocean Serenity Arch",
+        category="international",
+        chrome_style="canva_arch",
+        is_dark=False,
+        bg=(242, 248, 255),
+        surface=(255, 255, 255),
+        primary=(15, 76, 117),
+        secondary=(50, 130, 184),
+        accent=(245, 158, 11),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(198, 222, 244),
+        palette=((15, 76, 117), (50, 130, 184), (245, 158, 11), (16, 185, 129), (99, 102, 241), (190, 24, 93)),
+    ),
+    "slideshare_business_teal": SlideTheme(
+        id="slideshare_business_teal",
+        name_km="SlideShare ផែនការអាជីវកម្ម ខៀវទឹកសមុទ្រ",
+        name_en="SlideShare Business Plan Diagonal Teal",
+        category="international",
+        chrome_style="slideshare_geo",
+        is_dark=False,
+        bg=(244, 248, 250),
+        surface=(255, 255, 255),
+        primary=(4, 95, 135),
+        secondary=(14, 154, 182),
+        accent=(245, 158, 11),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(203, 213, 225),
+        palette=((4, 95, 135), (14, 154, 182), (245, 158, 11), (15, 42, 92), (16, 185, 129), (225, 29, 72)),
+    ),
+    "slideshare_audit_cobalt": SlideTheme(
+        id="slideshare_audit_cobalt",
+        name_km="SlideShare សវនកម្ម & អភិបាលកិច្ច ត្រីកោណកូប៉ាល់",
+        name_en="SlideShare Executive Audit Cobalt",
+        category="local",
+        chrome_style="slideshare_geo",
+        is_dark=False,
+        bg=(245, 247, 252),
+        surface=(255, 255, 255),
+        primary=(23, 55, 126),
+        secondary=(2, 132, 199),
+        accent=(217, 119, 6),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(203, 213, 225),
+        palette=((23, 55, 126), (2, 132, 199), (217, 119, 6), (5, 150, 105), (124, 58, 237), (185, 28, 28)),
+    ),
+    "slideshare_finance_gold": SlideTheme(
+        id="slideshare_finance_gold",
+        name_km="SlideShare ហិរញ្ញវត្ថុ ខ្មៅ-មាសត្រីកោណ",
+        name_en="SlideShare Finance Slate & Gold",
+        category="international",
+        chrome_style="slideshare_geo",
+        is_dark=False,
+        bg=(248, 249, 250),
+        surface=(255, 255, 255),
+        primary=(24, 34, 52),
+        secondary=(202, 138, 4),
+        accent=(14, 116, 144),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(209, 213, 219),
+        palette=((24, 34, 52), (202, 138, 4), (14, 116, 144), (16, 185, 129), (185, 28, 28), (79, 70, 229)),
+    ),
+    "bento_linear_indigo": SlideTheme(
+        id="bento_linear_indigo",
+        name_km="Pitch Bento 2026 ស្វាយអ៊ីនឌីហ្គោ",
+        name_en="Pitch Bento Linear Indigo",
+        category="international",
+        chrome_style="bento_modern",
+        is_dark=False,
+        bg=(244, 245, 255),
+        surface=(255, 255, 255),
+        primary=(55, 48, 163),
+        secondary=(79, 70, 229),
+        accent=(14, 165, 233),
+        text_dark=(30, 27, 75),
+        text_muted=(71, 85, 105),
+        border=(199, 210, 254),
+        palette=((55, 48, 163), (79, 70, 229), (14, 165, 233), (16, 185, 129), (245, 158, 11), (225, 29, 72)),
+    ),
+    "bento_emerald_saas": SlideTheme(
+        id="bento_emerald_saas",
+        name_km="Pitch Bento 2026 បៃតងត្បូងបច្ចេកវិទ្យា",
+        name_en="Pitch Bento Emerald Tech",
+        category="international",
+        chrome_style="bento_modern",
+        is_dark=False,
+        bg=(240, 253, 248),
+        surface=(255, 255, 255),
+        primary=(6, 78, 59),
+        secondary=(16, 185, 129),
+        accent=(245, 158, 11),
+        text_dark=(15, 23, 42),
+        text_muted=(71, 85, 105),
+        border=(167, 243, 208),
+        palette=((6, 78, 59), (16, 185, 129), (245, 158, 11), (14, 116, 144), (99, 102, 241), (225, 29, 72)),
+    ),
+    "bento_coral_product": SlideTheme(
+        id="bento_coral_product",
+        name_km="Pitch Bento 2026 ផ្កាថ្មទាន់សម័យ",
+        name_en="Pitch Bento Coral Product",
+        category="international",
+        chrome_style="bento_modern",
+        is_dark=False,
+        bg=(255, 245, 246),
+        surface=(255, 255, 255),
+        primary=(190, 24, 93),
+        secondary=(249, 115, 22),
+        accent=(14, 165, 233),
+        text_dark=(24, 24, 27),
+        text_muted=(82, 82, 91),
+        border=(253, 205, 211),
+        palette=((190, 24, 93), (249, 115, 22), (14, 165, 233), (124, 58, 237), (16, 185, 129), (234, 179, 8)),
+    ),
+    "chalkboard_classroom_pro": SlideTheme(
+        id="chalkboard_classroom_pro",
+        name_km="ក្តារខៀនបង្រៀន ស្ដង់ដារសាលារៀន ២០២៦",
+        name_en="Classroom Chalkboard Teaching Pro",
+        category="local",
+        chrome_style="chalkboard_edu",
+        is_dark=False,
+        bg=(249, 250, 245),
+        surface=(255, 255, 255),
+        primary=(22, 68, 52),
+        secondary=(217, 119, 6),
+        accent=(14, 116, 144),
+        text_dark=(20, 35, 30),
+        text_muted=(71, 85, 105),
+        border=(187, 212, 200),
+        palette=((22, 68, 52), (217, 119, 6), (14, 116, 144), (185, 28, 28), (79, 70, 229), (22, 163, 74)),
+    ),
+    "bauhaus_creative_pop": SlideTheme(
+        id="bauhaus_creative_pop",
+        name_km="Bauhaus ធរណីមាត្រសិល្បៈទំនើប",
+        name_en="Bauhaus Geometric Color Pop",
+        category="international",
+        chrome_style="bauhaus_bold",
+        is_dark=False,
+        bg=(252, 249, 242),
+        surface=(255, 255, 255),
+        primary=(24, 34, 72),
+        secondary=(225, 65, 55),
+        accent=(234, 179, 8),
+        text_dark=(24, 24, 27),
+        text_muted=(82, 82, 91),
+        border=(214, 211, 209),
+        palette=((24, 34, 72), (225, 65, 55), (234, 179, 8), (13, 148, 136), (124, 58, 237), (249, 115, 22)),
+    ),
 }
 
 # Alias backwards compatibility
@@ -1459,6 +1735,21 @@ def get_theme(theme_id: str) -> SlideTheme:
     return THEMES.get(theme_id, THEMES["angkor_royal"])
 
 
+def _style_group_for_theme(t: SlideTheme) -> tuple[str, str]:
+    st = t.chrome_style
+    if st in ("slidesgo_wave", "academic_wave"):
+        return ("slidesgo", "Slidesgo")
+    if st in ("canva_arch", "clean_card_frame", "minimal_frame", "khmer_modern"):
+        return ("canva", "Canva 2026")
+    if st in ("slideshare_geo", "audit_slant", "split_ribbon", "corner_accent"):
+        return ("slideshare", "SlideShare")
+    if st in ("glass_dark", "dark_glow", "keynote_glow"):
+        return ("dark_keynote", "Keynote Dark")
+    if st in ("bento_modern", "chalkboard_edu", "bauhaus_bold", "swiss_grid", "ribbon_footer", "gradient_accent"):
+        return ("bento_edu", "Bento & Edu")
+    return ("consulting", "Executive Pro")
+
+
 def list_themes() -> list[dict]:
     items = []
     seen = set()
@@ -1466,10 +1757,13 @@ def list_themes() -> list[dict]:
         if t.id in seen:
             continue
         seen.add(t.id)
+        style_group, source_label = _style_group_for_theme(t)
         items.append(
             {
                 "id": t.id,
                 "category": t.category,
+                "style_group": style_group,
+                "source_label": source_label,
                 "chrome_style": t.chrome_style,
                 "name_km": t.name_km,
                 "name_en": t.name_en,
@@ -1515,6 +1809,94 @@ def create_base_presentation() -> Presentation:
 def _to_khmer_digits(n: int) -> str:
     trans = str.maketrans("0123456789", "០១២៣៤៥៦៧៨៩")
     return str(n).translate(trans)
+
+
+@lru_cache(maxsize=64)
+def _make_slidesgo_wave_png(
+    c_main: tuple[int, int, int],
+    c_mid: tuple[int, int, int],
+    c_front: tuple[int, int, int],
+    mode: str = "bottom_cover",
+    w: int = 1600,
+    h: int = 340,
+) -> bytes:
+    """Render smooth multi-layer organic Slidesgo wave PNG with subtle playful dots."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    if mode == "bottom_cover":
+        # Smooth rising wave layers at bottom of cover
+        pts_back = []
+        pts_front = []
+        for x in range(0, w + 16, 16):
+            t = x / w
+            y1 = int(h * 0.28 + math.sin(t * 2.4 * math.pi + 0.4) * (h * 0.16) + math.cos(t * 1.3 * math.pi) * (h * 0.08))
+            y2 = int(h * 0.48 + math.sin(t * 2.1 * math.pi + 1.8) * (h * 0.15) - math.cos(t * 1.8 * math.pi) * (h * 0.06))
+            pts_back.append((x, y1))
+            pts_front.append((x, y2))
+        d.polygon(pts_back + [(w, h), (0, h)], fill=(*c_mid, 215))
+        d.polygon(pts_front + [(w, h), (0, h)], fill=(*c_front, 245))
+        # Cute Slidesgo doodles along wave crest
+        for cx, cy, r, col in ((int(w * 0.12), int(h * 0.62), 14, c_main), (int(w * 0.86), int(h * 0.44), 18, c_main), (int(w * 0.72), int(h * 0.72), 10, c_mid)):
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(*col, 170), width=4)
+    else:
+        # Smooth hanging top wave header for content slides
+        pts_back = []
+        pts_front = []
+        for x in range(0, w + 16, 16):
+            t = x / w
+            y1 = int(h * 0.68 + math.sin(t * 2.3 * math.pi + 0.7) * (h * 0.18))
+            y2 = int(h * 0.50 + math.sin(t * 2.0 * math.pi + 2.1) * (h * 0.16))
+            pts_back.append((x, y1))
+            pts_front.append((x, y2))
+        d.polygon([(0, 0), (w, 0)] + list(reversed(pts_back)), fill=(*c_mid, 195))
+        d.polygon([(0, 0), (w, 0)] + list(reversed(pts_front)), fill=(*c_main, 245))
+
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@lru_cache(maxsize=48)
+def _make_canva_arch_bg_png(
+    secondary: tuple[int, int, int],
+    accent: tuple[int, int, int],
+    w: int = 580,
+    h: int = 860,
+) -> bytes:
+    """Render soft Canva 2026 editorial open-arch frame + lower pedestal with zero seam behind cover mascot."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    # Soft outer architectural rim + crisp cream outline arch (transparent center so mascot blends seamlessly)
+    d.arc((18, 45, w - 12, h - 100), start=180, end=360, fill=(*secondary, 185), width=24)
+    d.line([(30, (45 + h - 100) // 2), (30, h - 180)], fill=(*secondary, 185), width=24)
+    d.line([(w - 24, (45 + h - 100) // 2), (w - 24, h - 180)], fill=(*secondary, 185), width=24)
+    d.arc((48, 72, w - 42, h - 130), start=180, end=360, fill=(255, 248, 240, 185), width=4)
+    # Warm lower editorial plinth safely below the mascot slot
+    d.rectangle((24, int(h * 0.72), w - 16, h), fill=(*secondary, 210))
+    d.rectangle((24, int(h * 0.72), w - 16, int(h * 0.74)), fill=(*accent, 235))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@lru_cache(maxsize=48)
+def _make_bauhaus_shapes_png(
+    primary: tuple[int, int, int],
+    secondary: tuple[int, int, int],
+    accent: tuple[int, int, int],
+    w: int = 520,
+    h: int = 860,
+) -> bytes:
+    """Render bold Bauhaus quarter-circle + geometric block poster artwork."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.pieslice((60, 40, w + 160, 480), start=90, end=270, fill=(*secondary, 225))
+    d.rectangle((240, 420, 460, 680), fill=(*accent, 230))
+    d.ellipse((90, 540, 290, 740), fill=(255, 255, 255, 55), outline=(255, 255, 255, 210), width=5)
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def apply_slide_chrome(
@@ -1680,6 +2062,51 @@ def apply_slide_chrome(
             sec_b.fill.solid()
             sec_b.fill.fore_color.rgb = RGBColor(*theme.accent)
             sec_b.line.fill.background()
+        elif theme.chrome_style == "slidesgo_wave":
+            wave_png = _make_slidesgo_wave_png(theme.primary, theme.secondary, theme.bg, mode="bottom_cover")
+            slide.shapes.add_picture(io.BytesIO(wave_png), Inches(0), Inches(5.35), width=Inches(13.333), height=Inches(2.15))
+        elif theme.chrome_style == "canva_arch":
+            arch_png = _make_canva_arch_bg_png(theme.secondary, theme.accent)
+            slide.shapes.add_picture(io.BytesIO(arch_png), Inches(8.85), Inches(0.65), width=Inches(4.15), height=Inches(6.85))
+            pill = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.85), Inches(6.52), Inches(2.8), Inches(0.10))
+            pill.fill.solid()
+            pill.fill.fore_color.rgb = RGBColor(*theme.accent)
+            pill.line.fill.background()
+        elif theme.chrome_style == "slideshare_geo":
+            poly1 = slide.shapes.add_shape(MSO_SHAPE.RIGHT_TRIANGLE, Inches(8.25), Inches(0), Inches(5.083), Inches(7.5))
+            poly1.fill.solid()
+            poly1.fill.fore_color.rgb = RGBColor(*theme.secondary)
+            poly1.line.fill.background()
+            _set_shape_alpha(poly1, 86000)
+            poly2 = slide.shapes.add_shape(MSO_SHAPE.RIGHT_TRIANGLE, Inches(9.75), Inches(1.8), Inches(3.583), Inches(5.7))
+            poly2.fill.solid()
+            poly2.fill.fore_color.rgb = RGBColor(*theme.accent)
+            poly2.line.fill.background()
+            _set_shape_alpha(poly2, 55000)
+        elif theme.chrome_style == "bento_modern":
+            for bx, by, bw, bh, bcol, al in (
+                (9.25, 0.75, 3.45, 2.70, theme.secondary, 28000),
+                (9.25, 3.70, 1.62, 2.95, theme.accent, 34000),
+                (11.08, 3.70, 1.62, 2.95, theme.secondary, 22000),
+            ):
+                tile = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(bx), Inches(by), Inches(bw), Inches(bh))
+                tile.fill.solid()
+                tile.fill.fore_color.rgb = RGBColor(*bcol)
+                tile.line.color.rgb = RGBColor(255, 255, 255)
+                tile.line.width = Pt(1.0)
+                _set_shape_alpha(tile, al)
+        elif theme.chrome_style == "chalkboard_edu":
+            board = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.58), Inches(0.42), Inches(12.20), Inches(6.66))
+            board.fill.background()
+            board.line.color.rgb = RGBColor(*theme.secondary)
+            board.line.width = Pt(3.0)
+            tab = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(10.45), Inches(0.30), Inches(1.85), Inches(0.45))
+            tab.fill.solid()
+            tab.fill.fore_color.rgb = RGBColor(*theme.accent)
+            tab.line.fill.background()
+        elif theme.chrome_style == "bauhaus_bold":
+            bh_png = _make_bauhaus_shapes_png(theme.primary, theme.secondary, theme.accent)
+            slide.shapes.add_picture(io.BytesIO(bh_png), Inches(9.20), Inches(0.35), width=Inches(3.85), height=Inches(6.75))
         elif theme.chrome_style == "clean_card_frame":
             frame = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.45), Inches(0.42), Inches(12.433), Inches(6.66))
             frame.fill.solid()
@@ -1818,6 +2245,64 @@ def apply_slide_chrome(
 
         num_box = slide.shapes.add_textbox(Inches(11.68), Inches(7.04), Inches(1.10), Inches(0.34))
         set_pptx_text(num_box.text_frame, f"{slide_number} / {total_slides}", is_heading=False, size_pt=10.5, bold=True, color_rgb=theme.primary, alignment=PP_ALIGN.RIGHT, line_spacing=1.0)
+    elif theme.chrome_style == "slidesgo_wave":
+        top_wave = _make_slidesgo_wave_png(theme.primary, theme.secondary, theme.bg, mode="top_content", w=1600, h=140)
+        slide.shapes.add_picture(io.BytesIO(top_wave), Inches(0), Inches(0), width=Inches(13.333), height=Inches(0.42))
+        bot_wave = _make_slidesgo_wave_png(theme.secondary, theme.accent, theme.bg, mode="bottom_cover", w=1600, h=140)
+        slide.shapes.add_picture(io.BytesIO(bot_wave), Inches(0), Inches(7.16), width=Inches(13.333), height=Inches(0.34))
+    elif theme.chrome_style == "canva_arch":
+        arch_top = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0), Inches(0), Inches(4.2), Inches(0.11))
+        arch_top.fill.solid()
+        arch_top.fill.fore_color.rgb = RGBColor(*theme.primary)
+        arch_top.line.fill.background()
+        arch_dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(12.25), Inches(-0.45), Inches(1.55), Inches(1.55))
+        arch_dot.fill.solid()
+        arch_dot.fill.fore_color.rgb = RGBColor(*theme.secondary)
+        arch_dot.line.fill.background()
+        _set_shape_alpha(arch_dot, 22000)
+    elif theme.chrome_style == "slideshare_geo":
+        g1 = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(0.10))
+        g1.fill.solid()
+        g1.fill.fore_color.rgb = RGBColor(*theme.primary)
+        g1.line.fill.background()
+        g_tri = slide.shapes.add_shape(MSO_SHAPE.RIGHT_TRIANGLE, Inches(11.65), Inches(0), Inches(1.683), Inches(0.85))
+        g_tri.fill.solid()
+        g_tri.fill.fore_color.rgb = RGBColor(*theme.secondary)
+        g_tri.line.fill.background()
+        _set_shape_alpha(g_tri, 30000)
+    elif theme.chrome_style == "bento_modern":
+        outer = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.30), Inches(0.18), Inches(12.733), Inches(6.74))
+        outer.fill.solid()
+        outer.fill.fore_color.rgb = RGBColor(*theme.surface)
+        outer.line.color.rgb = RGBColor(*theme.border)
+        outer.line.width = Pt(1.25)
+        _set_shape_alpha(outer, 94000)
+        b_tag = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.48), Inches(0.08), Inches(2.2), Inches(0.16))
+        b_tag.fill.solid()
+        b_tag.fill.fore_color.rgb = RGBColor(*theme.primary)
+        b_tag.line.fill.background()
+    elif theme.chrome_style == "chalkboard_edu":
+        board_in = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.28), Inches(0.18), Inches(12.773), Inches(6.74))
+        board_in.fill.background()
+        board_in.line.color.rgb = RGBColor(*theme.primary)
+        board_in.line.width = Pt(2.0)
+        mark = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(0.22), Inches(7.5))
+        mark.fill.solid()
+        mark.fill.fore_color.rgb = RGBColor(*theme.secondary)
+        mark.line.fill.background()
+    elif theme.chrome_style == "bauhaus_bold":
+        b1 = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(4.4), Inches(0.12))
+        b1.fill.solid()
+        b1.fill.fore_color.rgb = RGBColor(*theme.primary)
+        b1.line.fill.background()
+        b2 = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4.4), Inches(0), Inches(2.4), Inches(0.12))
+        b2.fill.solid()
+        b2.fill.fore_color.rgb = RGBColor(*theme.secondary)
+        b2.line.fill.background()
+        b3 = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(6.8), Inches(0), Inches(1.4), Inches(0.12))
+        b3.fill.solid()
+        b3.fill.fore_color.rgb = RGBColor(*theme.accent)
+        b3.line.fill.background()
     elif theme.chrome_style == "corner_accent":
         c_top = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(3.8), Inches(0.11))
         c_top.fill.solid()
@@ -1865,6 +2350,7 @@ def apply_slide_chrome(
         prog.fill.fore_color.rgb = RGBColor(*theme.secondary)
         prog.line.fill.background()
 
+    if theme.chrome_style not in ("audit_slant", "editorial_band", "minimal_frame"):
         footer_line = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.55), Inches(7.00), Inches(12.233), Inches(0.015))
         footer_line.fill.solid()
         footer_line.fill.fore_color.rgb = RGBColor(*theme.border)

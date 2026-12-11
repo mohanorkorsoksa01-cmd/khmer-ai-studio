@@ -142,11 +142,55 @@ CV_THEMES: dict[str, CVTemplateTheme] = {
     "linear_slate_indigo": CVTemplateTheme("linear_slate_indigo", "creative_tech", "Linear Slate & Indigo 2026", "Tech 2026", "timeline_modern", (30, 27, 75), (79, 70, 229), (238, 242, 255), (15, 23, 42), (238, 242, 255), "circle"),
     "stripe_cobalt_clean": CVTemplateTheme("stripe_cobalt_clean", "creative_tech", "Stripe Cobalt Product Pro", "Product", "dual_accent_banner", (29, 78, 216), (16, 185, 129), (239, 246, 255), (15, 23, 42), (239, 246, 255), "circle"),
     "notion_espresso_minimal": CVTemplateTheme("notion_espresso_minimal", "creative_tech", "Minimal Espresso & Amber", "Minimal 2026", "sidebar_right", (41, 37, 36), (217, 119, 6), (250, 248, 245), (28, 25, 23), (250, 248, 245), "circle"),
+
+    # === 7. v12.4 CANVA ANGLED HERO, NOVORESUME PILL BAR, FRAMED BOX & BENTO CARDS (+12 -> 54 TOTAL!) ===
+    "canva_coral_slater": CVTemplateTheme("canva_coral_slater", "canva_modern", "Canva Coral & Charcoal Angled", "Canva Reference", "canva_angled_hero", (78, 84, 92), (242, 168, 152), (240, 241, 243), (28, 32, 38), (253, 242, 240), "circle"),
+    "canva_blush_angled": CVTemplateTheme("canva_blush_angled", "canva_modern", "Canva Plum & Rose Angled", "Canva 2026", "canva_angled_hero", (68, 32, 58), (225, 115, 130), (248, 242, 245), (32, 24, 34), (253, 242, 244), "circle"),
+    "canva_ocean_angled": CVTemplateTheme("canva_ocean_angled", "canva_modern", "Canva Slate & Aqua Angled", "Canva Pro", "canva_angled_hero", (24, 52, 78), (45, 185, 195), (240, 246, 250), (15, 23, 42), (240, 253, 255), "circle"),
+
+    "novoresume_martin_navy": CVTemplateTheme("novoresume_martin_navy", "novoresume", "Novoresume Navy & Cyan Banner", "Novoresume Ref", "novoresume_pill_bar", (26, 48, 66), (86, 178, 190), (240, 249, 255), (15, 23, 42), (236, 254, 255), "circle"),
+    "novoresume_teal_pill": CVTemplateTheme("novoresume_teal_pill", "novoresume", "Novoresume Forest & Gold Bar", "Novoresume", "novoresume_pill_bar", (14, 72, 64), (212, 148, 28), (240, 253, 250), (15, 23, 42), (240, 253, 250), "rounded_rect"),
+    "novoresume_slate_pill": CVTemplateTheme("novoresume_slate_pill", "novoresume", "Novoresume Graphite & Sky Bar", "Novoresume Pro", "novoresume_pill_bar", (30, 41, 59), (14, 165, 233), (241, 245, 249), (15, 23, 42), (240, 249, 255), "circle"),
+
+    "paris_monogram_frame": CVTemplateTheme("paris_monogram_frame", "diplomatic_ats", "Paris Framed Executive Gold", "Diplomatic", "minimal_framed_box", (18, 38, 76), (196, 142, 28), (248, 250, 252), (15, 23, 42), (248, 250, 252), "rounded_rect"),
+    "geneva_diplomat_frame": CVTemplateTheme("geneva_diplomat_frame", "diplomatic_ats", "Geneva Royal Framed Box", "UN / Treaty", "minimal_framed_box", (12, 58, 122), (13, 122, 134), (244, 248, 255), (15, 23, 42), (240, 247, 255), "rounded_rect"),
+    "harvard_boxed_exec": CVTemplateTheme("harvard_boxed_exec", "executive", "Harvard Framed Crimson Exec", "Senior Law", "minimal_framed_box", (124, 24, 42), (30, 41, 59), (255, 250, 250), (24, 24, 27), (254, 242, 242), "rounded_rect"),
+
+    "canva_bento_mint": CVTemplateTheme("canva_bento_mint", "creative_tech", "Canva Bento Emerald Grid", "Bento 2026", "modern_bento_cards", (6, 78, 59), (16, 185, 129), (240, 253, 248), (15, 23, 42), (236, 253, 245), "circle"),
+    "pitch_bento_indigo": CVTemplateTheme("pitch_bento_indigo", "creative_tech", "Pitch Bento Electric Indigo", "Tech Bento", "modern_bento_cards", (55, 48, 163), (14, 165, 233), (238, 242, 255), (15, 23, 42), (238, 242, 255), "circle"),
+    "studio_bento_amber": CVTemplateTheme("studio_bento_amber", "executive", "Executive Bento Espresso Gold", "Consulting", "modern_bento_cards", (41, 37, 36), (217, 119, 6), (250, 248, 245), (28, 25, 23), (254, 249, 235), "rounded_rect"),
 }
 
 
 def _hex(rgb: tuple[int, int, int]) -> str:
     return f"{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+
+
+def _parse_hex_rgb(val: str) -> Optional[tuple[int, int, int]]:
+    s = str(val or "").strip().lstrip("#")
+    if len(s) == 6 and re.fullmatch(r"[0-9a-fA-F]{6}", s):
+        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
+    return None
+
+
+def _render_canva_angled_banner_png(
+    primary: tuple[int, int, int],
+    secondary: tuple[int, int, int],
+    w: int = 1540,
+    h: int = 210,
+) -> bytes:
+    """Render Katie Slater style dual-wedge angled Canva top banner at 200 DPI."""
+    im = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    d = ImageDraw.Draw(im)
+    # Left charcoal/primary wedge rising up on left
+    d.polygon([(0, 0), (int(w * 0.72), 0), (int(w * 0.42), h), (0, h)], fill=(*primary, 255))
+    # Right soft accent/coral angled band sweeping across top right
+    d.polygon([(0, 0), (w, 0), (w, int(h * 0.85))], fill=(*secondary, 245))
+    # Subtle intersection darker overlap near left top
+    d.polygon([(0, int(h * 0.14)), (int(w * 0.56), int(h * 0.58)), (0, h)], fill=(*primary, 255))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    return buf.getvalue()
 
 
 # =============================================================================
@@ -1727,7 +1771,254 @@ def _render_cv_into_doc(
         _populate_sidebar_sections(b_rail, theme.sidebar_text, theme.primary)
 
     # -------------------------------------------------------------------------
-    # LAYOUT 8: International Harvard / UN / World Bank ATS Classic
+    # LAYOUT 8: Canva Angled Hero Banner + 2-Col Sidebar (Katie Slater style)
+    # -------------------------------------------------------------------------
+    elif theme.layout == "canva_angled_hero":
+        p_ban = doc.add_paragraph()
+        p_ban.paragraph_format.space_before = Pt(0)
+        p_ban.paragraph_format.space_after = Pt(0)
+        p_ban.paragraph_format.line_spacing = 1.0
+        p_ban.add_run().add_picture(io.BytesIO(_render_canva_angled_banner_png(theme.primary, theme.secondary)), width=Inches(7.70))
+
+        tbl = doc.add_table(rows=1, cols=2)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tbl.autofit = False
+        _remove_table_borders(tbl)
+        _set_row_min_height(tbl.rows[0], 9.35)
+        c_left, c_right = tbl.rows[0].cells[0], tbl.rows[0].cells[1]
+        c_left.width = Inches(2.55)
+        c_right.width = Inches(5.15)
+        c_left.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        c_right.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+        _set_cell_shading(c_left, theme.sidebar_bg)
+        _set_cell_margins(c_left, top_dxa=180, bottom_dxa=220, left_dxa=200, right_dxa=180)
+        _set_cell_margins(c_right, top_dxa=180, bottom_dxa=220, left_dxa=240, right_dxa=140)
+        c_left.paragraphs[0].text = ""
+        c_right.paragraphs[0].text = ""
+
+        if processed_photo:
+            p_pic = c_left.paragraphs[0]
+            p_pic.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_pic.paragraph_format.space_after = Pt(8)
+            p_pic.add_run().add_picture(io.BytesIO(processed_photo), width=Inches(1.46))
+
+        _populate_sidebar_sections(c_left, theme.sidebar_text, theme.primary)
+        p_name = c_right.paragraphs[0]
+        p_name.paragraph_format.space_after = Pt(2)
+        _add_name_run(p_name, cv["full_name"], 19.5, 22.0, theme.primary)
+        if cv["job_title"]:
+            p_jt = _add_styled_para(c_right, cv["job_title"], is_khmer=is_km, size_pt=11.5, bold=True, color_rgb=theme.secondary, space_after=8, font_en=font_en, font_km=font_km)
+            _add_bottom_border_paragraph(p_jt, theme.secondary, sz=14)
+        _populate_main_sections(c_right)
+
+    # -------------------------------------------------------------------------
+    # LAYOUT 9: Novoresume Executive Header + Dark Pill Contact Banner (Martin Lane)
+    # -------------------------------------------------------------------------
+    elif theme.layout == "novoresume_pill_bar":
+        hdr_tbl = doc.add_table(rows=1, cols=2)
+        hdr_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        hdr_tbl.autofit = False
+        _remove_table_borders(hdr_tbl)
+        hl, hr = hdr_tbl.rows[0].cells[0], hdr_tbl.rows[0].cells[1]
+        hl.width = Inches(6.05)
+        hr.width = Inches(1.65)
+        hl.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        hr.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        _set_cell_margins(hl, top_dxa=40, bottom_dxa=80, left_dxa=20, right_dxa=80)
+        _set_cell_margins(hr, top_dxa=20, bottom_dxa=80, left_dxa=40, right_dxa=20)
+        p_nm = hl.paragraphs[0]
+        p_nm.paragraph_format.space_after = Pt(2)
+        _add_name_run(p_nm, cv["full_name"], 20.0, 22.5, theme.primary)
+        if cv["job_title"]:
+            _add_styled_para(hl, cv["job_title"], is_khmer=is_km, size_pt=12.0, bold=True, color_rgb=theme.secondary, space_after=0, font_en=font_en, font_km=font_km)
+        if processed_photo:
+            pp = hr.paragraphs[0]
+            pp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            pp.add_run().add_picture(io.BytesIO(processed_photo), width=Inches(1.12))
+
+        bar_items = [(it, val) for it, val in (("email", cv["email"]), ("phone", cv["phone"]), ("location", cv["address"]), ("web", cv["linkedin_or_web"])) if val]
+        if bar_items:
+            rows_n = 2 if len(bar_items) > 2 else 1
+            c_tbl = doc.add_table(rows=rows_n, cols=2)
+            c_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+            c_tbl.autofit = False
+            _remove_table_borders(c_tbl)
+            for r_i in range(rows_n):
+                for c_i in range(2):
+                    cell = c_tbl.rows[r_i].cells[c_i]
+                    cell.width = Inches(3.85)
+                    _set_cell_shading(cell, theme.primary)
+                    _set_cell_margins(cell, top_dxa=65, bottom_dxa=65, left_dxa=180, right_dxa=140)
+                    idx_item = r_i * 2 + c_i
+                    if idx_item < len(bar_items):
+                        it, val = bar_items[idx_item]
+                        _add_icon_contact_para(cell, it, val, is_khmer=is_km, color_rgb=(248, 250, 252), icon_rgb=(255, 255, 255), font_en=font_en, font_km=font_km, size_pt=9.1, space_after=0, target_para=cell.paragraphs[0])
+
+        sp = doc.add_paragraph()
+        sp.paragraph_format.space_before = Pt(2)
+        sp.paragraph_format.space_after = Pt(3)
+        _add_dual_accent_rule(doc, theme.primary, theme.secondary, width_in=7.70, split=0.35)
+        _populate_main_sections(doc)
+        if cv["skills"]:
+            _section_hdr(doc, lbl["skills"], theme.primary, theme.secondary)
+            _add_styled_para(doc, "  •  ".join(cv["skills"]), is_khmer=is_km, size_pt=10.0, color_rgb=(30, 41, 59), space_after=5, font_en=font_en, font_km=font_km)
+        if cv["languages"]:
+            _section_hdr(doc, lbl["languages"], theme.primary, theme.secondary)
+            _add_styled_para(doc, "  •  ".join(cv["languages"]), is_khmer=is_km, size_pt=10.0, color_rgb=(30, 41, 59), space_after=5, font_en=font_en, font_km=font_km)
+        if cv["references"]:
+            _section_hdr(doc, lbl["references"], theme.primary, theme.secondary)
+            for rf in cv["references"]:
+                _add_styled_para(doc, rf, is_khmer=is_km, size_pt=9.8, color_rgb=(71, 85, 105), space_after=2, font_en=font_en, font_km=font_km)
+
+    # -------------------------------------------------------------------------
+    # LAYOUT 10: Minimal Framed Executive Box (Paris / Geneva / Harvard)
+    # -------------------------------------------------------------------------
+    elif theme.layout == "minimal_framed_box":
+        f_tbl = doc.add_table(rows=1, cols=2 if processed_photo else 1)
+        f_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        f_tbl.autofit = False
+        f_cells = f_tbl.rows[0].cells
+        if processed_photo:
+            f_cells[0].width = Inches(5.85)
+            f_cells[1].width = Inches(1.85)
+        else:
+            f_cells[0].width = Inches(7.70)
+        for fc in f_cells:
+            _set_cell_shading(fc, theme.accent_soft)
+            _set_cell_margins(fc, top_dxa=180, bottom_dxa=180, left_dxa=240, right_dxa=180)
+            tcPr_f = fc._tc.get_or_add_tcPr()
+            _insert_tcpr_ordered(
+                tcPr_f,
+                parse_xml(
+                    f'<w:tcBorders {nsdecls("w")}>'
+                    f'<w:top w:val="single" w:sz="14" w:space="0" w:color="{_hex(theme.primary)}"/>'
+                    f'<w:bottom w:val="single" w:sz="14" w:space="0" w:color="{_hex(theme.secondary)}"/>'
+                    f'<w:left w:val="single" w:sz="6" w:space="0" w:color="{_hex(theme.primary)}"/>'
+                    f'<w:right w:val="single" w:sz="6" w:space="0" w:color="{_hex(theme.primary)}"/>'
+                    f'</w:tcBorders>'
+                ),
+            )
+        p0 = f_cells[0].paragraphs[0]
+        p0.paragraph_format.space_after = Pt(2)
+        _add_name_run(p0, cv["full_name"], 19.5, 22.0, theme.primary)
+        if cv["job_title"]:
+            _add_styled_para(f_cells[0], cv["job_title"], is_khmer=is_km, size_pt=11.5, bold=True, color_rgb=theme.secondary, space_after=4, font_en=font_en, font_km=font_km)
+        c_line = "  |  ".join(v for v in (cv["phone"], cv["email"], cv["address"], cv["linkedin_or_web"]) if v)
+        if c_line:
+            _add_styled_para(f_cells[0], c_line, is_khmer=is_km, size_pt=9.2, color_rgb=(51, 65, 85), space_after=0, font_en=font_en, font_km=font_km)
+        if processed_photo:
+            pp = f_cells[1].paragraphs[0]
+            pp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            pp.add_run().add_picture(io.BytesIO(processed_photo), width=Inches(1.22))
+
+        _populate_main_sections(doc)
+        if cv["skills"]:
+            _section_hdr(doc, lbl["skills"], theme.primary, theme.secondary)
+            _add_styled_para(doc, "  •  ".join(cv["skills"]), is_khmer=is_km, size_pt=10.0, color_rgb=(30, 41, 59), space_after=5, font_en=font_en, font_km=font_km)
+        if cv["languages"]:
+            _section_hdr(doc, lbl["languages"], theme.primary, theme.secondary)
+            _add_styled_para(doc, "  •  ".join(cv["languages"]), is_khmer=is_km, size_pt=10.0, color_rgb=(30, 41, 59), space_after=5, font_en=font_en, font_km=font_km)
+        if cv["references"]:
+            _section_hdr(doc, lbl["references"], theme.primary, theme.secondary)
+            for rf in cv["references"]:
+                _add_styled_para(doc, rf, is_khmer=is_km, size_pt=9.8, color_rgb=(71, 85, 105), space_after=2, font_en=font_en, font_km=font_km)
+
+    # -------------------------------------------------------------------------
+    # LAYOUT 11: Modern Bento Cards Grid (Tinted Bento Hero + Highlight Cards)
+    # -------------------------------------------------------------------------
+    elif theme.layout == "modern_bento_cards":
+        h_tbl = doc.add_table(rows=1, cols=2)
+        h_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        h_tbl.autofit = False
+        _remove_table_borders(h_tbl)
+        hl, hr = h_tbl.rows[0].cells[0], h_tbl.rows[0].cells[1]
+        hl.width = Inches(5.65)
+        hr.width = Inches(2.05)
+        _set_cell_shading(hl, theme.primary)
+        _set_cell_shading(hr, theme.accent_soft)
+        _set_cell_margins(hl, top_dxa=200, bottom_dxa=200, left_dxa=240, right_dxa=140)
+        _set_cell_margins(hr, top_dxa=140, bottom_dxa=140, left_dxa=120, right_dxa=120)
+        p0 = hl.paragraphs[0]
+        p0.paragraph_format.space_after = Pt(2)
+        _add_name_run(p0, cv["full_name"], 19.5, 22.0, (255, 255, 255))
+        if cv["job_title"]:
+            _add_styled_para(hl, cv["job_title"], is_khmer=is_km, size_pt=11.3, bold=True, color_rgb=(226, 232, 240), space_after=4, font_en=font_en, font_km=font_km)
+        c_top = "  |  ".join(v for v in (cv["phone"], cv["email"], cv["address"]) if v)
+        if c_top:
+            _add_styled_para(hl, c_top, is_khmer=is_km, size_pt=9.0, color_rgb=(241, 245, 249), space_after=0, font_en=font_en, font_km=font_km)
+        if processed_photo:
+            pp = hr.paragraphs[0]
+            pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            pp.add_run().add_picture(io.BytesIO(processed_photo), width=Inches(1.26))
+        else:
+            _add_styled_para(hr, lbl["cv_header"], is_khmer=is_km, is_heading=True, size_pt=10.5, color_rgb=theme.primary, align=WD_ALIGN_PARAGRAPH.CENTER, font_en=font_en, font_km=font_km, target_para=hr.paragraphs[0])
+
+        sp = doc.add_paragraph()
+        sp.paragraph_format.space_before = Pt(3)
+        sp.paragraph_format.space_after = Pt(3)
+
+        # Bento highlight card for PROFESSIONAL SUMMARY
+        if cv["summary"]:
+            sum_tbl = doc.add_table(rows=1, cols=1)
+            sum_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+            sum_tbl.autofit = False
+            _remove_table_borders(sum_tbl)
+            sc = sum_tbl.rows[0].cells[0]
+            sc.width = Inches(7.70)
+            _set_cell_shading(sc, theme.accent_soft)
+            _set_cell_margins(sc, top_dxa=120, bottom_dxa=120, left_dxa=200, right_dxa=180)
+            _add_styled_para(sc, lbl["summary"], is_khmer=is_km, is_heading=True, size_pt=10.5, color_rgb=theme.primary, space_after=3, font_en=font_en, font_km=font_km, target_para=sc.paragraphs[0])
+            _add_styled_para(sc, cv["summary"], is_khmer=is_km, size_pt=9.9, color_rgb=(30, 41, 59), space_after=0, line_spacing=1.22, font_en=font_en, font_km=font_km)
+
+        # Render rest (avoiding duplicate summary by passing shallow copy without summary)
+        cv_rest = dict(cv, summary="")
+        if cv_rest["experiences"]:
+            _section_hdr(doc, lbl["experience"], theme.primary, theme.secondary)
+            for exp in cv_rest["experiences"]:
+                role_line = exp["role"] + (f"  |  {exp['period']}" if exp.get("period") else "")
+                _add_styled_para(doc, role_line, is_khmer=is_km, size_pt=10.6, bold=True, color_rgb=theme.primary, space_before=4, space_after=1, font_en=font_en, font_km=font_km)
+                if exp.get("organization"):
+                    _add_styled_para(doc, exp["organization"], is_khmer=is_km, size_pt=9.6, italic=True, color_rgb=theme.secondary, space_after=2, font_en=font_en, font_km=font_km)
+                for b in exp.get("bullets") or []:
+                    _add_styled_para(doc, b, is_khmer=is_km, size_pt=9.8, color_rgb=(30, 41, 59), space_after=2, line_spacing=1.22, font_en=font_en, font_km=font_km, bullet=True)
+        if cv_rest["education"]:
+            _section_hdr(doc, lbl["education"], theme.primary, theme.secondary)
+            for edu in cv_rest["education"]:
+                deg = edu["degree"] + (f"  |  {edu['period']}" if edu.get("period") else "")
+                _add_styled_para(doc, deg, is_khmer=is_km, size_pt=10.4, bold=True, color_rgb=theme.primary, space_before=4, space_after=1, font_en=font_en, font_km=font_km)
+                inst = " — ".join(v for v in (edu.get("institution"), edu.get("details")) if v)
+                if inst:
+                    _add_styled_para(doc, inst, is_khmer=is_km, size_pt=9.6, color_rgb=(71, 85, 105), space_after=3, font_en=font_en, font_km=font_km)
+
+        b_tbl = doc.add_table(rows=1, cols=2)
+        b_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        b_tbl.autofit = False
+        _remove_table_borders(b_tbl)
+        bl, br = b_tbl.rows[0].cells[0], b_tbl.rows[0].cells[1]
+        bl.width = Inches(4.50)
+        br.width = Inches(3.20)
+        _set_cell_margins(bl, top_dxa=80, bottom_dxa=80, left_dxa=40, right_dxa=140)
+        _set_cell_margins(br, top_dxa=80, bottom_dxa=80, left_dxa=120, right_dxa=40)
+        bl.paragraphs[0].text = ""
+        br.paragraphs[0].text = ""
+        if cv["skills"]:
+            _section_hdr(bl, lbl["skills"], theme.primary, theme.secondary)
+            _add_styled_para(bl, "  •  ".join(cv["skills"]), is_khmer=is_km, size_pt=9.8, color_rgb=(30, 41, 59), space_after=3, font_en=font_en, font_km=font_km)
+        if cv["languages"]:
+            _section_hdr(br, lbl["languages"], theme.primary, theme.secondary)
+            for lg in cv["languages"]:
+                _add_styled_para(br, lg, is_khmer=is_km, size_pt=9.6, color_rgb=(30, 41, 59), space_after=2, font_en=font_en, font_km=font_km, bullet=True)
+        if cv["certifications"]:
+            _section_hdr(doc, lbl["certifications"], theme.primary, theme.secondary)
+            for c in cv["certifications"]:
+                _add_styled_para(doc, c, is_khmer=is_km, size_pt=9.8, color_rgb=(30, 41, 59), space_after=2, font_en=font_en, font_km=font_km, bullet=True)
+        if cv["references"]:
+            _section_hdr(doc, lbl["references"], theme.primary, theme.secondary)
+            for rf in cv["references"]:
+                _add_styled_para(doc, rf, is_khmer=is_km, size_pt=9.8, color_rgb=(71, 85, 105), space_after=2, font_en=font_en, font_km=font_km)
+
+    # -------------------------------------------------------------------------
+    # LAYOUT 12: International Harvard / UN / World Bank ATS Classic
     # -------------------------------------------------------------------------
     else:
         hdr_tbl = doc.add_table(rows=1, cols=2)
@@ -1803,7 +2094,7 @@ def _render_pure_english_cover_letter(
     paragraphs = cl.get("paragraphs") or []
     sign_off = (cl.get("sign_off") or "Sincerely,").strip()
 
-    use_canva_sidebar = theme.layout in ("sidebar_left", "sidebar_right", "split_card")
+    use_canva_sidebar = theme.layout in ("sidebar_left", "sidebar_right", "split_card", "canva_angled_hero")
 
     cl_photo: Optional[bytes] = None
     if photo_bytes:
@@ -1895,13 +2186,20 @@ def _render_pure_english_cover_letter(
     # STYLE A: Canva 2-Column Sidebar Cover Letter (Katie Slater reference style)
     # -------------------------------------------------------------------------
     if use_canva_sidebar:
-        _add_dual_accent_rule(doc, theme.primary, theme.secondary, width_in=7.70, split=0.45)
+        if theme.layout == "canva_angled_hero":
+            p_ban = doc.add_paragraph()
+            p_ban.paragraph_format.space_before = Pt(0)
+            p_ban.paragraph_format.space_after = Pt(0)
+            p_ban.paragraph_format.line_spacing = 1.0
+            p_ban.add_run().add_picture(io.BytesIO(_render_canva_angled_banner_png(theme.primary, theme.secondary)), width=Inches(7.70))
+        else:
+            _add_dual_accent_rule(doc, theme.primary, theme.secondary, width_in=7.70, split=0.45)
 
         tbl = doc.add_table(rows=1, cols=2)
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
         tbl.autofit = False
         _remove_table_borders(tbl)
-        _set_row_min_height(tbl.rows[0], 10.4)
+        _set_row_min_height(tbl.rows[0], 9.25 if theme.layout == "canva_angled_hero" else 10.4)
         c_sb, c_bd = tbl.rows[0].cells[0], tbl.rows[0].cells[1]
         c_sb.width = Inches(2.55)
         c_bd.width = Inches(5.15)
@@ -2026,6 +2324,8 @@ async def generate_cv_and_cover_letter(
     ai_config: Optional[AIProviderConfig] = None,
     font_en: str = "Calibri",
     font_km: str = FONT_KHMER_BODY,
+    custom_primary: str = "",
+    custom_secondary: str = "",
 ) -> ConversionReport:
     """
     1-Click Generator for Canva/Novoresume Standard CV + Pure English Cover Letter (.docx).
@@ -2033,7 +2333,25 @@ async def generate_cv_and_cover_letter(
     Cover Letter is ALWAYS generated in 100% Pure International English.
     """
     ai = AIClient(ai_config)
-    theme = CV_THEMES.get(template_id, CV_THEMES["canva_navy_sidebar"])
+    base_theme = CV_THEMES.get(template_id, CV_THEMES["canva_navy_sidebar"])
+    cp_rgb = _parse_hex_rgb(custom_primary)
+    cs_rgb = _parse_hex_rgb(custom_secondary)
+    if cp_rgb or cs_rgb:
+        theme = CVTemplateTheme(
+            id=base_theme.id,
+            category=base_theme.category,
+            name_km=base_theme.name_km,
+            badge="Custom Color",
+            layout=base_theme.layout,
+            primary=cp_rgb or base_theme.primary,
+            secondary=cs_rgb or base_theme.secondary,
+            sidebar_bg=base_theme.sidebar_bg,
+            sidebar_text=base_theme.sidebar_text,
+            accent_soft=base_theme.accent_soft,
+            photo_shape=base_theme.photo_shape,
+        )
+    else:
+        theme = base_theme
     clean_font_en = font_en if font_en in ALLOWED_EN_FONTS else "Calibri"
     clean_font_km = font_km if font_km in ALLOWED_KM_FONTS else FONT_KHMER_BODY
 
@@ -2115,7 +2433,7 @@ async def generate_cv_and_cover_letter(
                 "title": f"Cover Letter — {cv_en['full_name']} (Pure English)",
                 "subtitle": f"{cl.get('recipient_name', 'Hiring Manager')} — {cl.get('company_name', '')}".strip(" —"),
                 "bullets": cl.get("paragraphs", [])[:4],
-                "callout_text": f"Pure English Standard ({clean_font_en}) • {'Canva 2-Column Sidebar' if theme.layout in ('sidebar_left', 'sidebar_right', 'split_card') else 'Novoresume Executive Banner'}",
+                "callout_text": f"Pure English Standard ({clean_font_en}) • {'Canva 2-Column Sidebar' if theme.layout in ('sidebar_left', 'sidebar_right', 'split_card', 'canva_angled_hero') else 'Novoresume Executive Banner'}",
             }
         )
 
