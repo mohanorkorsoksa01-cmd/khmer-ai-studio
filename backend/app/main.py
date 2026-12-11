@@ -74,8 +74,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v14.0 PRO MAX — 35 Multi-Pose Living-Human Studio Animations, 1,286 Internal-DOM Moving Editorial Vectors & Full Suite",
-    version="14.0.0",
+    title="Khmer AI Studio v15.0 PRO MAX — 35 Zero-Ghosting Living-Human Studio Animations, 1,071 FK Anatomical Human-Gesture Vectors & Full Suite",
+    version="15.0.0",
     lifespan=_lifespan,
 )
 
@@ -136,14 +136,18 @@ async def favicon():
 
 @app.get("/api/health")
 async def health():
+    feat_cnt = sum(1 for m in VISUAL_ASSET_CATALOG.values() if m.get("featured"))
+    human_cnt = sum(1 for m in VISUAL_ASSET_CATALOG.values() if m.get("has_human") or m.get("featured"))
     return {
         "status": "ok",
-        "version": "14.0.0",
+        "version": "15.0.0",
         "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
         "themes_count": len(list_themes()),
         "visual_assets_count": get_visual_catalog_count(),
+        "featured_count": feat_cnt,
+        "human_gestures_count": human_cnt,
         "animation_presets_count": get_animation_presets_count(),
         "diagram_types_count": 15,
         "cv_templates_count": len(list_cv_templates()),
@@ -638,17 +642,20 @@ async def download_file(filename: str):
 async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#0d7a86"):
     cat = (category or "all").strip().lower()
     items = list_visual_assets(cat, query=q)
-    cat_counts: dict[str, int] = {"featured": 0}
+    cat_counts: dict[str, int] = {"featured": 0, "human_gestures": 0}
     for meta in VISUAL_ASSET_CATALOG.values():
         cat_counts[meta["category"]] = cat_counts.get(meta["category"], 0) + 1
         if meta.get("featured"):
             cat_counts["featured"] += 1
+        if meta.get("has_human") or meta.get("featured"):
+            cat_counts["human_gestures"] += 1
     col_q = f"?color={quote(color)}" if color else ""
     out_items = [
         {
             "id": it["id"],
             "category": it["category"],
             "featured": bool(it.get("featured")),
+            "has_human": bool(it.get("has_human") or it.get("featured")),
             "animated": bool(it.get("animated", True)),
             "source": it.get("source", "undraw"),
             "motion_type": it.get("motion_type", "workflow_schedule"),
@@ -667,6 +674,7 @@ async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#
         "total": len(out_items),
         "all_total": len(VISUAL_ASSET_CATALOG),
         "featured_count": cat_counts["featured"],
+        "human_gestures_count": cat_counts["human_gestures"],
         "categories": cat_counts,
         "category_labels": CATEGORY_LABELS_KM,
         "items": out_items,

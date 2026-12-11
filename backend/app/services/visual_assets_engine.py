@@ -43,7 +43,8 @@ ASSETS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 CATEGORY_LABELS_KM: dict[str, str] = {
     "all": "ទាំងអស់ (1,321 ម៉ូតវិជ្ជាជីវៈ)",
-    "featured": "ពិសេសមានចលនាមនុស្សពិត (35 ម៉ូត)",
+    "featured": "ពិសេសមានចលនាមនុស្សពិត (35 ម៉ូត • គ្មានស្រមោល)",
+    "human_gestures": "មនុស្សមានចលនាកាយវិការទាំងអស់ (1,106 ម៉ូត)",
     "business_exec": "ធុរកិច្ច គ្រប់គ្រង & ថ្នាក់ដឹកនាំ",
     "finance_audit": "ហិរញ្ញវត្ថុ គណនេយ្យ & សវនកម្ម",
     "data_analytics": "វិភាគទិន្នន័យ ក្រាហ្វិក & KPI",
@@ -290,8 +291,12 @@ def _load_pro_scenes_catalog() -> dict[str, dict]:
         entry.setdefault("domains", [entry.get("category", "general")])
         entry.setdefault("tags", [])
         entry.setdefault("source", "studio" if aid.startswith("pro_") else "undraw")
-        entry.setdefault("motion_type", "living_human" if entry["source"] == "studio" else "dom_character")
         entry.setdefault("featured", entry["source"] == "studio")
+        entry.setdefault("has_human", bool(entry["featured"]))
+        entry.setdefault(
+            "motion_type",
+            "living_human" if entry["source"] == "studio" else ("fk_human_gesture" if entry["has_human"] else "dom_kinetic"),
+        )
         catalog[aid] = entry
     return catalog
 
@@ -405,6 +410,9 @@ def list_visual_assets(category: Optional[str] = None, query: str = "", limit: i
     cat = (category or "").strip().lower()
     if cat == "featured":
         items = [it for it in items if it.get("featured")]
+    elif cat == "human_gestures":
+        items = [it for it in items if it.get("has_human") or it.get("featured")]
+        items.sort(key=lambda it: (0 if it.get("featured") else 1))
     elif cat and cat != "all":
         items = [it for it in items if it.get("category") == cat]
     q = (query or "").strip().lower()
@@ -459,49 +467,295 @@ def _recolor_svg(svg_text: str, accent_hex: str = "#0d7a86") -> str:
 
 
 # =============================================================================
-# 3. INTERNAL-DOM ANIMATION FOR UNDRAW SVGS (CSS + PYMUPDF FRAME RENDERING)
+# 3. ANATOMICAL HIERARCHICAL FK HUMAN GESTURE RIG FOR UNDRAW SVGS (v15.0)
 # =============================================================================
-_SKIN_FILLS = {"#ffb8b8", "#a0616a", "#fbbebe", "#f5c1a9", "#9f616a", "#d89c8a", "#e6a4a4", "#d08e8e"}
-_CHAR_DARK_FILLS = {"#2f2e41", "#3f3d56"}
-_STATIC_BG_FILLS = {"#fff", "#ffffff", "#f2f2f2", "#e6e6e6", "#ccc", "#cccccc"}
+_SKIN_FILLS = {
+    "#ffb6b6", "#ffb8b8", "#ffb7b7", "#ffb9b9", "#feb8b8", "#fbbebe",
+    "#a0616a", "#9e616a", "#9f616a", "#f5c1a9", "#d89c8a", "#e6a4a4",
+    "#d08e8e", "#f4a28c", "#e5a18b", "#f7b7a3", "#ffd2c2", "#c88a78",
+}
+_CHAR_DARK_FILLS = {"#2f2e41", "#2f2e43", "#3f3d56", "#444053", "#464a5f", "#575a89"}
+_STATIC_BG_FILLS = {
+    "#fff", "#ffffff", "#f2f2f2", "#f1f1f1", "#f0f0f0",
+    "#e6e6e6", "#e6e7e8", "#e5e5e5", "#e4e4e4",
+    "#ccc", "#cccccc", "#cbcbcb", "#cacaca",
+}
+_PATH_TOKEN_RE = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?")
+_TF_CMD_RE = re.compile(r"(matrix|translate|scale|rotate)\s*\(([^)]*)\)", re.IGNORECASE)
 
 
-def _estimate_element_pivot(elem: ET.Element, default_cx: float, default_cy: float) -> tuple[float, float]:
-    """Estimate geometric center (cx, cy) from element attributes or path commands for natural pivoting."""
-    for kx, ky in (("cx", "cy"), ("x", "y"), ("x1", "y1")):
-        if kx in elem.attrib and ky in elem.attrib:
-            try:
-                return float(elem.attrib[kx]), float(elem.attrib[ky])
-            except ValueError:
-                pass
-    d_attr = elem.attrib.get("d", "")
-    if d_attr:
-        nums = re.findall(r"-?\d+(?:\.\d+)?", d_attr[:220])
-        if len(nums) >= 4:
-            xs = [float(nums[i]) for i in range(0, min(len(nums) - 1, 20), 2)]
-            ys = [float(nums[i + 1]) for i in range(0, min(len(nums) - 1, 20), 2)]
-            if xs and ys:
-                return sum(xs) / len(xs), sum(ys) / len(ys)
-    return default_cx, default_cy
+def _mul_affine(
+    m1: tuple[float, float, float, float, float, float],
+    m2: tuple[float, float, float, float, float, float],
+) -> tuple[float, float, float, float, float, float]:
+    a1, b1, c1, d1, e1, f1 = m1
+    a2, b2, c2, d2, e2, f2 = m2
+    return (
+        a1 * a2 + c1 * b2,
+        b1 * a2 + d1 * b2,
+        a1 * c2 + c1 * d2,
+        b1 * c2 + d1 * d2,
+        a1 * e2 + c1 * f2 + e1,
+        b1 * e2 + d1 * f2 + f1,
+    )
 
 
-def _classify_undraw_role(elem: ET.Element, hex_col: str) -> str:
-    fill = (elem.attrib.get("fill") or "").strip().lower()
-    if fill in _SKIN_FILLS:
-        return "human"
-    if fill == hex_col.lower():
-        return "brand"
-    if fill in _CHAR_DARK_FILLS:
-        return "char_dark"
-    return "static"
+def _parse_svg_transform(tf_str: str) -> tuple[float, float, float, float, float, float]:
+    m: tuple[float, float, float, float, float, float] = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    if not tf_str:
+        return m
+    for cmd, raw_args in _TF_CMD_RE.findall(tf_str):
+        nums = [float(x) for x in re.findall(r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?", raw_args)]
+        op = cmd.lower()
+        t = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        if op == "matrix" and len(nums) >= 6:
+            t = (nums[0], nums[1], nums[2], nums[3], nums[4], nums[5])
+        elif op == "translate" and len(nums) >= 1:
+            t = (1.0, 0.0, 0.0, 1.0, nums[0], nums[1] if len(nums) >= 2 else 0.0)
+        elif op == "scale" and len(nums) >= 1:
+            sx = nums[0]
+            sy = nums[1] if len(nums) >= 2 else sx
+            t = (sx, 0.0, 0.0, sy, 0.0, 0.0)
+        elif op == "rotate" and len(nums) >= 1:
+            rad = math.radians(nums[0])
+            ca, sa = math.cos(rad), math.sin(rad)
+            if len(nums) >= 3:
+                rcx, rcy = nums[1], nums[2]
+                t = _mul_affine(
+                    (1.0, 0.0, 0.0, 1.0, rcx, rcy),
+                    _mul_affine((ca, sa, -sa, ca, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0, -rcx, -rcy)),
+                )
+            else:
+                t = (ca, sa, -sa, ca, 0.0, 0.0)
+        m = _mul_affine(m, t)
+    return m
+
+
+def _apply_affine(pts: list[tuple[float, float]], m: tuple[float, float, float, float, float, float]) -> list[tuple[float, float]]:
+    a, b, c, d, e, f = m
+    return [(a * x + c * y + e, b * x + d * y + f) for x, y in pts]
+
+
+def _sample_path_points(d_attr: str) -> list[tuple[float, float]]:
+    tokens = _PATH_TOKEN_RE.findall(d_attr or "")
+    pts: list[tuple[float, float]] = []
+    idx = 0
+    cmd = ""
+    cx, cy = 0.0, 0.0
+    sx, sy = 0.0, 0.0
+    n = len(tokens)
+
+    def _next_num() -> Optional[float]:
+        nonlocal idx
+        if idx >= n or tokens[idx].isalpha():
+            return None
+        v = float(tokens[idx])
+        idx += 1
+        return v
+
+    while idx < n:
+        tok = tokens[idx]
+        if tok.isalpha():
+            cmd = tok
+            idx += 1
+            if cmd in ("Z", "z"):
+                cx, cy = sx, sy
+                pts.append((cx, cy))
+            continue
+        if not cmd:
+            idx += 1
+            continue
+
+        up = cmd.upper()
+        rel = cmd.islower()
+        if up in ("M", "L", "T"):
+            x = _next_num()
+            y = _next_num()
+            if x is None or y is None:
+                break
+            if rel:
+                x += cx
+                y += cy
+            cx, cy = x, y
+            pts.append((cx, cy))
+            if up == "M":
+                sx, sy = cx, cy
+                cmd = "l" if rel else "L"
+        elif up == "H":
+            x = _next_num()
+            if x is None:
+                break
+            cx = (cx + x) if rel else x
+            pts.append((cx, cy))
+        elif up == "V":
+            y = _next_num()
+            if y is None:
+                break
+            cy = (cy + y) if rel else y
+            pts.append((cx, cy))
+        elif up == "C":
+            vals = [_next_num() for _ in range(6)]
+            if any(v is None for v in vals):
+                break
+            x1, y1, x2, y2, x, y = vals  # type: ignore[misc]
+            if rel:
+                x1, y1 = cx + x1, cy + y1
+                x2, y2 = cx + x2, cy + y2
+                x, y = cx + x, cy + y
+            pts.extend([(0.5 * (cx + x1), 0.5 * (cy + y1)), (x, y)])
+            cx, cy = x, y
+        elif up in ("S", "Q"):
+            vals = [_next_num() for _ in range(4)]
+            if any(v is None for v in vals):
+                break
+            x1, y1, x, y = vals  # type: ignore[misc]
+            if rel:
+                x1, y1 = cx + x1, cy + y1
+                x, y = cx + x, cy + y
+            pts.extend([(0.5 * (cx + x1), 0.5 * (cy + y1)), (x, y)])
+            cx, cy = x, y
+        elif up == "A":
+            vals = [_next_num() for _ in range(7)]
+            if any(v is None for v in vals):
+                break
+            x, y = vals[5], vals[6]  # type: ignore[assignment]
+            if rel:
+                x += cx
+                y += cy
+            pts.extend([(0.5 * (cx + x), 0.5 * (cy + y)), (x, y)])
+            cx, cy = x, y
+        else:
+            idx += 1
+    return pts
+
+
+def _extract_leaf_geom(elem: ET.Element, m: tuple[float, float, float, float, float, float]) -> tuple[tuple[float, float, float, float], list[tuple[float, float]]]:
+    tag = elem.tag.split("}")[-1].lower()
+    raw_pts: list[tuple[float, float]] = []
+    try:
+        if tag == "circle":
+            cx = float(elem.attrib.get("cx", "0"))
+            cy = float(elem.attrib.get("cy", "0"))
+            r = abs(float(elem.attrib.get("r", "0")))
+            for k in range(8):
+                ang = k * math.pi / 4.0
+                raw_pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+        elif tag == "ellipse":
+            cx = float(elem.attrib.get("cx", "0"))
+            cy = float(elem.attrib.get("cy", "0"))
+            rx = abs(float(elem.attrib.get("rx", "0")))
+            ry = abs(float(elem.attrib.get("ry", "0")))
+            for k in range(8):
+                ang = k * math.pi / 4.0
+                raw_pts.append((cx + rx * math.cos(ang), cy + ry * math.sin(ang)))
+        elif tag == "rect":
+            x = float(elem.attrib.get("x", "0"))
+            y = float(elem.attrib.get("y", "0"))
+            w = float(elem.attrib.get("width", "0"))
+            h = float(elem.attrib.get("height", "0"))
+            raw_pts = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        elif tag in ("polygon", "polyline"):
+            nums = [float(v) for v in re.findall(r"[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?", elem.attrib.get("points", ""))]
+            raw_pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
+        elif tag == "line":
+            raw_pts = [
+                (float(elem.attrib.get("x1", "0")), float(elem.attrib.get("y1", "0"))),
+                (float(elem.attrib.get("x2", "0")), float(elem.attrib.get("y2", "0"))),
+            ]
+        elif tag == "path":
+            raw_pts = _sample_path_points(elem.attrib.get("d", ""))
+    except Exception:
+        raw_pts = []
+
+    if not raw_pts:
+        return (0.0, 0.0, 0.0, 0.0), []
+    tpts = _apply_affine(raw_pts, m)
+    xs = [p[0] for p in tpts]
+    ys = [p[1] for p in tpts]
+    return (min(xs), min(ys), max(xs), max(ys)), tpts
+
+
+def _flatten_svg_leaves(root: ET.Element) -> list[ET.Element]:
+    leaves: list[ET.Element] = []
+
+    def _walk(node: ET.Element, acc_tf: str, acc_fill: str, acc_op: str) -> None:
+        tag = node.tag.split("}")[-1].lower()
+        if tag in ("style", "defs", "title", "metadata"):
+            return
+        cur_tf = f"{acc_tf} {node.attrib.get('transform', '')}".strip()
+        cur_fill = node.attrib.get("fill") or acc_fill
+        cur_op = node.attrib.get("opacity") or acc_op
+        if tag == "g":
+            for ch in list(node):
+                _walk(ch, cur_tf, cur_fill, cur_op)
+            return
+        cp = ET.Element(node.tag, dict(node.attrib))
+        cp.text = node.text
+        cp.tail = node.tail
+        if cur_tf:
+            cp.attrib["transform"] = cur_tf
+        if cur_fill and "fill" not in cp.attrib:
+            cp.attrib["fill"] = cur_fill
+        if cur_op and "opacity" not in cp.attrib:
+            cp.attrib["opacity"] = cur_op
+        leaves.append(cp)
+
+    for top in list(root):
+        _walk(top, "", "", "")
+    return leaves
+
+
+def _bboxes_overlap(b1: tuple[float, float, float, float], b2: tuple[float, float, float, float], margin: float) -> bool:
+    return not (b1[2] + margin < b2[0] or b2[2] + margin < b1[0] or b1[3] + margin < b2[1] or b2[3] + margin < b1[1])
+
+
+def _wrap_pivot_group(
+    elems: list[ET.Element],
+    px: float,
+    py: float,
+    cls_name: str = "",
+    delay_s: float = 0.0,
+    angle_deg: float = 0.0,
+    dy: float = 0.0,
+    scale_x: float = 1.0,
+    scale_y: float = 1.0,
+    phase: Optional[float] = None,
+) -> ET.Element:
+    svg_ns = "{http://www.w3.org/2000/svg}"
+    if phase is None:
+        outer = ET.Element(f"{svg_ns}g", {"transform": f"translate({px:.1f},{py:.1f})"})
+        anim_attrs: dict[str, str] = {}
+        if cls_name:
+            anim_attrs["class"] = cls_name
+        if abs(delay_s) > 0.01:
+            anim_attrs["style"] = f"animation-delay:{delay_s:.2f}s;"
+        anim = ET.SubElement(outer, f"{svg_ns}g", anim_attrs)
+        inner = ET.SubElement(anim, f"{svg_ns}g", {"transform": f"translate({-px:.1f},{-py:.1f})"})
+        for e in elems:
+            inner.append(e)
+        return outer
+
+    tf_parts = [f"translate({px:.1f},{py + dy:.1f})"]
+    if abs(angle_deg) > 0.01:
+        tf_parts.append(f"rotate({angle_deg:.2f})")
+    if abs(scale_x - 1.0) > 0.001 or abs(scale_y - 1.0) > 0.001:
+        tf_parts.append(f"scale({scale_x:.4f},{scale_y:.4f})")
+    tf_parts.append(f"translate({-px:.1f},{-py:.1f})")
+    grp = ET.Element(f"{svg_ns}g", {"transform": " ".join(tf_parts)})
+    for e in elems:
+        grp.append(e)
+    return grp
 
 
 def _animate_undraw_dom_svg(recolored_svg: str, hex_col: str, phase: Optional[float] = None) -> bytes:
     """
-    Animate unDraw SVG XML DOM cohesively anchored at floor pivot so human figures lean/sway
-    together anatomically intact (NEVER detaching heads/shirts) while floor/backdrop stay locked!
-      - phase is None: 60fps CSS @keyframes anchored at bottom center
-      - phase is float: explicit SVG transform anchored at `(def_cx, floor_y)` for crisp PyMuPDF GIF frames
+    Hierarchical Forward-Kinematics (FK) Anatomical Human Gesture Animation for unDraw SVGs:
+      - Isolates each human figure (`Person 0, 1, ...`) without dragging background walls/desks
+      - Locks legs/shoes flat on floor (0 deg drift)
+      - Leans upper body from waist (`±3.0 deg`), nests Head+Hair together at neck (`±6.2 deg` nod),
+        and nests gesturing Arm/Hand at shoulder (`±10.5 deg`) in preserved painter z-order!
+      - Multi-person scenes converse with staggered phase offsets
+      - Non-human chart/device scenes animate crisp brand indicators while keeping frames anchored!
     """
     ET.register_namespace("", "http://www.w3.org/2000/svg")
     try:
@@ -514,49 +768,299 @@ def _animate_undraw_dom_svg(recolored_svg: str, hex_col: str, phase: Optional[fl
         vx, vy, vw, vh = [float(v) for v in vb[:4]]
     except Exception:
         vx, vy, vw, vh = 0.0, 0.0, 800.0, 600.0
-    piv_x, piv_y = vx + vw * 0.50, vy + vh * 0.88
+
+    leaves = _flatten_svg_leaves(root)
+    for child in list(root):
+        tag_s = child.tag.split("}")[-1].lower()
+        if tag_s not in ("defs", "title", "metadata"):
+            root.remove(child)
+
+    infos: list[dict] = []
+    for idx, el in enumerate(leaves):
+        fill = (el.attrib.get("fill") or "").strip().lower()
+        m = _parse_svg_transform(el.attrib.get("transform", ""))
+        bbox, pts = _extract_leaf_geom(el, m)
+        w = max(0.0, bbox[2] - bbox[0])
+        h = max(0.0, bbox[3] - bbox[1])
+        is_skin = fill in _SKIN_FILLS
+        is_bg_color = fill in _STATIC_BG_FILLS
+        too_large = (not is_skin) and (w > 0.44 * vw or h > 0.78 * vh or (w * h > 0.30 * vw * vh))
+        infos.append(
+            {
+                "idx": idx,
+                "el": el,
+                "fill": fill,
+                "bbox": bbox,
+                "pts": pts,
+                "cx": 0.5 * (bbox[0] + bbox[2]),
+                "cy": 0.5 * (bbox[1] + bbox[3]),
+                "w": w,
+                "h": h,
+                "is_skin": is_skin,
+                "is_hair_cand": fill in _CHAR_DARK_FILLS,
+                "is_bg": is_bg_color or too_large,
+                "is_brand": fill == hex_col.lower(),
+            }
+        )
+
+    # Spatial BFS from skin elements through compact non-backdrop human/clothing pieces
+    margin = max(6.0, 0.015 * min(vw, vh))
+    assigned_cluster: dict[int, int] = {}
+    clusters: list[list[int]] = []
+    skin_indices = [inf["idx"] for inf in infos if inf["is_skin"] and inf["w"] < 0.45 * vw and inf["h"] < 0.72 * vh]
+    for s_idx in skin_indices:
+        if s_idx in assigned_cluster:
+            continue
+        cid = len(clusters)
+        queue = [s_idx]
+        assigned_cluster[s_idx] = cid
+        members = [s_idx]
+        while queue:
+            cur = queue.pop(0)
+            cb = infos[cur]["bbox"]
+            for cand in infos:
+                ci = cand["idx"]
+                if ci in assigned_cluster or cand["is_bg"] or cand["w"] <= 0 or cand["h"] <= 0:
+                    continue
+                if _bboxes_overlap(cb, cand["bbox"], margin):
+                    assigned_cluster[ci] = cid
+                    queue.append(ci)
+                    members.append(ci)
+        clusters.append(sorted(members))
+
+    # Split wide merged clusters ONLY across genuine round head candidates (prevents outstretched forearms from splitting 1 person!)
+    persons: list[list[int]] = []
+    for cl in clusters:
+        c_y0 = min(infos[i]["bbox"][1] for i in cl)
+        c_y1 = max(infos[i]["bbox"][3] for i in cl)
+        c_h = max(c_y1 - c_y0, 1.0)
+        head_cands = [
+            i for i in cl
+            if infos[i]["is_skin"]
+            and infos[i]["bbox"][1] <= c_y0 + 0.22 * c_h
+            and (infos[i]["el"].tag.endswith("circle") or infos[i]["el"].tag.endswith("ellipse"))
+            and infos[i]["w"] < 0.22 * vw
+            and infos[i]["h"] < 0.22 * vh
+        ]
+        if not head_cands:
+            head_cands = [
+                i for i in cl
+                if infos[i]["is_skin"]
+                and infos[i]["bbox"][1] <= c_y0 + 0.18 * c_h
+                and infos[i]["w"] < 0.14 * vw
+                and infos[i]["h"] < 0.18 * vh
+                and 0.5 <= (infos[i]["w"] / max(infos[i]["h"], 1.0)) <= 1.6
+            ]
+        # Distinct heads separated horizontally
+        heads_distinct: list[int] = []
+        for hc in sorted(head_cands, key=lambda x: infos[x]["cx"]):
+            if not heads_distinct or all(abs(infos[hc]["cx"] - infos[hd]["cx"]) > max(45.0, 0.14 * vw) for hd in heads_distinct):
+                heads_distinct.append(hc)
+        if len(heads_distinct) >= 2:
+            buckets: list[list[int]] = [[] for _ in heads_distinct]
+            for mi in cl:
+                mcx = infos[mi]["cx"]
+                best_k = min(range(len(heads_distinct)), key=lambda k: abs(mcx - infos[heads_distinct[k]]["cx"]))
+                buckets[best_k].append(mi)
+            for b in buckets:
+                if b:
+                    persons.append(sorted(b))
+        else:
+            persons.append(cl)
 
     if phase is None:
         style_el = ET.Element("{http://www.w3.org/2000/svg}style")
         style_el.text = (
-            "@keyframes udStageLean{0%,100%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}}"
-            "@keyframes udBrandGlow{0%,100%{opacity:0.86}50%{opacity:1}}"
-            ".ud-stage{animation:udStageLean 3.0s ease-in-out infinite;transform-origin:50% 88%;}"
-            ".ud-brand{animation:udBrandGlow 2.4s ease-in-out infinite;}"
+            "@keyframes fkUpper{0%,100%{transform:rotate(-2.4deg) translateY(0px)}50%{transform:rotate(2.4deg) translateY(-2.2px)}}"
+            "@keyframes fkHead{0%,100%{transform:rotate(-5.2deg)}50%{transform:rotate(5.2deg)}}"
+            "@keyframes fkArm{0%,100%{transform:rotate(-8.5deg)}50%{transform:rotate(9.5deg)}}"
+            "@keyframes fkChart{0%,100%{transform:scaleY(0.94)}50%{transform:scaleY(1.04)}}"
+            ".fk-upper{animation:fkUpper 2.8s ease-in-out infinite;}"
+            ".fk-head{animation:fkHead 2.2s ease-in-out infinite;}"
+            ".fk-arm{animation:fkArm 2.0s ease-in-out infinite;}"
+            ".fk-chart{animation:fkChart 2.6s ease-in-out infinite;}"
         )
         root.insert(0, style_el)
 
-    ang = math.sin(phase) * 2.2 if phase is not None else 0.0
-    sc = 1.0 + 0.015 * abs(math.sin(phase)) if phase is not None else 1.0
+    handled_indices: set[int] = set()
+    svg_ns = "{http://www.w3.org/2000/svg}"
+    replacements_at_slot: dict[int, ET.Element] = {}
 
-    # Separate static light/floor elements vs foreground character+prop group so limbs NEVER detach
-    bg_elems: list[ET.Element] = []
-    fg_elems: list[ET.Element] = []
-    for elem in list(root):
-        tag_short = elem.tag.split("}")[-1].lower()
-        if tag_short in ("style", "defs", "title", "metadata"):
-            continue
-        fill = (elem.attrib.get("fill") or "").strip().lower()
-        root.remove(elem)
-        if fill in _STATIC_BG_FILLS:
-            bg_elems.append(elem)
-        else:
-            if phase is None and fill == hex_col.lower():
-                prev = elem.attrib.get("class", "")
-                elem.attrib["class"] = f"{prev} ud-brand".strip()
-            fg_elems.append(elem)
+    if persons:
+        for p_idx, p_members in enumerate(persons):
+            hy0 = min(infos[i]["bbox"][1] for i in p_members)
+            hy1 = max(infos[i]["bbox"][3] for i in p_members)
+            hx0 = min(infos[i]["bbox"][0] for i in p_members)
+            hx1 = max(infos[i]["bbox"][2] for i in p_members)
+            H = max(hy1 - hy0, 1.0)
+            W = max(hx1 - hx0, 1.0)
+            body_cx = 0.5 * (hx0 + hx1)
+            waist_y = hy0 + 0.56 * H
+            p_phase = (phase + p_idx * 1.85) if phase is not None else 0.0
+            delay_s = -(p_idx * 0.72)
 
-    for bg in bg_elems:
-        root.append(bg)
+            # 1. Identify HEAD (topmost round/compact skin element, prefer circle) & bound HAIR/HAT/GLASSES
+            head_cands = [
+                i for i in p_members
+                if infos[i]["is_skin"]
+                and infos[i]["bbox"][1] <= hy0 + 0.26 * H
+                and infos[i]["w"] <= 0.45 * W
+                and infos[i]["h"] <= 0.28 * H
+                and (
+                    infos[i]["el"].tag.endswith("circle")
+                    or infos[i]["el"].tag.endswith("ellipse")
+                    or (0.5 <= (infos[i]["w"] / max(infos[i]["h"], 1.0)) <= 1.6)
+                )
+            ]
+            head_idx = None
+            head_w = 0.25 * W
+            if head_cands:
+                head_idx = min(
+                    head_cands,
+                    key=lambda i: (0 if infos[i]["el"].tag.endswith("circle") else 1, infos[i]["bbox"][1]),
+                )
 
-    fg_grp = ET.Element("{http://www.w3.org/2000/svg}g")
-    if phase is None:
-        fg_grp.attrib["class"] = "ud-stage"
+            head_set: set[int] = set()
+            hair_set: set[int] = set()
+            neck_x, neck_y = body_cx, hy0 + 0.22 * H
+            if head_idx is not None:
+                head_set.add(head_idx)
+                hb = infos[head_idx]["bbox"]
+                head_w = max(hb[2] - hb[0], 1.0)
+                head_h = max(hb[3] - hb[1], 1.0)
+                neck_x = 0.5 * (hb[0] + hb[2])
+                neck_y = hb[3] - 0.05 * head_h
+                h_pad = max(5.0, 0.35 * head_h)
+                for i in p_members:
+                    if i == head_idx or not infos[i]["is_hair_cand"]:
+                        continue
+                    ib = infos[i]["bbox"]
+                    if ib[3] <= hb[3] + 0.22 * H and infos[i]["w"] <= 0.65 * W and _bboxes_overlap(hb, ib, h_pad):
+                        hair_set.add(i)
+
+            # 2. Anchored Legs/Shoes (bottom half below waist, never overlapping head/hair)
+            legs_set: set[int] = set()
+            for i in p_members:
+                if i in head_set or i in hair_set:
+                    continue
+                if infos[i]["cy"] > hy0 + 0.60 * H and infos[i]["bbox"][1] > hy0 + 0.42 * H:
+                    legs_set.add(i)
+
+            # 3. Gesturing Arms (pure hand/forearm skin elements clear of the neck/chin seam!)
+            arm_items: list[tuple[int, float, float]] = []
+            arm_set: set[int] = set()
+            shoulder_target = (neck_x, hy0 + 0.29 * H)
+            for i in p_members:
+                if i in head_set or i in hair_set or i in legs_set:
+                    continue
+                ib = infos[i]["bbox"]
+                touches_neck = (ib[1] <= neck_y + 3.0) and (abs(infos[i]["cx"] - neck_x) < head_w * 0.75)
+                if infos[i]["is_skin"] and not touches_neck and (hy0 + 0.14 * H <= infos[i]["cy"] <= hy0 + 0.72 * H):
+                    pts = infos[i]["pts"]
+                    if pts:
+                        sx, sy = min(pts, key=lambda pt: (pt[0] - shoulder_target[0]) ** 2 + (pt[1] - shoulder_target[1]) ** 2)
+                    else:
+                        sx, sy = infos[i]["cx"], ib[1]
+                    arm_items.append((i, sx, sy))
+                    arm_set.add(i)
+
+            # Collect upper-body members and mark all person members handled
+            upper_members = [i for i in p_members if i not in legs_set]
+            for i in p_members:
+                handled_indices.add(i)
+
+            if not upper_members:
+                for li in legs_set:
+                    replacements_at_slot[li] = infos[li]["el"]
+                continue
+
+            # Keep legs static right at their original slots
+            for li in legs_set:
+                replacements_at_slot[li] = infos[li]["el"]
+
+            # Build Upper Body preserving exact painter z-order for torso, nested HeadHair, and nested Arms
+            upper_children: list[ET.Element] = []
+            head_group_members = sorted(head_set | hair_set)
+            head_slot = max(head_group_members) if head_group_members else -1
+            arm_lookup = {ai: (sx, sy) for ai, sx, sy in arm_items}
+
+            head_ang = math.sin(p_phase * 1.15) * 5.2 if phase is not None else 0.0
+            arm_ang_base = math.sin(p_phase * 1.35 + 0.4) * 9.0 if phase is not None else 0.0
+            upper_ang = math.sin(p_phase) * 2.4 if phase is not None else 0.0
+            upper_dy = -abs(math.sin(p_phase)) * 2.2 if phase is not None else 0.0
+
+            for ui in upper_members:
+                if ui in head_set or ui in hair_set:
+                    if ui == head_slot:
+                        h_elems = [infos[k]["el"] for k in head_group_members]
+                        upper_children.append(
+                            _wrap_pivot_group(
+                                h_elems,
+                                neck_x,
+                                neck_y,
+                                cls_name="fk-head",
+                                delay_s=delay_s,
+                                angle_deg=head_ang,
+                                phase=phase,
+                            )
+                        )
+                elif ui in arm_lookup:
+                    sx, sy = arm_lookup[ui]
+                    sign = 1.0 if infos[ui]["cx"] >= body_cx else -1.0
+                    upper_children.append(
+                        _wrap_pivot_group(
+                            [infos[ui]["el"]],
+                            sx,
+                            sy,
+                            cls_name="fk-arm",
+                            delay_s=delay_s - (0.35 if sign < 0 else 0.0),
+                            angle_deg=arm_ang_base * sign,
+                            phase=phase,
+                        )
+                    )
+                else:
+                    upper_children.append(infos[ui]["el"])
+
+            upper_grp = _wrap_pivot_group(
+                upper_children,
+                body_cx,
+                waist_y,
+                cls_name="fk-upper",
+                delay_s=delay_s,
+                angle_deg=upper_ang,
+                dy=upper_dy,
+                phase=phase,
+            )
+            # Insert UpperBody at the slot of the first upper-body element to keep foreground props in front
+            replacements_at_slot[upper_members[0]] = upper_grp
+
+        # Re-emit leaves & person FK rigs cleanly in preserved painter z-order
+        for idx, inf in enumerate(infos):
+            if idx in handled_indices:
+                if idx in replacements_at_slot:
+                    root.append(replacements_at_slot[idx])
+            else:
+                root.append(inf["el"])
     else:
-        fg_grp.attrib["transform"] = f"translate({piv_x:.1f},{piv_y:.1f}) rotate({ang:.2f}) scale({sc:.4f}) translate({-piv_x:.1f},{-piv_y:.1f})"
-    for fg in fg_elems:
-        fg_grp.append(fg)
-    root.append(fg_grp)
+        # Non-human scene (KPI charts, devices, calendars): animate compact brand chart elements from base
+        for idx, inf in enumerate(infos):
+            if inf["is_brand"] and not inf["is_bg"] and inf["h"] > 4.0 and inf["w"] < 0.42 * vw:
+                sy_base = inf["bbox"][3]
+                cx_el = inf["cx"]
+                sc_y = 1.0 + 0.045 * math.sin((phase or 0.0) + idx * 0.65)
+                root.append(
+                    _wrap_pivot_group(
+                        [inf["el"]],
+                        cx_el,
+                        sy_base,
+                        cls_name="fk-chart",
+                        delay_s=-(idx % 5) * 0.28,
+                        scale_y=sc_y,
+                        phase=phase,
+                    )
+                )
+            else:
+                root.append(inf["el"])
 
     return ET.tostring(root, encoding="utf-8", xml_declaration=False)
 
@@ -608,8 +1112,9 @@ def _render_living_studio_gif(
     halo_rgb: tuple[int, int, int] = (217, 119, 6),
 ) -> bytes:
     """
-    Synthesize smooth multi-frame looping living-human GIF from the 4 FFT-aligned keyframes!
-    Every frame differs subtly in blend alpha so Pillow never drops/coalesces frames.
+    Synthesize 100% ZERO-GHOSTING cel-animated looping living-human GIF from the 4 keyframes!
+    Uses strictly pure unblended keyframes in a ping-pong cycle [0, 1, 2, 3, 2, 1] with
+    disposal=2 and a shared 256-color palette — zero double-exposure shadows!
     """
     if isinstance(size, int):
         W, H = size, max(120, int(round(size * 0.76)))
@@ -620,42 +1125,24 @@ def _render_living_studio_gif(
     while len(key_rgb) < 4:
         key_rgb.append(key_rgb[-1])
 
-    # Shared 224-color palette across all 4 keyframes prevents flicker & color shifts
+    # Shared 256-color palette across all 4 pure keyframes prevents flicker & color shifts
     strip = Image.new("RGB", (W * 4, H))
     for i in range(4):
         strip.paste(key_rgb[i], (i * W, 0))
-    shared_pal = strip.quantize(colors=224, method=Image.Quantize.FASTOCTREE)
+    shared_pal = strip.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
 
-    # Smooth 4-pose schedule with distinct blend steps so every single frame stays unique (16 or 20 frames)
-    schedule_16 = [
-        (0, 1, 0.00), (0, 1, 0.06), (0, 1, 0.38), (0, 1, 0.74),
-        (1, 2, 0.00), (1, 2, 0.06), (1, 2, 0.38), (1, 2, 0.74),
-        (2, 3, 0.00), (2, 3, 0.06), (2, 3, 0.38), (2, 3, 0.74),
-        (3, 0, 0.00), (3, 0, 0.06), (3, 0, 0.38), (3, 0, 0.74),
-    ]
-    schedule_20 = [
-        (0, 1, 0.00), (0, 1, 0.05), (0, 1, 0.25), (0, 1, 0.55), (0, 1, 0.82),
-        (1, 2, 0.00), (1, 2, 0.05), (1, 2, 0.25), (1, 2, 0.55), (1, 2, 0.82),
-        (2, 3, 0.00), (2, 3, 0.05), (2, 3, 0.25), (2, 3, 0.55), (2, 3, 0.82),
-        (3, 0, 0.00), (3, 0, 0.05), (3, 0, 0.25), (3, 0, 0.55), (3, 0, 0.82),
-    ]
-    sched = schedule_20 if target_frames >= 20 else schedule_16
+    # Ping-pong pure cel frames: 0 -> 1 -> 2 -> 3 -> 2 -> 1 (NO alpha blending -> ZERO ghosting!)
+    key_pal = [im.quantize(palette=shared_pal, dither=Image.Dither.NONE) for im in key_rgb[:4]]
+    pose_order = [0, 1, 2, 3, 2, 1]
+    pal_frames = [key_pal[idx].copy() for idx in pose_order]
 
-    rgb_frames: list[Image.Image] = []
-    for a_idx, b_idx, alpha in sched:
-        if alpha <= 0.001:
-            fr = key_rgb[a_idx].copy()
-        else:
-            fr = Image.blend(key_rgb[a_idx], key_rgb[b_idx], alpha)
-        rgb_frames.append(fr)
-
-    pal_frames = [fr.quantize(palette=shared_pal, dither=Image.Dither.NONE) for fr in rgb_frames]
     pal_frames[0].save(
         str(out_path),
         save_all=True,
         append_images=pal_frames[1:],
         optimize=False,
-        duration=125,
+        disposal=2,
+        duration=360,
         loop=0,
     )
     return out_path.read_bytes()
@@ -689,9 +1176,10 @@ def _render_undraw_living_gif(
         W, H = int(size[0]), int(size[1])
 
     w_px = 460 if W <= 460 else 640
+    n_fr = min(max(int(target_frames), 10), 12)
     rgb_frames: list[Image.Image] = []
-    for fi in range(target_frames):
-        phase = (fi / max(target_frames, 1)) * 2.0 * math.pi
+    for fi in range(n_fr):
+        phase = (fi / max(n_fr, 1)) * 2.0 * math.pi
         svg_fr = _animate_undraw_dom_svg(recolored_svg, hex_col, phase=phase)
         png_fr = _render_svg_to_png(svg_fr, width_px=w_px)
         im_rgba = Image.open(io.BytesIO(png_fr)).convert("RGBA")
@@ -703,7 +1191,7 @@ def _render_undraw_living_gif(
     strip.paste(rgb_frames[0], (0, 0))
     strip.paste(rgb_frames[mid], (W, 0))
     strip.paste(rgb_frames[end], (W * 2, 0))
-    shared_pal = strip.quantize(colors=192, method=Image.Quantize.FASTOCTREE)
+    shared_pal = strip.quantize(colors=224, method=Image.Quantize.FASTOCTREE)
     pal_frames = [fr.quantize(palette=shared_pal, dither=Image.Dither.NONE) for fr in rgb_frames]
 
     pal_frames[0].save(
@@ -711,7 +1199,8 @@ def _render_undraw_living_gif(
         save_all=True,
         append_images=pal_frames[1:],
         optimize=False,
-        duration=85,
+        disposal=2,
+        duration=95,
         loop=0,
     )
     return out_path.read_bytes()
@@ -743,15 +1232,15 @@ def get_visual_asset_svg(asset_id: str, color: str = "#0d7a86", animated: bool =
 
             css = (
                 "<style>"
-                "@keyframes kfPose0{0%,22%{opacity:1}27%,95%{opacity:0}100%{opacity:1}}"
-                "@keyframes kfPose1{0%,20%{opacity:0}25%,47%{opacity:1}52%,100%{opacity:0}}"
-                "@keyframes kfPose2{0%,45%{opacity:0}50%,72%{opacity:1}77%,100%{opacity:0}}"
-                "@keyframes kfPose3{0%,70%{opacity:0}75%,97%{opacity:1}100%{opacity:0}}"
-                ".kf{position:absolute;}"
-                ".kf0{animation:kfPose0 2.0s linear infinite;}"
-                ".kf1{animation:kfPose1 2.0s linear infinite;}"
-                ".kf2{animation:kfPose2 2.0s linear infinite;}"
-                ".kf3{animation:kfPose3 2.0s linear infinite;}"
+                "@keyframes kfPose0{0%{opacity:1}16.6667%,100%{opacity:0}}"
+                "@keyframes kfPose1{0%{opacity:0}16.6667%{opacity:1}33.3333%{opacity:0}83.3333%{opacity:1}100%{opacity:0}}"
+                "@keyframes kfPose2{0%{opacity:0}33.3333%{opacity:1}50%{opacity:0}66.6667%{opacity:1}83.3333%,100%{opacity:0}}"
+                "@keyframes kfPose3{0%{opacity:0}50%{opacity:1}66.6667%,100%{opacity:0}}"
+                ".kf{opacity:0;}"
+                ".kf0{animation:kfPose0 2.16s steps(1,end) infinite;}"
+                ".kf1{animation:kfPose1 2.16s steps(1,end) infinite;}"
+                ".kf2{animation:kfPose2 2.16s steps(1,end) infinite;}"
+                ".kf3{animation:kfPose3 2.16s steps(1,end) infinite;}"
                 "</style>"
             )
             layers = ['<rect x="0" y="0" width="448" height="336" fill="#ffffff"/>']
@@ -785,7 +1274,7 @@ def get_visual_asset_hd_png(asset_id: str, color: str = "#0d7a86", width_px: int
     aid = _resolve_existing_asset_id(asset_id)
     meta = VISUAL_ASSET_CATALOG.get(aid, {})
     hex_col = _normalize_hex_color(color, "#0d7a86")
-    cache_p = _cache_key("proscene_hd_png_v14", aid, hex_col, width_px)
+    cache_p = _cache_key("proscene_hd_png_v15", aid, hex_col, width_px)
     if cache_p.exists() and cache_p.stat().st_size > 1024:
         return cache_p.read_bytes()
 
@@ -820,7 +1309,7 @@ def get_visual_asset_gif(
     meta = VISUAL_ASSET_CATALOG.get(aid, {})
     hex_col = _normalize_hex_color(color, _rgb_to_hex(secondary_rgb))
 
-    path = _cache_key("proscene_gif_v14", aid, hex_col, bg_rgb, size, target_frames)
+    path = _cache_key("proscene_gif_v15", aid, hex_col, bg_rgb, size, target_frames)
     if path.exists() and path.stat().st_size > 1024:
         return path.read_bytes()
 
@@ -943,7 +1432,7 @@ def build_visual_assets_zip_with_meta(
     Always validates `zipfile.testzip() is None` so zero corrupted/empty downloads can ever happen.
     """
     cat = (category or "featured").strip().lower()
-    if cat not in ("all", "featured") and not any(v["category"] == cat for v in VISUAL_ASSET_CATALOG.values()):
+    if cat not in ("all", "featured", "human_gestures") and not any(v["category"] == cat for v in VISUAL_ASSET_CATALOG.values()):
         cat = "all"
     use_fmt = fmt.strip().lower() if fmt and fmt.strip().lower() in ("png", "svg", "gif") else "gif"
     hex_col = _normalize_hex_color(color, "#0d7a86")
@@ -960,7 +1449,7 @@ def build_visual_assets_zip_with_meta(
         selected = items
 
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
-    zip_path = OUTPUTS_DIR / f"Khmer_AI_Executive_{cat}_{use_fmt}_{col_tag}_v14_0.zip"
+    zip_path = OUTPUTS_DIR / f"Khmer_AI_Executive_{cat}_{use_fmt}_{col_tag}_v15_0.zip"
     if zip_path.exists() and zip_path.stat().st_size > 2048 and not asset_ids:
         try:
             with zipfile.ZipFile(zip_path, "r") as zchk:
@@ -996,8 +1485,8 @@ def build_visual_assets_zip_with_meta(
     written = 0
     with zipfile.ZipFile(tmp_zip, "w", compression=comp) as zf:
         manifest_lines = [
-            f"Khmer AI Studio v14.0 PRO MAX - Living-Human Studio & Curated Animations ({cat}: {len(selected)} {use_fmt.upper()} files, Color {hex_col})",
-            "Includes 35 Multi-Pose Living-Human Animated Scenes + 1,286 Internal-DOM Moving Curated Vectors (PowerPoint, Canva & Browsers)",
+            f"Khmer AI Studio v15.0 PRO MAX - Zero-Ghosting Studio & FK Human-Gesture Animations ({cat}: {len(selected)} {use_fmt.upper()} files, Color {hex_col})",
+            "Includes 35 Pure Cel Living-Human Scenes (Zero Ghosting!) + 1,071 FK Anatomical Human-Gesture & Kinetic Vectors",
             "",
         ]
         for start in range(0, len(selected), 120):

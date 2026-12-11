@@ -1,5 +1,5 @@
 /**
- * Khmer AI Studio v14.0 PRO MAX — 10-in-1 Executive Controller
+ * Khmer AI Studio v15.0 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
@@ -1897,10 +1897,18 @@ async function loadAnimationLibrary() {
       if (catKey === "all") {
         pill.textContent = `ទាំងអស់ (${data.all_total || state.animAssets.length})`;
       } else if (catCounts[catKey] !== undefined) {
-        const baseTxt = pill.textContent.replace(/\s*\(\d+\)\s*$/, "").trim();
+        const baseTxt = pill.textContent.replace(/\s*\([\d,]+\)\s*$/, "").trim();
         pill.textContent = `${baseTxt} (${catCounts[catKey]})`;
       }
     });
+    const btnFeatured = $("btn-dl-featured-anims");
+    if (btnFeatured && catCounts.featured !== undefined) {
+      btnFeatured.textContent = `⭐ 1-Click ទាញយក ${catCounts.featured} ម៉ូតពិសេសគ្មានស្រមោល (.ZIP)`;
+    }
+    const btnAll = $("btn-dl-all-anims");
+    if (btnAll) {
+      btnAll.textContent = `📦 1-Click ទាញយកទាំងអស់ ${data.all_total || state.animAssets.length} ម៉ូតមានចលនា (.ZIP)`;
+    }
     renderAnimationLibrary();
   } catch (err) {
     if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំងរូបភាពមានចលនាបានទេ៖ " + (err.message || err);
@@ -1933,6 +1941,8 @@ function renderAnimationLibrary() {
   const filtered = (state.animAssets || []).filter((it) => {
     if (cat === "featured") {
       if (!it.featured) return false;
+    } else if (cat === "human_gestures") {
+      if (!(it.has_human || it.featured)) return false;
     } else if (cat !== "all" && it.category !== cat) {
       return false;
     }
