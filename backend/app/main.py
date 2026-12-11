@@ -50,9 +50,11 @@ from .services.slide_generator import generate_khmer_slides
 from .services.telegram_bot import telegram_bot_manager
 from .services.template_engine import list_custom_templates, list_themes
 from .services.visual_assets_engine import (
+    CATEGORY_LABELS_KM,
     VISUAL_ASSET_CATALOG,
     build_visual_assets_zip,
     get_visual_asset_gif,
+    get_visual_asset_hd_apng,
     get_visual_catalog_count,
     list_visual_assets,
 )
@@ -70,8 +72,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.6 PRO MAX — 520+ Diverse Animations, 1-Click ZIP Download & Full-Textbook Suite",
-    version="12.6.0",
+    title="Khmer AI Studio v12.7 PRO MAX — 1,673 Studio 3D Animations, 1-Click ZIP/HD Download & Full Suite",
+    version="12.7.0",
     lifespan=_lifespan,
 )
 
@@ -134,7 +136,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.6.0",
+        "version": "12.7.0",
         "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -643,7 +645,7 @@ async def api_assets_catalog(category: str = "all", q: str = ""):
             or query in it["label_km"].lower()
             or query in it["label_en"].lower()
             or query in it["category"].lower()
-            or query in it["prop"].lower()
+            or query in " ".join(it.get("domains", [])).lower()
         ]
     cat_counts: dict[str, int] = {}
     for meta in VISUAL_ASSET_CATALOG.values():
@@ -652,12 +654,12 @@ async def api_assets_catalog(category: str = "all", q: str = ""):
         {
             "id": it["id"],
             "category": it["category"],
-            "archetype": it["archetype"],
             "label_km": it["label_km"],
             "label_en": it["label_en"],
-            "prop": it["prop"],
+            "cdn_url": it.get("cdn_url", ""),
             "gif_url": f"/api/assets/gif/{quote(it['id'])}",
             "download_url": f"/api/assets/download/{quote(it['id'])}",
+            "download_hd_url": f"/api/assets/download-hd/{quote(it['id'])}",
         }
         for it in items
     ]
@@ -665,6 +667,7 @@ async def api_assets_catalog(category: str = "all", q: str = ""):
         "total": len(out_items),
         "all_total": len(VISUAL_ASSET_CATALOG),
         "categories": cat_counts,
+        "category_labels": CATEGORY_LABELS_KM,
         "items": out_items,
     }
 
@@ -724,4 +727,22 @@ async def api_assets_download_zip(category: str = "all"):
         str(zip_path),
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
+    )
+
+
+@app.get("/api/assets/download-hd/{asset_id}", dependencies=[Depends(require_auth)])
+async def api_asset_download_hd(asset_id: str):
+    meta = VISUAL_ASSET_CATALOG.get(asset_id)
+    if not meta:
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Studio 3D នេះទេ។")
+    raw_bytes = await asyncio.to_thread(get_visual_asset_hd_apng, asset_id)
+    safe_en = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in meta["label_en"]).strip("_")
+    dl_name = f"{asset_id}_{safe_en[:32]}_HD3D.png"
+    encoded_name = quote(dl_name)
+    return Response(
+        content=raw_bytes,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{dl_name}"; filename*=UTF-8\'\'{encoded_name}'
+        },
     )

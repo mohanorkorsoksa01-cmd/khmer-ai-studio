@@ -1,9 +1,9 @@
 /**
- * Khmer AI Studio v12.6 PRO MAX — 10-in-1 Executive Controller
+ * Khmer AI Studio v12.7 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
-  animations: "ឃ្លាំងរូបភាព & តុក្កតា Animation (520 ម៉ូត • 1-Click Download)",
+  animations: "ឃ្លាំង Studio 3D Animation អន្តរជាតិ (1,673 ម៉ូត • 1-Click Download)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
@@ -1853,15 +1853,26 @@ async function loadAnimationLibrary() {
     renderAnimationLibrary();
     return;
   }
-  if (label) label.textContent = "កំពុងទាញយកបញ្ជី Animation 520+ ម៉ូត...";
+  if (label) label.textContent = "កំពុងទាញយកបញ្ជី Studio 3D Animation 1,673+ ម៉ូត...";
   try {
     const resp = await apiFetch("/api/assets/catalog?category=all");
     const data = await safeJson(resp);
     if (!resp.ok) throw new Error(data.detail || "Failed");
     state.animAssets = data.items || [];
+    // Update pill labels with exact live counts from Studio 3D catalog!
+    const catCounts = data.categories || {};
+    document.querySelectorAll(".anim-fpill").forEach((pill) => {
+      const catKey = pill.dataset.animcat;
+      if (catKey === "all") {
+        pill.textContent = `ទាំងអស់ (${data.all_total || state.animAssets.length})`;
+      } else if (catCounts[catKey] !== undefined) {
+        const baseTxt = pill.textContent.replace(/\s*\(\d+\)\s*$/, "").trim();
+        pill.textContent = `${baseTxt} (${catCounts[catKey]})`;
+      }
+    });
     renderAnimationLibrary();
   } catch (err) {
-    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំង Animation បានទេ៖ " + (err.message || err);
+    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំង Studio 3D Animation បានទេ៖ " + (err.message || err);
   }
 }
 
@@ -1888,7 +1899,7 @@ function renderAnimationLibrary() {
 
   const showItems = filtered.slice(0, state.animLimit);
   if (label) {
-    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាព Animation (សរុប ${state.animAssets.length})`;
+    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} Studio 3D Animations (សរុប ${state.animAssets.length} ម៉ូតមិនជាន់គ្នា)`;
   }
   if (moreBtn) {
     moreBtn.classList.toggle("hidden", showItems.length >= filtered.length);
@@ -1900,11 +1911,14 @@ function renderAnimationLibrary() {
       (it) => `
       <div class="anim-card">
         <div class="anim-gif-wrap">
-          <img loading="lazy" src="${escapeHtml(it.gif_url + tokSuffix)}" alt="${escapeHtml(it.label_en)}" />
+          <img loading="lazy" src="${escapeHtml(it.cdn_url || (it.gif_url + tokSuffix))}" data-fallback="${escapeHtml(it.gif_url + tokSuffix)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}" alt="${escapeHtml(it.label_en)}" />
         </div>
         <div class="anim-card-title">${escapeHtml(it.label_km)}</div>
         <div class="anim-card-sub">${escapeHtml(it.label_en)}</div>
-        <a class="anim-dl-btn" href="${escapeHtml(it.download_url + tokSuffix)}" download>1-Click ទាញយក GIF</a>
+        <div class="anim-dl-actions">
+          <a class="anim-dl-btn" href="${escapeHtml(it.download_url + tokSuffix)}" download>GIF (Slide)</a>
+          <a class="anim-dl-btn hd" href="${escapeHtml((it.download_hd_url || it.download_url) + tokSuffix)}" download>HD 3D</a>
+        </div>
       </div>`
     )
     .join("");
@@ -1945,7 +1959,7 @@ function bindAnimationLibrary() {
   async function _triggerZipDownload(btn, catName) {
     const origTxt = btn.textContent;
     btn.disabled = true;
-    btn.textContent = catName === "all" ? "កំពុងរៀបចំ ZIP 520 រូបភាព..." : "កំពុងរៀបចំ ZIP 52 រូបភាព...";
+    btn.textContent = catName === "all" ? "កំពុងរៀបចំ ZIP Studio 3D (អាចចំណាយពេល ១-២ នាទី)..." : "កំពុងរៀបចំ ZIP 3D Animations...";
     try {
       const url = `/api/assets/download-zip?category=${encodeURIComponent(catName)}${_tokenSuffix(true)}`;
       const resp = await apiFetch(url);
@@ -1954,7 +1968,7 @@ function bindAnimationLibrary() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `Khmer_AI_Animations_${catName}_v12_6.zip`;
+      a.download = `Khmer_AI_Studio_3D_${catName}_v12_7.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();
