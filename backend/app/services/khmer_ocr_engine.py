@@ -13,13 +13,14 @@ recognition, and normalizing output via SIL `khnormal`.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import threading
 from pathlib import Path
 from typing import Any, Optional
 
 import fitz  # PyMuPDF
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageStat
 
 from ..config import BASE_DIR
 from ..core.khmer_integrity import normalize_khmer
@@ -83,16 +84,71 @@ def _preprocess_crop(im: Image.Image) -> Image.Image:
     """
     Optimize crisp PDF crop for Khmer LSTM:
       - Clean grayscale
-      - Upscale tiny crops (< 75px tall) so stacked Khmer subscripts & top vowels separate clearly
+      - Auto-invert white/light text on dark banners (mean_l < 132) so dark headers OCR cleanly!
+      - Apply mild autocontrast so faint colored/gray text becomes crisp dark ink on pure white
+      - Upscale small crops (< 85px tall) so stacked Khmer subscripts & top vowels separate clearly
       - Add 20px white padding around all 4 edges so glyphs never clip!
     """
     if im.mode != "L":
         im = im.convert("L")
+    mean_l = ImageStat.Stat(im).mean[0]
+    if mean_l < 132.0:
+        im = ImageOps.invert(im)
+    im = ImageOps.autocontrast(im, cutoff=1)
     w, h = im.size
-    if h < 75 and w > 0 and h > 0:
-        scale = min(3.0, 90.0 / h)
+    if h < 85 and w > 0 and h > 0:
+        scale = min(3.0, 96.0 / h)
         im = im.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
     return ImageOps.expand(im, border=20, fill=255)
+
+
+_OCR_EXACT_FIXES: list[tuple[str, str]] = [
+    ("ការេរៀបចំរំផែនការ", "ការរៀបចំផែនការ"),
+    ("ការិយបរិរច្ឆទ", "ការិយបរិច្ឆេទ"),
+    ("ការិយបរិច្ឆទ", "ការិយបរិច្ឆេទ"),
+    ("ការយបរេច្ឆទ", "ការិយបរិច្ឆេទ"),
+    ("ដេលឺរការ", "ដំណើរការ"),
+    ("ដេំល៉ារការ", "ដំណើរការ"),
+    ("ដេំលីរការ", "ដំណើរការ"),
+    ("ដេំលរការ", "ដំណើរការ"),
+    ("ដេណរការ", "ដំណើរការ"),
+    ("ដេំណើរការ", "ដំណើរការ"),
+    ("ការេររូបចំ", "ការរៀបចំ"),
+    ("ការេរៀបចំ", "ការរៀបចំ"),
+    ("ទីកែន្លង", "ទីកន្លែង"),
+    ("រកេឃីញ", "រកឃើញ"),
+    ("វផ្ទៃក្នង", "ផ្ទៃក្នុង"),
+    ("ផ្ទៃក្នង", "ផ្ទៃក្នុង"),
+    ("សវនកមុ", "សវនកម្ម"),
+    ("បញ្ចូុល", "បញ្ចូល"),
+    ("បញ្ចល", "បញ្ចូល"),
+    ("កម្ពជា", "កម្ពុជា"),
+    ("រំផែនការ", "ផែនការ"),
+    ("ធ្នាំ", "ឆ្នាំ"),
+    ("អៃុវត្ត", "អនុវត្ត"),
+    ("ក្នង", "ក្នុង"),
+    ("កែន្លង", "កន្លែង"),
+]
+
+
+def _post_fix_khmer_ocr(text: str) -> str:
+    """Repair visual-order & recurring Tesseract Khmer LSTM glyph confusions cleanly."""
+    if not text:
+        return ""
+    s = normalize_khmer(text, repair_pdf_visual_order=True)
+    # Strip trailing OCR crop/border garbage tokens (e.g. `~~ al Ty ១ - ¢ ...`)
+    s = re.sub(r"\s*[~_]{2,}[\sA-Za-z0-9\u1780-\u17FF¢=.\-|/!]*$", "", s)
+    s = re.sub(r"\s+u\s+១\s*[-=.\s]*[០-៩0-9a-zA-Z.!|\-_ ]*$", "", s)
+    # Fix banner numbering artifact like `9) \ ` -> `១) `
+    s = re.sub(r"^(?:9\)\s*[\\|]*\s*|០១\s+ស\s+យ\s*\+\s*a\s+a\s+១\s*\|\s*)", "១) ", s)
+    # Visual pre-vowel inside compound words (ៃន -> នៃ when standalone or after Khmer word)
+    s = re.sub(r"ៃនៃ?", "នៃ", s)
+    s = re.sub(r"សម្រាប(?!់)", "សម្រាប់", s)
+    s = re.sub(r"៖([ក-អ])", r"\1", s)
+    for bad, good in _OCR_EXACT_FIXES:
+        if bad in s:
+            s = s.replace(bad, good)
+    return normalize_khmer(s, repair_pdf_visual_order=False).strip()
 
 
 def ocr_pil_image_khmer(
@@ -119,7 +175,7 @@ def ocr_pil_image_khmer(
                     api.SetImage(proc)
                     raw = api.GetUTF8Text() or ""
                     lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
-                    return normalize_khmer(" ".join(lines), repair_pdf_visual_order=False)
+                    return _post_fix_khmer_ocr(" ".join(lines))
             except Exception:
                 pass
 
@@ -133,7 +189,7 @@ def ocr_pil_image_khmer(
         try:
             raw = pytesseract.image_to_string(proc, lang=lang, config=config)
             lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
-            return normalize_khmer(" ".join(lines), repair_pdf_visual_order=False)
+            return _post_fix_khmer_ocr(" ".join(lines))
         except Exception:
             pass
 
@@ -151,11 +207,12 @@ def ocr_pdf_bbox_khmer(
     x0, y0, x1, y1 = bbox
     if (x1 - x0) < 4 or (y1 - y0) < 4:
         return ""
+    # Tight vertical pad (0.5pt) prevents neighboring lines' vowels/icons from bleeding into crop!
     clip = fitz.Rect(
         max(page.rect.x0, x0 - 2.0),
-        max(page.rect.y0, y0 - 2.0),
+        max(page.rect.y0, y0 - 0.5),
         min(page.rect.x1, x1 + 2.0),
-        min(page.rect.y1, y1 + 2.0),
+        min(page.rect.y1, y1 + 0.5),
     )
     pix = page.get_pixmap(clip=clip, dpi=dpi, alpha=False)
     im = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
@@ -192,7 +249,7 @@ def ocr_full_page_lines_khmer(page: fitz.Page, dpi: int = 300) -> list[str]:
                 raw = ""
 
     paras = [
-        normalize_khmer(" ".join(ln.strip() for ln in blk.splitlines() if ln.strip()), False)
+        _post_fix_khmer_ocr(" ".join(ln.strip() for ln in blk.splitlines() if ln.strip()))
         for blk in raw.split("\n\n")
         if blk.strip()
     ]

@@ -556,6 +556,27 @@ async def render_blueprint_to_pptx(
     return out_path, preview_slides, animated_slides_count, visual_assets_count
 
 
+def _add_proportional_picture(
+    slide,
+    img_bytes: bytes,
+    box_x: float,
+    box_y: float,
+    max_w: float,
+    max_h: float,
+) -> None:
+    """Embed any landscape/portrait PNG/GIF inside (box_x, box_y, max_w, max_h) preserving exact aspect ratio."""
+    try:
+        im = Image.open(io.BytesIO(img_bytes))
+        iw, ih = max(im.width, 1), max(im.height, 1)
+    except Exception:
+        iw, ih = 4, 3
+    scale = min(max_w / iw, max_h / ih)
+    pw, ph = iw * scale, ih * scale
+    px = box_x + (max_w - pw) / 2.0
+    py = box_y + (max_h - ph) / 2.0
+    slide.shapes.add_picture(io.BytesIO(img_bytes), Inches(px), Inches(py), width=Inches(pw), height=Inches(ph))
+
+
 def _render_cover_slide(
     slide,
     spec: SlideSpec,
@@ -599,15 +620,9 @@ def _render_cover_slide(
         min_size_pt=14,
     )
 
-    # Embed looping Animated Domain Cartoon Mascot (`តុក្កតា Animation`) on the right!
+    # Embed proportional Executive Editorial Vector Scene on the right without stretching!
     if mascot_gif:
-        slide.shapes.add_picture(
-            io.BytesIO(mascot_gif),
-            Inches(9.55),
-            Inches(2.15),
-            width=Inches(3.05),
-            height=Inches(3.05),
-        )
+        _add_proportional_picture(slide, mascot_gif, box_x=9.25, box_y=1.95, max_w=3.55, max_h=3.10)
 
 
 def _render_agenda_slide(slide, spec: SlideSpec, theme: SlideTheme) -> None:
@@ -888,7 +903,7 @@ def _render_quiz_slide(
         y += h + gap
 
     if mascot_gif:
-        slide.shapes.add_picture(io.BytesIO(mascot_gif), Inches(10.35), Inches(2.45), width=Inches(2.35), height=Inches(2.35))
+        _add_proportional_picture(slide, mascot_gif, box_x=10.20, box_y=2.30, max_w=2.60, max_h=2.35)
 
     if has_callout:
         _add_callout_banner(slide, spec.callout_text, theme)
@@ -923,7 +938,7 @@ def _render_summary_slide(
     )
 
     if mascot_gif:
-        slide.shapes.add_picture(io.BytesIO(mascot_gif), Inches(10.10), Inches(2.22), width=Inches(2.65), height=Inches(2.65))
+        _add_proportional_picture(slide, mascot_gif, box_x=9.95, box_y=2.12, max_w=2.95, max_h=2.55)
 
     _add_callout_banner(
         slide,
@@ -1080,7 +1095,7 @@ async def generate_khmer_slides(
         warnings=warnings_list,
         summary_km=(
             f"បានបង្កើតស្លាយចំនួន {len(bp.slides)} ទំព័រ (Auto-AI: {eff_mode}/{eff_domain} | Animation {anim_count} ស្លាយ | "
-            f"រូបភាព & តុក្កតា Animation {vis_count} | ដ្យាក្រាម/Workflow/តារាង {diagram_count} ស្លាយ"
+            f"រូបភាពវិជ្ជាជីវៈ Editorial {vis_count} | ដ្យាក្រាម/Workflow/តារាង {diagram_count} ស្លាយ"
             + (f" | 300 DPI Khmer OCR {ocr_pages} ទំព័រ" if ocr_pages else "")
             + ") — ពុម្ពអក្សរ Khmer OS Muol Light & Siemreap ពេញលេញ មិនលោតជើង!"
         ),

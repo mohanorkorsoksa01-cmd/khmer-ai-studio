@@ -130,42 +130,35 @@ async def convert_english_pdf_to_khmer_pptx(
     preview_slides: list[dict[str, Any]] = []
     warnings: list[str] = []
 
-    # Pass 1: Stratified full-document terminology glossary across start, middle, and end
+    # Stage 1: Parse ALL slides cleanly (ZERO page limit!) into a unified queue
     from .slide_generator import auto_detect_document_profile
     total_pg = len(pdf)
     step_pg = max(1, total_pg // 18) if total_pg > 18 else 1
     sample_en = [pdf[i].get_text("text")[:800] for i in range(0, total_pg, step_pg)]
     if not domain or domain in ("auto", ""):
         domain = auto_detect_document_profile("\n".join(sample_en[:45]), filename=original_filename)["domain"]
-    doc_glossary = await ai.build_domain_glossary_en_km(sample_en, domain=domain)
 
-    for page_idx in range(len(pdf)):
+    per_slide_specs: list[dict[str, Any]] = []
+    all_texts_to_translate: list[str] = []
+
+    for page_idx in range(total_pg):
         page = pdf[page_idx]
-        slide = prs.slides.add_slide(blank_layout)
-
         pw = max(page.rect.width, 1.0)
         ph = max(page.rect.height, 1.0)
         sx = slide_w_in / pw
         sy = slide_h_in / ph
 
-        # 1. Background & decorative solid banners
         bg_rgb = (255, 255, 255)
+        banner_shapes: list[dict[str, Any]] = []
         try:
-            for dr in page.get_drawings():
+            drawings = page.get_drawings()
+            for dr in drawings:
                 r = dr.get("rect")
                 fill = dr.get("fill")
                 if r and fill and len(fill) == 3 and r.width >= pw * 0.90 and r.height >= ph * 0.90:
                     bg_rgb = tuple(int(round(v * 255)) for v in fill)
                     break
-        except Exception:
-            pass
-
-        bg = slide.background
-        bg.fill.solid()
-        bg.fill.fore_color.rgb = RGBColor(*bg_rgb)
-
-        try:
-            for dr in page.get_drawings()[:35]:
+            for dr in drawings[:35]:
                 r = dr.get("rect")
                 fill = dr.get("fill")
                 if not r or not fill or len(fill) != 3:
@@ -173,20 +166,19 @@ async def convert_english_pdf_to_khmer_pptx(
                 if r.width >= pw * 0.90 and r.height >= ph * 0.90:
                     continue
                 if (r.width * r.height) > (pw * ph * 0.015):
-                    shp = slide.shapes.add_shape(
-                        MSO_SHAPE.RECTANGLE,
-                        Inches(max(0.0, r.x0 * sx)),
-                        Inches(max(0.0, r.y0 * sy)),
-                        Inches(min(slide_w_in, r.width * sx)),
-                        Inches(min(slide_h_in, r.height * sy)),
+                    banner_shapes.append(
+                        {
+                            "x": max(0.0, r.x0 * sx),
+                            "y": max(0.0, r.y0 * sy),
+                            "w": min(slide_w_in, r.width * sx),
+                            "h": min(slide_h_in, r.height * sy),
+                            "rgb": tuple(int(round(v * 255)) for v in fill),
+                        }
                     )
-                    shp.fill.solid()
-                    shp.fill.fore_color.rgb = RGBColor(*(int(round(v * 255)) for v in fill))
-                    shp.line.fill.background()
         except Exception:
             pass
 
-        # 2. Embedded images at exact proportional positions
+        images_list: list[dict[str, Any]] = []
         seen_img_rects: list[tuple[float, float, float, float]] = []
         for img_info in page.get_images(full=True):
             xref = img_info[0]
@@ -207,20 +199,12 @@ async def convert_english_pdf_to_khmer_pptx(
                 top_in = max(0.0, rect.y0 * sy)
                 w_in = min(slide_w_in - left_in, max(0.25, rect.width * sx))
                 h_in = min(slide_h_in - top_in, max(0.25, rect.height * sy))
-                slide.shapes.add_picture(
-                    io.BytesIO(png_bytes),
-                    Inches(left_in),
-                    Inches(top_in),
-                    width=Inches(w_in),
-                    height=Inches(h_in),
+                images_list.append(
+                    {"bytes": png_bytes, "left": left_in, "top": top_in, "w": w_in, "h": h_in}
                 )
-                images_preserved += 1
 
-        # 3. Tables & Text Blocks -> Collect COMPLETE sentences into 1 context batch!
         table_specs: list[dict[str, Any]] = []
         table_bboxes: list[tuple[float, float, float, float]] = []
-        texts_to_translate: list[str] = []
-
         try:
             try:
                 ft_res = page.find_tables(use_layout=False)
@@ -239,8 +223,8 @@ async def convert_english_pdf_to_khmer_pptx(
                 for row in pruned:
                     row_idx_list = []
                     for val in row:
-                        row_idx_list.append(len(texts_to_translate))
-                        texts_to_translate.append(val)
+                        row_idx_list.append(len(all_texts_to_translate))
+                        all_texts_to_translate.append(val)
                     cell_indices.append(row_idx_list)
                 table_specs.append({"bbox": bbox, "cell_indices": cell_indices})
         except Exception:
@@ -277,7 +261,6 @@ async def convert_english_pdf_to_khmer_pptx(
                 if lstr:
                     raw_lines.append(lstr)
 
-            # Merge wrapped PDF lines into full grammatical English sentences!
             full_txt = _merge_wrapped_english_lines(raw_lines).strip()
             if not full_txt:
                 continue
@@ -285,8 +268,8 @@ async def convert_english_pdf_to_khmer_pptx(
             scaled_pt = min(max(max_sz * (sy * 72.0), 13.0), 36.0)
             is_heading = scaled_pt >= 20.0 or (bbox[1] < ph * 0.18 and len(full_txt) < 120)
 
-            text_idx = len(texts_to_translate)
-            texts_to_translate.append(full_txt)
+            text_idx = len(all_texts_to_translate)
+            all_texts_to_translate.append(full_txt)
             text_specs.append(
                 {
                     "bbox": bbox,
@@ -298,18 +281,70 @@ async def convert_english_pdf_to_khmer_pptx(
                 }
             )
 
-        # 4. 3-Pass Context-Aware Natural Cambodian Khmer Translation (Glossary + Context + Editor Polish!)
-        translated_all = await ai.translate_en_to_km_batch(
-            texts_to_translate,
-            keep_technical_terms=keep_technical_terms,
-            context_hint=f"Slide {page_idx + 1} of presentation '{original_filename}'",
-            domain=domain,
-            glossary=doc_glossary,
-            high_accuracy_polish=high_accuracy_polish,
+        per_slide_specs.append(
+            {
+                "page_idx": page_idx,
+                "pw": pw,
+                "sx": sx,
+                "sy": sy,
+                "bg_rgb": bg_rgb,
+                "banners": banner_shapes,
+                "images": images_list,
+                "tables": table_specs,
+                "texts": text_specs,
+            }
         )
 
-        # 5. Render native translated tables
-        for tspec in table_specs:
+    pdf.close()
+
+    # Stage 2: 3-Pass Unified Deduplicated Concurrent Translation ONCE across the entire deck!
+    doc_glossary = await ai.build_domain_glossary_en_km(sample_en, domain=domain)
+    translated_all = await ai.translate_en_to_km_batch(
+        all_texts_to_translate,
+        keep_technical_terms=keep_technical_terms,
+        context_hint=f"Full English presentation '{original_filename}' ({total_pg} slides)",
+        domain=domain,
+        glossary=doc_glossary,
+        high_accuracy_polish=high_accuracy_polish,
+    )
+    if ai.quota_warning_km:
+        warnings.append(ai.quota_warning_km)
+
+    # Stage 3: Render ALL translated Khmer slides into `.pptx`
+    for sdata in per_slide_specs:
+        page_idx = sdata["page_idx"]
+        pw = sdata["pw"]
+        sx = sdata["sx"]
+        sy = sdata["sy"]
+        slide = prs.slides.add_slide(blank_layout)
+
+        bg = slide.background
+        bg.fill.solid()
+        bg.fill.fore_color.rgb = RGBColor(*sdata["bg_rgb"])
+
+        for bsh in sdata["banners"]:
+            shp = slide.shapes.add_shape(
+                MSO_SHAPE.RECTANGLE,
+                Inches(bsh["x"]),
+                Inches(bsh["y"]),
+                Inches(bsh["w"]),
+                Inches(bsh["h"]),
+            )
+            shp.fill.solid()
+            shp.fill.fore_color.rgb = RGBColor(*bsh["rgb"])
+            shp.line.fill.background()
+
+        for imd in sdata["images"]:
+            slide.shapes.add_picture(
+                io.BytesIO(imd["bytes"]),
+                Inches(imd["left"]),
+                Inches(imd["top"]),
+                width=Inches(imd["w"]),
+                height=Inches(imd["h"]),
+            )
+            images_preserved += 1
+
+        for tspec in sdata["tables"]:
             bx0, by0, bx1, by1 = tspec["bbox"]
             c_idx_grid = tspec["cell_indices"]
             nrows = len(c_idx_grid)
@@ -346,11 +381,10 @@ async def convert_english_pdf_to_khmer_pptx(
                     )
             tables_preserved += 1
 
-        # 6. Render translated Khmer text boxes with generous breathing room & a:cs tags
         slide_title_preview = f"ស្លាយទី {page_idx + 1}"
         slide_bullets_preview: list[str] = []
 
-        for tspec in text_specs:
+        for tspec in sdata["texts"]:
             bx0, by0, bx1, by1 = tspec["bbox"]
             km_text = translated_all[tspec["text_idx"]]
             if not km_text.strip():
@@ -392,8 +426,7 @@ async def convert_english_pdf_to_khmer_pptx(
             }
         )
 
-    total_pages = len(pdf)
-    pdf.close()
+    total_pages = total_pg
 
     safe_stem = safe_khmer_filename(original_filename, fallback="khmer_slides")
     out_name = f"{safe_stem}_ខ្មែរ_{uuid.uuid4().hex[:6]}.pptx"

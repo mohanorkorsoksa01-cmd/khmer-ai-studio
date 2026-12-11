@@ -372,6 +372,10 @@ def assess_khmer_quality(text: str, font_names: Optional[list[str]] = None) -> K
     doubled_no_coeng = len(re.findall(r"([\u1780-\u17A2])\1", text))
     # Broken Coeng-Ro rendered as standalone រ before consonant or leading pre-vowel
     visual_pre_vowels = len(re.findall(r"(?:^|[\s])[\u17C1\u17C2\u17C3][\u1780-\u17A2]", text))
+    # Impossible pre-vowel + other dependent vowel collision (e.g. អៃុវត្ត where ៃ+ុ collide in CMap)
+    double_vowel_collisions = len(re.findall(r"[\u17C1-\u17C3][\u17B6-\u17C0]", text))
+    # Specific Cambodian Word-to-PDF CMap corruption signatures (ន -> ណ/ៃ, អនុ -> អៃុ, etc.)
+    cmap_na_corruptions = len(re.findall(r"ណ[\s\u17B6-\u17C5]|ស្វៃកម្ម|អៃុវត្ត|បរិណឆ|ណរៀប", text))
     coeng_count = text.count("\u17D2")
     coeng_ratio = coeng_count / max(kh_count, 1)
 
@@ -385,9 +389,15 @@ def assess_khmer_quality(text: str, font_names: Optional[list[str]] = None) -> K
     if orphaned_coengs >= 1:
         penalty += min(0.55, 0.20 + (orphaned_coengs / max(kh_count, 1)) * 10.0)
         reasons.append(f"ជើងអក្សរដាច់ ({orphaned_coengs})")
-    if floating_vowels >= 2:
+    if floating_vowels >= 2 or (floating_vowels >= 1 and kh_count < 160):
         penalty += min(0.65, 0.30 + (floating_vowels / max(kh_count, 1)) * 8.0)
         reasons.append(f"ស្រៈ/វណ្ណយុត្តិលោតដាច់ ({floating_vowels})")
+    if double_vowel_collisions >= 1:
+        penalty += min(0.65, 0.35 + double_vowel_collisions * 0.15)
+        reasons.append(f"ស្រៈជាន់ខូច CMap ({double_vowel_collisions})")
+    if cmap_na_corruptions >= 1:
+        penalty += min(0.70, 0.40 + cmap_na_corruptions * 0.15)
+        reasons.append(f"ខូចតួអក្សរ PDF CMap ({cmap_na_corruptions})")
     if has_khmer and kh_count >= 50 and coeng_ratio < 0.025:
         # Real Cambodian prose ALWAYS has >= 3.5% coengs (ក្ស, ប្រ, ក្រ, ម្ម, ត្ត, ស្ដ, គ្រ...)
         penalty += 0.45
@@ -406,6 +416,9 @@ def assess_khmer_quality(text: str, font_names: Optional[list[str]] = None) -> K
         score < 0.78
         or is_legacy_limon
         or floating_vowels >= 2
+        or (floating_vowels >= 1 and kh_count < 160)
+        or double_vowel_collisions >= 1
+        or cmap_na_corruptions >= 1
         or (has_khmer and kh_count >= 50 and coeng_ratio < 0.025)
     )
 

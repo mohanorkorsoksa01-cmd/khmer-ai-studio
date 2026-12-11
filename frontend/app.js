@@ -1,9 +1,9 @@
 /**
- * Khmer AI Studio v12.7 PRO MAX — 10-in-1 Executive Controller
+ * Khmer AI Studio v12.8 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
-  animations: "ឃ្លាំង Studio 3D Animation អន្តរជាតិ (1,673 ម៉ូត • 1-Click Download)",
+  animations: "ឃ្លាំងរូបភាព Executive & Editorial Vector (1,323 ម៉ូត • 1-Click Download)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
@@ -25,6 +25,7 @@ const state = {
   animAssets: [],
   animCategory: "all",
   animSearch: "",
+  animColor: "#0d7a86",
   animLimit: 60,
   pendingPreviewKind: "",
   pendingPreviewId: "",
@@ -223,17 +224,32 @@ function bindNavigation() {
   });
 }
 
-function setupDropzone(zoneId, inputId, labelId) {
+function setupDropzone(zoneId, inputId, labelId, clearBtnId = "", defaultText = "") {
   const zone = $(zoneId);
   const input = $(inputId);
   const label = $(labelId);
+  const clearBtn = clearBtnId ? $(clearBtnId) : null;
+  const origLabel = defaultText || (label ? label.textContent : "");
+  const syncClear = (hasFile) => {
+    if (clearBtn) clearBtn.classList.toggle("hidden", !hasFile);
+  };
   zone.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     if (input.files && input.files[0]) {
       const f = input.files[0];
       label.textContent = `បានជ្រើសរើស៖ ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+      syncClear(true);
+    } else {
+      syncClear(false);
     }
   });
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      input.value = "";
+      label.textContent = origLabel;
+      syncClear(false);
+    });
+  }
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
   zone.addEventListener("drop", (e) => {
@@ -243,15 +259,16 @@ function setupDropzone(zoneId, inputId, labelId) {
       input.files = e.dataTransfer.files;
       const f = e.dataTransfer.files[0];
       label.textContent = `បានជ្រើសរើស៖ ${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+      syncClear(true);
     }
   });
 }
 
 function bindDropzones() {
   setupDropzone("drop-slide-file", "slide-file", "slide-file-label");
-  setupDropzone("drop-pdf2docx", "pdf2docx-file", "pdf2docx-label");
-  setupDropzone("drop-pdfen2docx", "pdfen2docx-file", "pdfen2docx-label");
-  setupDropzone("drop-pdf2pptx", "pdf2pptx-file", "pdf2pptx-label");
+  setupDropzone("drop-pdf2docx", "pdf2docx-file", "pdf2docx-label", "btn-clear-pdf2docx");
+  setupDropzone("drop-pdfen2docx", "pdfen2docx-file", "pdfen2docx-label", "btn-clear-pdfen2docx");
+  setupDropzone("drop-pdf2pptx", "pdf2pptx-file", "pdf2pptx-label", "btn-clear-pdf2pptx");
   setupDropzone("drop-pr-file", "pr-file", "pr-file-label");
   setupDropzone("drop-sum-file", "sum-file", "sum-file-label");
   setupDropzone("drop-ex-file", "ex-file", "ex-file-label");
@@ -1256,7 +1273,7 @@ function bindForms() {
     const f = $("slide-file").files[0];
     if (f) fd.append("file", f);
 
-    setLoading(true, "Auto-AI កំពុងវិភាគឯកសារ រៀបចំស្លាយ, 520+ Visuals, ដ្យាក្រាម 15 ប្រភេទ...");
+    setLoading(true, "Auto-AI កំពុងវិភាគឯកសារ រៀបចំស្លាយ, 1,323+ រូបភាព Editorial Vector, ដ្យាក្រាម 15 ប្រភេទ...");
     try {
       const resp = await apiFetch("/api/slides/generate", { method: "POST", body: fd });
       const data = await safeJson(resp);
@@ -1768,6 +1785,21 @@ function bindSlideControls() {
       renderCurrentSlide();
     }
   });
+  const cpAll = $("btn-copy-preview-all");
+  if (cpAll) {
+    cpAll.addEventListener("click", (ev) => {
+      const lines = (state.previewSlides || []).map((s) => {
+        const parts = [`=== ${s.title || ""} ===`];
+        if (s.subtitle) parts.push(s.subtitle);
+        if (s.bullets && s.bullets.length) parts.push(...s.bullets);
+        if (s.workflow_steps && s.workflow_steps.length) {
+          parts.push(...s.workflow_steps.map((w, i) => `${i + 1}. ${w.title}: ${w.description}`));
+        }
+        return parts.join("\n");
+      });
+      copyTextFeedback(ev.target, lines.join("\n\n"));
+    });
+  }
 }
 
 function escapeHtml(s) {
@@ -1853,13 +1885,12 @@ async function loadAnimationLibrary() {
     renderAnimationLibrary();
     return;
   }
-  if (label) label.textContent = "កំពុងទាញយកបញ្ជី Studio 3D Animation 1,673+ ម៉ូត...";
+  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាព Executive Editorial Vector 1,323+ ម៉ូត...";
   try {
-    const resp = await apiFetch("/api/assets/catalog?category=all");
+    const resp = await apiFetch(`/api/assets/catalog?category=all&color=${encodeURIComponent(state.animColor)}`);
     const data = await safeJson(resp);
     if (!resp.ok) throw new Error(data.detail || "Failed");
     state.animAssets = data.items || [];
-    // Update pill labels with exact live counts from Studio 3D catalog!
     const catCounts = data.categories || {};
     document.querySelectorAll(".anim-fpill").forEach((pill) => {
       const catKey = pill.dataset.animcat;
@@ -1872,7 +1903,7 @@ async function loadAnimationLibrary() {
     });
     renderAnimationLibrary();
   } catch (err) {
-    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំង Studio 3D Animation បានទេ៖ " + (err.message || err);
+    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំងរូបភាពវិជ្ជាជីវៈបានទេ៖ " + (err.message || err);
   }
 }
 
@@ -1899,28 +1930,35 @@ function renderAnimationLibrary() {
 
   const showItems = filtered.slice(0, state.animLimit);
   if (label) {
-    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} Studio 3D Animations (សរុប ${state.animAssets.length} ម៉ូតមិនជាន់គ្នា)`;
+    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាព Executive Editorial Vector (សរុប ${state.animAssets.length} ម៉ូតវិជ្ជាជីវៈ)`;
   }
   if (moreBtn) {
     moreBtn.classList.toggle("hidden", showItems.length >= filtered.length);
   }
 
-  const tokSuffix = _tokenSuffix(false);
+  const colEnc = encodeURIComponent(state.animColor || "#0d7a86");
+  const tokAnd = _tokenSuffix(true);
   grid.innerHTML = showItems
-    .map(
-      (it) => `
+    .map((it) => {
+      const encId = encodeURIComponent(it.id);
+      const svgUrl = `/api/assets/download-svg/${encId}?color=${colEnc}${tokAnd}`;
+      const pngUrl = `/api/assets/download-hd/${encId}?color=${colEnc}${tokAnd}`;
+      const gifUrl = `/api/assets/download/${encId}?color=${colEnc}${tokAnd}`;
+      const fallbackGif = `/api/assets/gif/${encId}?color=${colEnc}${tokAnd}`;
+      return `
       <div class="anim-card">
         <div class="anim-gif-wrap">
-          <img loading="lazy" src="${escapeHtml(it.cdn_url || (it.gif_url + tokSuffix))}" data-fallback="${escapeHtml(it.gif_url + tokSuffix)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}" alt="${escapeHtml(it.label_en)}" />
+          <img loading="lazy" src="${escapeHtml(svgUrl)}" data-fallback="${escapeHtml(fallbackGif)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}" alt="${escapeHtml(it.label_en)}" />
         </div>
         <div class="anim-card-title">${escapeHtml(it.label_km)}</div>
         <div class="anim-card-sub">${escapeHtml(it.label_en)}</div>
         <div class="anim-dl-actions">
-          <a class="anim-dl-btn" href="${escapeHtml(it.download_url + tokSuffix)}" download>GIF (Slide)</a>
-          <a class="anim-dl-btn hd" href="${escapeHtml((it.download_hd_url || it.download_url) + tokSuffix)}" download>HD 3D</a>
+          <a class="anim-dl-btn hd" href="${escapeHtml(pngUrl)}" download>HD PNG</a>
+          <a class="anim-dl-btn svg-btn" href="${escapeHtml(svgUrl)}" download>SVG</a>
+          <a class="anim-dl-btn" href="${escapeHtml(gifUrl)}" download>GIF</a>
         </div>
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
 }
 
@@ -1936,6 +1974,15 @@ function bindAnimationLibrary() {
       } else {
         renderAnimationLibrary();
       }
+    });
+  });
+
+  document.querySelectorAll("#anim-color-swatches .swatch-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#anim-color-swatches .swatch-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.animColor = btn.dataset.hex || "#0d7a86";
+      renderAnimationLibrary();
     });
   });
 
@@ -1958,17 +2005,19 @@ function bindAnimationLibrary() {
 
   async function _triggerZipDownload(btn, catName) {
     const origTxt = btn.textContent;
+    const fmt = ($("anim-zip-fmt") && $("anim-zip-fmt").value) || "png";
+    const colHex = state.animColor || "#0d7a86";
     btn.disabled = true;
-    btn.textContent = catName === "all" ? "កំពុងរៀបចំ ZIP Studio 3D (អាចចំណាយពេល ១-២ នាទី)..." : "កំពុងរៀបចំ ZIP 3D Animations...";
+    btn.textContent = "កំពុងរៀបចំកញ្ចប់ .ZIP វិជ្ជាជីវៈ (២–៥ វិនាទី)...";
     try {
-      const url = `/api/assets/download-zip?category=${encodeURIComponent(catName)}${_tokenSuffix(true)}`;
+      const url = `/api/assets/download-zip?category=${encodeURIComponent(catName)}&fmt=${encodeURIComponent(fmt)}&color=${encodeURIComponent(colHex)}${_tokenSuffix(true)}`;
       const resp = await apiFetch(url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `Khmer_AI_Studio_3D_${catName}_v12_7.zip`;
+      a.download = `Khmer_AI_Editorial_${catName}_${fmt}_v12_8.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();

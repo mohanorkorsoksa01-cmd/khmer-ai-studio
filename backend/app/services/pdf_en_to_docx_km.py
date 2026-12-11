@@ -18,6 +18,7 @@ formal Cambodian Khmer Word (.docx) documents while preserving:
 from __future__ import annotations
 
 import io
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -179,13 +180,14 @@ async def convert_english_pdf_to_khmer_docx(
         except Exception:
             pass
 
-        # 1c. Non-table English text blocks (merging wrapped lines into full sentences!)
+        # 1c. Non-table English text blocks (merging wrapped lines AND adjacent same-column body blocks!)
         tdict = page.get_text("dict")
         page_w = max(page.rect.width, 1.0)
+        raw_en_blocks: list[dict[str, Any]] = []
         for blk in tdict.get("blocks", []):
             if blk.get("type") != 0:
                 continue
-            bbox = tuple(blk.get("bbox", (0, 0, 0, 0)))
+            bbox = tuple(float(v) for v in blk.get("bbox", (0, 0, 0, 0)))
             if any(_rect_intersects(bbox, tb, pad=1.0) for tb in table_bboxes):
                 continue
 
@@ -218,22 +220,63 @@ async def convert_english_pdf_to_khmer_docx(
             is_heading = (max_sz >= 13.5 and len(full_en) < 160) or (is_bold and len(full_en) < 95 and "\n" not in full_en)
             blk_center = (bbox[0] + bbox[2]) / 2.0
             is_centered = abs(blk_center - page_w / 2.0) < page_w * 0.08 and (bbox[2] - bbox[0]) < page_w * 0.78
+            raw_en_blocks.append(
+                {
+                    "bbox": bbox,
+                    "text": full_en,
+                    "size_pt": min(max(max_sz, 10.5), 20.0),
+                    "is_heading": is_heading,
+                    "bold": is_bold,
+                    "color": rgb,
+                    "centered": is_centered,
+                }
+            )
 
+        # Merge consecutive same-column English body blocks that split a single wrapped paragraph
+        raw_en_blocks.sort(key=lambda b: (round(b["bbox"][1], 1), round(b["bbox"][0], 1)))
+        merged_en_blocks: list[dict[str, Any]] = []
+        en_bullet_re = re.compile(r"^(?:[•●▪■◦\-–—*]|\d+[.)]|[A-Z][.)]|Article\s+\d+|Section\s+\d+|Chapter\s+\d+)")
+        for cur in raw_en_blocks:
+            if not merged_en_blocks:
+                merged_en_blocks.append(cur)
+                continue
+            prev = merged_en_blocks[-1]
+            pb, cb = prev["bbox"], cur["bbox"]
+            prev_h = max(pb[3] - pb[1], 10.0)
+            v_gap = cb[1] - pb[3]
+            same_col = (
+                abs(cb[0] - pb[0]) <= 24.0
+                and -3.0 <= v_gap <= max(12.0, prev_h * 0.52)
+                and abs(cur["size_pt"] - prev["size_pt"]) <= 1.8
+                and not prev["is_heading"]
+                and not cur["is_heading"]
+                and not prev["centered"]
+                and not cur["centered"]
+                and not prev["text"].rstrip().endswith((".", ":", "?", "!"))
+                and not en_bullet_re.match(cur["text"].strip())
+            )
+            if same_col:
+                prev["text"] = f"{prev['text']} {cur['text']}".strip()
+                prev["bbox"] = (min(pb[0], cb[0]), min(pb[1], cb[1]), max(pb[2], cb[2]), max(pb[3], cb[3]))
+            else:
+                merged_en_blocks.append(cur)
+
+        for mb in merged_en_blocks:
             ref_idx = len(texts_to_translate)
-            texts_to_translate.append(full_en)
+            texts_to_translate.append(mb["text"])
             elements.append(
                 _DocElement(
                     page_idx=page_idx,
-                    y0=bbox[1],
-                    x0=bbox[0],
+                    y0=mb["bbox"][1],
+                    x0=mb["bbox"][0],
                     kind="text",
                     payload={
                         "ref_idx": ref_idx,
-                        "size_pt": min(max(max_sz, 10.5), 20.0),
-                        "is_heading": is_heading,
-                        "bold": is_bold,
-                        "color": rgb,
-                        "centered": is_centered,
+                        "size_pt": mb["size_pt"],
+                        "is_heading": mb["is_heading"],
+                        "bold": mb["bold"],
+                        "color": mb["color"],
+                        "centered": mb["centered"],
                     },
                 )
             )
@@ -393,7 +436,7 @@ async def convert_english_pdf_to_khmer_docx(
         tables_preserved=tables_preserved,
         images_preserved=images_preserved,
         khmer_quality_score=1.0,
-        warnings=[],
+        warnings=[ai.quota_warning_km] if ai.quota_warning_km else [],
         summary_km=(
             (
                 f"បំលែង និងបកប្រែ PDF ស្លាយអង់គ្លេសចំនួន {total_pages} ស្លាយ (∞ គ្មានដែនកំណត់) ទៅជា Word ខ្មែរ (.docx) ស្មើគែមក្រដាសល្អ បានជោគជ័យ! "

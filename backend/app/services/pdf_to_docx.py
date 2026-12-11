@@ -25,6 +25,7 @@ How v2.0 works:
 from __future__ import annotations
 
 import io
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -245,6 +246,147 @@ def _apply_smart_docx_font(run, text: str, is_heading: bool, size_pt: float, bol
         )
 
 
+def _box_intersection_area(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+    ix0 = max(a[0], b[0])
+    iy0 = max(a[1], b[1])
+    ix1 = min(a[2], b[2])
+    iy1 = min(a[3], b[3])
+    if ix1 <= ix0 or iy1 <= iy0:
+        return 0.0
+    return (ix1 - ix0) * (iy1 - iy0)
+
+
+def _merge_and_dedup_text_blocks(
+    blocks_in: list[dict[str, Any]],
+    table_bboxes: list[tuple[float, float, float, float]],
+    page_w: float,
+) -> list[dict[str, Any]]:
+    """
+    1. Filter blocks inside tables & extract rich metadata.
+    2. Deduplicate heavily overlapping PDF blocks (>55% overlap) so slides never double-OCR the same box.
+    3. Merge vertically consecutive same-column line blocks into complete paragraphs BEFORE OCR!
+    """
+    raw_items: list[dict[str, Any]] = []
+    for blk in blocks_in:
+        if blk.get("type") != 0:
+            continue
+        bbox = tuple(float(v) for v in blk.get("bbox", (0, 0, 0, 0)))
+        if (bbox[2] - bbox[0]) < 3 or (bbox[3] - bbox[1]) < 3:
+            continue
+        if any(_rect_intersects(bbox, tb, pad=1.0) for tb in table_bboxes):
+            continue
+
+        max_font_sz = 11.0
+        is_heading_font = False
+        is_bold = False
+        first_color = (15, 23, 42)
+        got_color = False
+        lines_text: list[str] = []
+
+        for ln in blk.get("lines", []):
+            span_pieces: list[str] = []
+            for sp in ln.get("spans", []):
+                stxt = sp.get("text", "")
+                if not stxt:
+                    continue
+                fname = sp.get("font", "") or ""
+                fsz = float(sp.get("size", 11.0))
+                max_font_sz = max(max_font_sz, fsz)
+                if "muol" in fname.lower() or "moul" in fname.lower():
+                    is_heading_font = True
+                if sp.get("flags", 0) & 16:
+                    is_bold = True
+                if not got_color and "color" in sp:
+                    first_color = _int_color_to_rgb(int(sp["color"]))
+                    got_color = True
+                if LIMON_FONT_NAME_RE.search(fname):
+                    stxt = limon_to_unicode(stxt)
+                span_pieces.append(stxt)
+            line_str = "".join(span_pieces).strip()
+            if line_str:
+                lines_text.append(line_str)
+
+        raw_para = " ".join(lines_text).strip()
+        if not raw_para:
+            continue
+        area = max((bbox[2] - bbox[0]) * (bbox[3] - bbox[1]), 1.0)
+        raw_items.append(
+            {
+                "bbox": bbox,
+                "raw_para": raw_para,
+                "max_font_sz": max_font_sz,
+                "is_heading_font": is_heading_font,
+                "is_bold": is_bold,
+                "color": first_color,
+                "area": area,
+                "is_light_ink": (first_color[0] + first_color[1] + first_color[2]) > 540,
+            }
+        )
+
+    # 2. Deduplicate overlapping blocks (keep larger/more complete box)
+    raw_items.sort(key=lambda b: (-b["area"], round(b["bbox"][1], 1), round(b["bbox"][0], 1)))
+    deduped: list[dict[str, Any]] = []
+    for cand in raw_items:
+        cb = cand["bbox"]
+        is_dup = False
+        for kept in deduped:
+            kb = kept["bbox"]
+            inter = _box_intersection_area(cb, kb)
+            if inter <= 0:
+                continue
+            min_a = max(min(cand["area"], kept["area"]), 1.0)
+            if (inter / min_a) >= 0.55 and len(cand["raw_para"]) <= len(kept["raw_para"]) + 18:
+                is_dup = True
+                break
+        if not is_dup:
+            deduped.append(cand)
+
+    # 3. Sort top-to-bottom and merge consecutive line-per-block paragraphs!
+    deduped.sort(key=lambda b: (round(b["bbox"][1], 1), round(b["bbox"][0], 1)))
+    para_start_re = re.compile(r"^(?:[ក-អ]\.|[១-៩០0-9]{1,3}[.)៖]|[•●▪◦\-–—*]|\d+\.\d+)")
+    merged: list[dict[str, Any]] = []
+    for cur in deduped:
+        if not merged:
+            merged.append(cur)
+            continue
+        prev = merged[-1]
+        pb = prev["bbox"]
+        cb = cur["bbox"]
+        prev_h = max(pb[3] - pb[1], 10.0)
+        v_gap = cb[1] - pb[3]
+        x_overlap = min(pb[2], cb[2]) - max(pb[0], cb[0])
+        min_w = max(min(pb[2] - pb[0], cb[2] - cb[0]), 1.0)
+
+        same_band = (
+            abs(cb[0] - pb[0]) <= 36.0
+            and x_overlap >= min_w * 0.25
+            and -4.0 <= v_gap <= max(14.0, prev_h * 0.58)
+            and abs(cur["max_font_sz"] - prev["max_font_sz"]) <= 2.4
+            and cur["is_light_ink"] == prev["is_light_ink"]
+            and cur["is_heading_font"] == prev["is_heading_font"]
+        )
+        starts_new_para = (
+            prev["raw_para"].rstrip().endswith(("។", "៕", "!", "?"))
+            or bool(para_start_re.match(cur["raw_para"].strip()))
+        )
+        # Keep short titles (< 38 chars stacked vertically) separate unless body-sized
+        both_title_like = (pb[2] - pb[0] < page_w * 0.65 and cb[2] - cb[0] < page_w * 0.65 and prev["max_font_sz"] >= 18.0)
+
+        if same_band and not starts_new_para and not both_title_like:
+            prev["bbox"] = (min(pb[0], cb[0]), min(pb[1], cb[1]), max(pb[2], cb[2]), max(pb[3], cb[3]))
+            prev["raw_para"] = f"{prev['raw_para']} {cur['raw_para']}".strip()
+            prev["area"] = (prev["bbox"][2] - prev["bbox"][0]) * (prev["bbox"][3] - prev["bbox"][1])
+            prev["max_font_sz"] = max(prev["max_font_sz"], cur["max_font_sz"])
+        else:
+            merged.append(cur)
+
+    for m in merged:
+        bb = m["bbox"]
+        blk_center = (bb[0] + bb[2]) / 2.0
+        m["is_centered"] = abs(blk_center - page_w / 2.0) < page_w * 0.08 and (bb[2] - bb[0]) < page_w * 0.78
+    return merged
+
+
 async def convert_khmer_pdf_to_docx(
     pdf_bytes: bytes,
     original_filename: str,
@@ -293,21 +435,32 @@ async def convert_khmer_pdf_to_docx(
     warnings: list[str] = []
     preview_pages: list[dict[str, Any]] = []
 
+    # Document-level CMap quality pre-scan: catches short pages sharing corrupted Khmer CMap fonts!
+    page_qualities = []
+    corrupted_kh_fonts: set[str] = set()
+    corrupted_kh_pages = 0
+    total_kh_pages = 0
+    for pidx in range(len(pdf)):
+        pg = pdf[pidx]
+        r_txt = pg.get_text("text") or ""
+        pg_fonts = [f[3] for f in pg.get_fonts() if len(f) > 3]
+        qr = assess_khmer_quality(r_txt, pg_fonts)
+        page_qualities.append((r_txt, pg_fonts, qr))
+        if qr.has_khmer:
+            total_kh_pages += 1
+            if qr.needs_ocr:
+                corrupted_kh_pages += 1
+                corrupted_kh_fonts.update(fn for fn in pg_fonts if fn)
+    doc_has_broken_cmap = total_kh_pages > 0 and (corrupted_kh_pages / max(total_kh_pages, 1)) >= 0.25
+
+    per_page_data: list[dict[str, Any]] = []
+    all_ocr_pool: list[str] = []
+
     for page_idx in range(len(pdf)):
         page = pdf[page_idx]
-        if page_idx > 0 and not is_slide_pdf:
-            doc.add_page_break()
-        if is_slide_pdf:
-            if page_idx > 0:
-                sp_sep = doc.add_paragraph()
-                sp_sep.paragraph_format.space_before = Pt(6)
-                sp_sep.paragraph_format.space_after = Pt(2)
-            _add_slide_section_banner(doc, page_idx + 1, label_prefix="ស្លាយបទបង្ហាញទី")
-
-        raw_text = page.get_text("text") or ""
-        fonts = [f[3] for f in page.get_fonts() if len(f) > 3]
-        q_report = assess_khmer_quality(raw_text, fonts)
-        need_page_ocr = force_ocr or q_report.needs_ocr
+        raw_text, fonts, q_report = page_qualities[page_idx]
+        shares_broken_font = doc_has_broken_cmap and q_report.has_khmer and any(fn in corrupted_kh_fonts for fn in fonts)
+        need_page_ocr = force_ocr or q_report.needs_ocr or shares_broken_font
 
         # ---- 1. Extract embedded images with exact positions ----
         page_images: list[_PageElement] = []
@@ -326,7 +479,6 @@ async def convert_khmer_pdf_to_docx(
                     continue
                 if any(_rect_intersects(r_tup, sr, pad=-2.0) for sr in seen_rects):
                     continue
-                # Skip full-page background scan images when OCRing scanned PDFs
                 if need_page_ocr and rect.width >= page.rect.width * 0.90 and rect.height >= page.rect.height * 0.90:
                     continue
                 seen_rects.append(r_tup)
@@ -346,52 +498,17 @@ async def convert_khmer_pdf_to_docx(
             ocr_data = await ai.ocr_page_image_khmer(pix.tobytes("png"))
             if ocr_data and ocr_data.get("blocks"):
                 ocr_pages_count += 1
-                page_preview_lines: list[str] = []
-                for blk in ocr_data["blocks"]:
-                    btype = blk.get("type", "paragraph")
-                    if btype == "table":
-                        hdrs = blk.get("headers", [])
-                        rows = blk.get("rows", [])
-                        _write_docx_table(doc, hdrs, rows)
-                        tables_preserved += 1
-                        page_preview_lines.append(f"[តារាង {len(rows) + (1 if hdrs else 0)} ជួរ]")
-                    else:
-                        txt = blk.get("text", "").strip()
-                        if not txt:
-                            continue
-                        is_h = btype == "heading"
-                        p = doc.add_paragraph()
-                        p.paragraph_format.line_spacing = 1.38
-                        p.paragraph_format.space_after = Pt(6 if is_h else 4)
-                        run = p.add_run(prepare_khmer_for_office(txt, segment_words=True))
-                        set_docx_khmer_font(
-                            run,
-                            font_name=FONT_KHMER_HEADING if is_h else FONT_KHMER_BODY,
-                            size_pt=14.0 if is_h else 11.0,
-                            bold=False,
-                            color_rgb=(15, 35, 66) if is_h else (15, 23, 42),
-                        )
-                        page_preview_lines.append(txt[:160])
-
-                for img_el in sorted(page_images, key=lambda e: (e.y0, e.x0)):
-                    p_img = doc.add_paragraph()
-                    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    p_img.add_run().add_picture(
-                        io.BytesIO(img_el.payload["bytes"]), width=Inches(img_el.payload["width_in"])
-                    )
-                    images_preserved += 1
-
-                preview_pages.append(
+                per_page_data.append(
                     {
-                        "slide_number": page_idx + 1,
-                        "layout_type": "docx_page",
-                        "title": f"ទំព័រទី {page_idx + 1} (AI Vision OCR)",
-                        "bullets": page_preview_lines[:8],
+                        "page_idx": page_idx,
+                        "vision_blocks": ocr_data["blocks"],
+                        "page_images": sorted(page_images, key=lambda e: (e.y0, e.x0)),
+                        "use_local_ocr": False,
                     }
                 )
                 continue
 
-        # ---- 3. Structural Extraction + Automatic 300 DPI Local Khmer OCR on Broken Pages! ----
+        # ---- 3. Structural Extraction + 300 DPI Dark-Invert Local Khmer OCR ----
         use_local_ocr = need_page_ocr and local_ocr_ready
         if use_local_ocr:
             ocr_pages_count += 1
@@ -400,9 +517,8 @@ async def convert_khmer_pdf_to_docx(
 
         elements: list[_PageElement] = list(page_images)
         table_bboxes: list[tuple[float, float, float, float]] = []
-        ocr_text_pool: list[str] = []  # Collect OCR strings on this page for 1 batch AI proofread!
 
-        # 3a. Tables (with cell-by-cell 300 DPI OCR when CMap is broken!)
+        # 3a. Tables
         try:
             try:
                 found_tables = page.find_tables(use_layout=False)
@@ -425,16 +541,11 @@ async def convert_khmer_pdf_to_docx(
                                 r_refs.append(-1)
                             else:
                                 ocr_val = ocr_pdf_bbox_khmer(page, tuple(cell_box), dpi=300, psm=6)
-                                r_refs.append(len(ocr_text_pool))
-                                ocr_text_pool.append(ocr_val)
+                                r_refs.append(len(all_ocr_pool))
+                                all_ocr_pool.append(ocr_val)
                         cell_refs.append(r_refs)
                     elements.append(
-                        _PageElement(
-                            y0=bbox[1],
-                            x0=bbox[0],
-                            kind="table_ocr",
-                            payload={"cell_refs": cell_refs},
-                        )
+                        _PageElement(y0=bbox[1], x0=bbox[0], kind="table_ocr", payload={"cell_refs": cell_refs})
                     )
                 else:
                     cleaned_rows = []
@@ -456,63 +567,28 @@ async def convert_khmer_pdf_to_docx(
         except Exception:
             pass
 
-        # 3b. Text blocks outside tables
+        # 3b. Text blocks (Deduplicated + Paragraph-Merged BEFORE OCR!)
         tdict = page.get_text("dict")
         page_w = max(page.rect.width, 1.0)
-        text_blocks_found = 0
+        merged_blocks = _merge_and_dedup_text_blocks(tdict.get("blocks", []), table_bboxes, page_w)
+        text_blocks_found = len(merged_blocks)
 
-        for blk in tdict.get("blocks", []):
-            if blk.get("type") != 0:
-                continue
-            bbox = tuple(blk.get("bbox", (0, 0, 0, 0)))
-            if any(_rect_intersects(bbox, tb, pad=1.0) for tb in table_bboxes):
-                continue
-
-            max_font_sz = 11.0
-            is_heading_font = False
-            is_bold = False
-            first_color = (15, 23, 42)
-            got_color = False
-            lines_text = []
-
-            for ln in blk.get("lines", []):
-                span_pieces = []
-                for sp in ln.get("spans", []):
-                    stxt = sp.get("text", "")
-                    if not stxt:
-                        continue
-                    fname = sp.get("font", "") or ""
-                    fsz = float(sp.get("size", 11.0))
-                    max_font_sz = max(max_font_sz, fsz)
-                    if "muol" in fname.lower() or "moul" in fname.lower():
-                        is_heading_font = True
-                    if sp.get("flags", 0) & 16:
-                        is_bold = True
-                    if not got_color and "color" in sp:
-                        first_color = _int_color_to_rgb(int(sp["color"]))
-                        got_color = True
-                    if LIMON_FONT_NAME_RE.search(fname):
-                        stxt = limon_to_unicode(stxt)
-                    span_pieces.append(stxt)
-                line_str = "".join(span_pieces).strip()
-                if line_str:
-                    lines_text.append(line_str)
-
-            raw_para = " ".join(lines_text).strip()
-            if not raw_para:
-                continue
-
-            text_blocks_found += 1
-            block_center = (bbox[0] + bbox[2]) / 2.0
-            is_centered = abs(block_center - page_w / 2.0) < page_w * 0.08 and (bbox[2] - bbox[0]) < page_w * 0.78
+        for mb in merged_blocks:
+            bbox = mb["bbox"]
+            max_font_sz = mb["max_font_sz"]
+            is_heading_font = mb["is_heading_font"]
+            is_bold = mb["is_bold"]
+            first_color = mb["color"]
+            is_centered = mb["is_centered"]
+            raw_para = mb["raw_para"]
 
             if use_local_ocr:
                 ocr_txt = ocr_pdf_bbox_khmer(page, bbox, dpi=300, psm=6)
                 if not ocr_txt.strip():
                     continue
                 is_heading = is_heading_font or (max_font_sz >= 13.8 and len(ocr_txt) < 150)
-                ref_idx = len(ocr_text_pool)
-                ocr_text_pool.append(ocr_txt)
+                ref_idx = len(all_ocr_pool)
+                all_ocr_pool.append(ocr_txt)
                 elements.append(
                     _PageElement(
                         y0=bbox[1],
@@ -547,13 +623,14 @@ async def convert_khmer_pdf_to_docx(
                     )
                 )
 
-        # 3c. Pure scanned PDF (zero text blocks detected by PyMuPDF) -> full-page 300 DPI OCR
+        # 3c. Pure scanned PDF (zero text blocks) -> full-page 300 DPI OCR
         if text_blocks_found == 0 and not table_bboxes and local_ocr_ready:
-            ocr_pages_count += (0 if use_local_ocr else 1)
+            if not use_local_ocr:
+                ocr_pages_count += 1
             full_paras = ocr_full_page_lines_khmer(page, dpi=300)
             for idx_p, para in enumerate(full_paras):
-                ref_idx = len(ocr_text_pool)
-                ocr_text_pool.append(para)
+                ref_idx = len(all_ocr_pool)
+                all_ocr_pool.append(para)
                 elements.append(
                     _PageElement(
                         y0=50.0 + idx_p * 30.0,
@@ -570,18 +647,85 @@ async def convert_khmer_pdf_to_docx(
                     )
                 )
 
-        # 3d. Polish ALL OCR strings on this page with Free AI Khmer Proofreader!
-        if ocr_text_pool:
-            ocr_text_pool = await ai.proofread_khmer_ocr_batch(ocr_text_pool)
-
-        # 3e. Sort elements strictly top-to-bottom and write to Word
         elements.sort(key=lambda e: (round(e.y0, 1), round(e.x0, 1)))
-        page_preview_lines = []
+        per_page_data.append(
+            {
+                "page_idx": page_idx,
+                "elements": elements,
+                "use_local_ocr": use_local_ocr,
+            }
+        )
 
-        for el in elements:
+    total_pages = len(pdf)
+    pdf.close()
+
+    # 3d. Polish ALL OCR strings across the ENTIRE document in one concurrent batch!
+    if all_ocr_pool:
+        all_ocr_pool = await ai.proofread_khmer_ocr_batch(all_ocr_pool)
+
+    # 3e. Write sorted elements cleanly into Word (.docx)
+    for pdata in per_page_data:
+        page_idx = pdata["page_idx"]
+        if page_idx > 0 and not is_slide_pdf:
+            doc.add_page_break()
+        if is_slide_pdf:
+            if page_idx > 0:
+                sp_sep = doc.add_paragraph()
+                sp_sep.paragraph_format.space_before = Pt(6)
+                sp_sep.paragraph_format.space_after = Pt(2)
+            _add_slide_section_banner(doc, page_idx + 1, label_prefix="ស្លាយបទបង្ហាញទី")
+
+        if "vision_blocks" in pdata:
+            page_preview_lines: list[str] = []
+            for blk in pdata["vision_blocks"]:
+                btype = blk.get("type", "paragraph")
+                if btype == "table":
+                    hdrs = blk.get("headers", [])
+                    rows = blk.get("rows", [])
+                    _write_docx_table(doc, hdrs, rows)
+                    tables_preserved += 1
+                    page_preview_lines.append(f"[តារាង {len(rows) + (1 if hdrs else 0)} ជួរ]")
+                else:
+                    txt = blk.get("text", "").strip()
+                    if not txt:
+                        continue
+                    is_h = btype == "heading"
+                    p = doc.add_paragraph()
+                    p.paragraph_format.line_spacing = 1.38
+                    p.paragraph_format.space_after = Pt(6 if is_h else 4)
+                    run = p.add_run(prepare_khmer_for_office(txt, segment_words=True))
+                    set_docx_khmer_font(
+                        run,
+                        font_name=FONT_KHMER_HEADING if is_h else FONT_KHMER_BODY,
+                        size_pt=14.0 if is_h else 11.0,
+                        bold=False,
+                        color_rgb=(15, 35, 66) if is_h else (15, 23, 42),
+                    )
+                    page_preview_lines.append(txt[:160])
+
+            for img_el in pdata["page_images"]:
+                p_img = doc.add_paragraph()
+                p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_img.add_run().add_picture(
+                    io.BytesIO(img_el.payload["bytes"]), width=Inches(img_el.payload["width_in"])
+                )
+                images_preserved += 1
+
+            preview_pages.append(
+                {
+                    "slide_number": page_idx + 1,
+                    "layout_type": "docx_page",
+                    "title": f"ទំព័រទី {page_idx + 1} (AI Vision OCR)",
+                    "bullets": page_preview_lines[:8],
+                }
+            )
+            continue
+
+        page_preview_lines = []
+        for el in pdata["elements"]:
             if el.kind in ("text", "text_ocr"):
                 d = el.payload
-                txt = ocr_text_pool[d["ref_idx"]] if el.kind == "text_ocr" else d["text"]
+                txt = all_ocr_pool[d["ref_idx"]] if el.kind == "text_ocr" else d["text"]
                 if not txt.strip():
                     continue
                 p = doc.add_paragraph()
@@ -611,7 +755,7 @@ async def convert_khmer_pdf_to_docx(
             elif el.kind == "table_ocr":
                 resolved_rows: list[list[str]] = []
                 for r_refs in el.payload["cell_refs"]:
-                    resolved_rows.append([ocr_text_pool[i] if i >= 0 else "" for i in r_refs])
+                    resolved_rows.append([all_ocr_pool[i] if i >= 0 else "" for i in r_refs])
                 if resolved_rows:
                     _write_docx_table(doc, resolved_rows[0], resolved_rows[1:])
                     tables_preserved += 1
@@ -631,13 +775,13 @@ async def convert_khmer_pdf_to_docx(
             {
                 "slide_number": page_idx + 1,
                 "layout_type": "docx_page",
-                "title": f"ទំព័រទី {page_idx + 1}" + (" (300 DPI Khmer OCR + AI Proofread)" if use_local_ocr else ""),
+                "title": f"ទំព័រទី {page_idx + 1}" + (" (300 DPI Khmer OCR + AI Proofread)" if pdata["use_local_ocr"] else ""),
                 "bullets": page_preview_lines[:8],
             }
         )
 
-    total_pages = len(pdf)
-    pdf.close()
+    if ai.quota_warning_km and ai.quota_warning_km not in warnings:
+        warnings.append(ai.quota_warning_km)
 
     safe_stem = safe_khmer_filename(original_filename, fallback="khmer_document")
     out_name = f"{safe_stem}_{uuid.uuid4().hex[:6]}.docx"

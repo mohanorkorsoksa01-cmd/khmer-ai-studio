@@ -54,7 +54,8 @@ from .services.visual_assets_engine import (
     VISUAL_ASSET_CATALOG,
     build_visual_assets_zip,
     get_visual_asset_gif,
-    get_visual_asset_hd_apng,
+    get_visual_asset_hd_png,
+    get_visual_asset_svg,
     get_visual_catalog_count,
     list_visual_assets,
 )
@@ -72,8 +73,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.7 PRO MAX — 1,673 Studio 3D Animations, 1-Click ZIP/HD Download & Full Suite",
-    version="12.7.0",
+    title="Khmer AI Studio v12.8 PRO MAX — 1,323 Executive Editorial Vector Scenes, Smart PDF & Full Suite",
+    version="12.8.0",
     lifespan=_lifespan,
 )
 
@@ -136,7 +137,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.7.0",
+        "version": "12.8.0",
         "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -633,23 +634,13 @@ async def download_file(filename: str):
 
 
 @app.get("/api/assets/catalog", dependencies=[Depends(require_auth)])
-async def api_assets_catalog(category: str = "all", q: str = ""):
+async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#0d7a86"):
     cat = (category or "all").strip().lower()
-    items = list_visual_assets(None if cat in ("", "all") else cat)
-    query = (q or "").strip().lower()
-    if query:
-        items = [
-            it
-            for it in items
-            if query in it["id"].lower()
-            or query in it["label_km"].lower()
-            or query in it["label_en"].lower()
-            or query in it["category"].lower()
-            or query in " ".join(it.get("domains", [])).lower()
-        ]
+    items = list_visual_assets(None if cat in ("", "all") else cat, query=q)
     cat_counts: dict[str, int] = {}
     for meta in VISUAL_ASSET_CATALOG.values():
         cat_counts[meta["category"]] = cat_counts.get(meta["category"], 0) + 1
+    col_q = f"?color={quote(color)}" if color else ""
     out_items = [
         {
             "id": it["id"],
@@ -657,9 +648,10 @@ async def api_assets_catalog(category: str = "all", q: str = ""):
             "label_km": it["label_km"],
             "label_en": it["label_en"],
             "cdn_url": it.get("cdn_url", ""),
-            "gif_url": f"/api/assets/gif/{quote(it['id'])}",
-            "download_url": f"/api/assets/download/{quote(it['id'])}",
-            "download_hd_url": f"/api/assets/download-hd/{quote(it['id'])}",
+            "gif_url": f"/api/assets/gif/{quote(it['id'])}{col_q}",
+            "download_url": f"/api/assets/download/{quote(it['id'])}{col_q}",
+            "download_hd_url": f"/api/assets/download-hd/{quote(it['id'])}{col_q}",
+            "download_svg_url": f"/api/assets/download-svg/{quote(it['id'])}{col_q}",
         }
         for it in items
     ]
@@ -673,16 +665,19 @@ async def api_assets_catalog(category: str = "all", q: str = ""):
 
 
 @app.get("/api/assets/gif/{asset_id}", dependencies=[Depends(require_auth)])
-async def api_asset_gif(asset_id: str):
+async def api_asset_gif(asset_id: str, color: str = "#0d7a86"):
     if asset_id not in VISUAL_ASSET_CATALOG:
-        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Animation នេះទេ។")
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Editorial នេះទេ។")
     gif_bytes = await asyncio.to_thread(
         get_visual_asset_gif,
         asset_id,
         (15, 35, 66),
-        (13, 148, 136),
+        (13, 122, 134),
         (217, 119, 6),
         (248, 250, 252),
+        (420, 320),
+        16,
+        color,
     )
     return Response(
         content=gif_bytes,
@@ -692,17 +687,20 @@ async def api_asset_gif(asset_id: str):
 
 
 @app.get("/api/assets/download/{asset_id}", dependencies=[Depends(require_auth)])
-async def api_asset_download(asset_id: str):
+async def api_asset_download(asset_id: str, color: str = "#0d7a86"):
     meta = VISUAL_ASSET_CATALOG.get(asset_id)
     if not meta:
-        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Animation នេះទេ។")
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Editorial នេះទេ។")
     gif_bytes = await asyncio.to_thread(
         get_visual_asset_gif,
         asset_id,
         (15, 35, 66),
-        (13, 148, 136),
+        (13, 122, 134),
         (217, 119, 6),
         (248, 250, 252),
+        (420, 320),
+        16,
+        color,
     )
     safe_en = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in meta["label_en"]).strip("_")
     dl_name = f"{asset_id}_{safe_en[:32]}.gif"
@@ -717,9 +715,9 @@ async def api_asset_download(asset_id: str):
 
 
 @app.get("/api/assets/download-zip", dependencies=[Depends(require_auth)])
-async def api_assets_download_zip(category: str = "all"):
+async def api_assets_download_zip(category: str = "all", fmt: str = "png", color: str = "#0d7a86"):
     cat = (category or "all").strip().lower()
-    zip_path = await asyncio.to_thread(build_visual_assets_zip, cat)
+    zip_path = await asyncio.to_thread(build_visual_assets_zip, cat, None, fmt, color)
     if not zip_path.exists():
         raise HTTPException(status_code=500, detail="មិនអាចបង្កើតឯកសារ ZIP បានទេ។")
     dl_name = zip_path.name
@@ -731,17 +729,35 @@ async def api_assets_download_zip(category: str = "all"):
 
 
 @app.get("/api/assets/download-hd/{asset_id}", dependencies=[Depends(require_auth)])
-async def api_asset_download_hd(asset_id: str):
+async def api_asset_download_hd(asset_id: str, color: str = "#0d7a86"):
     meta = VISUAL_ASSET_CATALOG.get(asset_id)
     if not meta:
-        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Studio 3D នេះទេ។")
-    raw_bytes = await asyncio.to_thread(get_visual_asset_hd_apng, asset_id)
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Editorial នេះទេ។")
+    png_bytes = await asyncio.to_thread(get_visual_asset_hd_png, asset_id, color)
     safe_en = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in meta["label_en"]).strip("_")
-    dl_name = f"{asset_id}_{safe_en[:32]}_HD3D.png"
+    dl_name = f"{asset_id}_{safe_en[:32]}_HD.png"
     encoded_name = quote(dl_name)
     return Response(
-        content=raw_bytes,
+        content=png_bytes,
         media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="{dl_name}"; filename*=UTF-8\'\'{encoded_name}'
+        },
+    )
+
+
+@app.get("/api/assets/download-svg/{asset_id}", dependencies=[Depends(require_auth)])
+async def api_asset_download_svg(asset_id: str, color: str = "#0d7a86"):
+    meta = VISUAL_ASSET_CATALOG.get(asset_id)
+    if not meta:
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Editorial SVG នេះទេ។")
+    svg_bytes = await asyncio.to_thread(get_visual_asset_svg, asset_id, color)
+    safe_en = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in meta["label_en"]).strip("_")
+    dl_name = f"{asset_id}_{safe_en[:32]}.svg"
+    encoded_name = quote(dl_name)
+    return Response(
+        content=svg_bytes,
+        media_type="image/svg+xml",
         headers={
             "Content-Disposition": f'attachment; filename="{dl_name}"; filename*=UTF-8\'\'{encoded_name}'
         },

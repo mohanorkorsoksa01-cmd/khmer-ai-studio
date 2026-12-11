@@ -422,50 +422,62 @@ class AIClient:
         return None
 
     # =========================================================================
-    # 1. AI Khmer OCR Proofreader
+    # 1. AI Khmer OCR Proofreader (Concurrent Batched)
     # =========================================================================
     async def proofread_khmer_ocr_batch(self, items: list[str]) -> list[str]:
         if not items or not self.has_live_ai():
             return items
 
         results = list(items)
-        batch_payload: list[dict[str, Any]] = []
+        batches: list[list[dict[str, Any]]] = []
+        cur_batch: list[dict[str, Any]] = []
         batch_chars = 0
-
-        async def _flush():
-            nonlocal batch_payload, batch_chars
-            if not batch_payload:
-                return
-            sys_p = (
-                "You are a meticulous Cambodian Khmer orthography proofreader (Chuon Nath dictionary standard). "
-                "Fix ONLY obvious OCR spelling/subscript/vowel recognition errors in the Khmer text. "
-                "NEVER summarize, NEVER delete sentences, NEVER alter English words, emails, phone numbers, or codes. "
-                'Return STRICT JSON only: {"fixed": [{"id": 0, "text": "..."}]}'
-            )
-            user_p = f"Proofread these OCR segments accurately:\n{json.dumps(batch_payload, ensure_ascii=False)}"
-            raw = await self.generate_text(user_p, system_prompt=sys_p, expect_json=True, timeout_sec=65.0)
-            if raw:
-                parsed = _extract_json(raw)
-                if parsed and isinstance(parsed.get("fixed"), list):
-                    for entry in parsed["fixed"]:
-                        if "id" in entry and isinstance(entry.get("text"), str):
-                            idx = int(entry["id"])
-                            fixed_txt = normalize_khmer(entry["text"].strip(), False)
-                            orig = results[idx]
-                            if fixed_txt and len(fixed_txt) >= max(2, int(len(orig) * 0.55)):
-                                results[idx] = fixed_txt
-            batch_payload = []
-            batch_chars = 0
 
         for idx, txt in enumerate(items):
             if not txt or not txt.strip() or not is_khmer_text(txt):
                 continue
             item_len = len(txt) + 28
-            if batch_payload and (batch_chars + item_len > 6200 or len(batch_payload) >= 26):
-                await _flush()
-            batch_payload.append({"id": idx, "text": txt})
+            if cur_batch and (batch_chars + item_len > 6200 or len(cur_batch) >= 26):
+                batches.append(cur_batch)
+                cur_batch = []
+                batch_chars = 0
+            cur_batch.append({"id": idx, "text": txt})
             batch_chars += item_len
-        await _flush()
+        if cur_batch:
+            batches.append(cur_batch)
+
+        if not batches:
+            return results
+
+        sys_p = (
+            "You are a meticulous Cambodian Khmer orthography proofreader (Chuon Nath dictionary standard). "
+            "Fix ONLY obvious OCR spelling/subscript/vowel recognition errors in the Khmer text. "
+            "NEVER summarize, NEVER delete sentences, NEVER alter English words, emails, phone numbers, or codes. "
+            'Return STRICT JSON only: {"fixed": [{"id": 0, "text": "..."}]}'
+        )
+        sem = asyncio.Semaphore(3)
+
+        async def _run_batch(b: list[dict[str, Any]]):
+            if not self.has_live_ai():
+                return
+            async with sem:
+                if not self.has_live_ai():
+                    return
+                user_p = f"Proofread these OCR segments accurately:\n{json.dumps(b, ensure_ascii=False)}"
+                raw = await self.generate_text(user_p, system_prompt=sys_p, expect_json=True, timeout_sec=65.0)
+                if raw:
+                    parsed = _extract_json(raw)
+                    if parsed and isinstance(parsed.get("fixed"), list):
+                        for entry in parsed["fixed"]:
+                            if "id" in entry and isinstance(entry.get("text"), str):
+                                idx = int(entry["id"])
+                                if 0 <= idx < len(results):
+                                    fixed_txt = normalize_khmer(entry["text"].strip(), False)
+                                    orig = results[idx]
+                                    if fixed_txt and len(fixed_txt) >= max(2, int(len(orig) * 0.55)):
+                                        results[idx] = fixed_txt
+
+        await asyncio.gather(*[_run_batch(b) for b in batches])
         return results
 
     # =========================================================================
@@ -552,6 +564,17 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
                         glossary[k.strip()] = normalize_khmer(v.strip(), False)
         return glossary
 
+    @staticmethod
+    def _post_polish_khmer_translation(km: str, en: str = "", glossary: Optional[dict[str, str]] = None) -> str:
+        """Chuon Nath orthography normalization & stray literal translation cleanup."""
+        s = _clean_translated_km(km)
+        if not s:
+            return s
+        # Remove doubled Khmer spaces around Khmer punctuation & ensure clean connectors
+        s = re.sub(r"\s+([។៕៖])", r"\1", s)
+        s = re.sub(r"[ \t]{2,}", " ", s)
+        return s
+
     async def translate_en_to_km_batch(
         self,
         texts: list[str],
@@ -562,12 +585,11 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
         high_accuracy_polish: bool = True,
     ) -> list[str]:
         """
-        Pass 2 + Pass 3: Ultra-Fidelity Context-Preserving English -> Formal Khmer Translator.
-          - Pass 2 translates complete merged sentences/paragraphs with domain glossary,
-            preceding context, and strict modal/clause fidelity.
-          - Pass 3 (when `high_accuracy_polish=True`) runs a Senior Cambodian Editor bilingual
-            audit comparing original English vs. draft Khmer to fix any semantic drift,
-            omitted nuance, or awkward phrasing ("ឆ្គងឃ្លា ឆ្គងអត្ថន័យ ឆ្គងពាក្យពេជន៍").
+        Pass 2 + Pass 3: Deduplicated, Concurrent Ultra-Fidelity English -> Formal Khmer Translator.
+          - Deduplicates repeated headers/footers/labels so each unique segment translates ONCE.
+          - Pass 2 translates complete merged sentences/paragraphs concurrently (`Semaphore(4)`).
+          - Pass 3 (`high_accuracy_polish=True`) runs Senior Cambodian Editor audit concurrently.
+          - Offline / quota-exhausted fallback uses concurrent Google Translate (`Semaphore(6)`) + polish.
         """
         if not texts:
             return []
@@ -575,6 +597,30 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
         results = list(texts)
         active_glossary = glossary if glossary is not None else dict(DOMAIN_SEED_GLOSSARIES.get(domain, {}))
         domain_desc = DOMAIN_LABELS_EN.get(domain, DOMAIN_LABELS_EN["general"])
+
+        # Deduplicate identical normalized inputs (great speedup on multi-page PDFs with repeated headers!)
+        unique_en: list[str] = []
+        unique_map: dict[str, int] = {}
+        orig_to_unique: dict[int, int] = {}
+        for idx, txt in enumerate(texts):
+            cleaned = (txt or "").strip()
+            if not cleaned:
+                results[idx] = ""
+                continue
+            if re.fullmatch(r"[\d\s.,%+\-/:()\[\]$€£#@]+", cleaned) or re.fullmatch(r"https?://\S+", cleaned):
+                results[idx] = cleaned
+                continue
+            uid = unique_map.get(cleaned)
+            if uid is None:
+                uid = len(unique_en)
+                unique_map[cleaned] = uid
+                unique_en.append(cleaned)
+            orig_to_unique[idx] = uid
+
+        if not unique_en:
+            return results
+
+        u_results = list(unique_en)
 
         if self.has_live_ai():
             term_rule = (
@@ -605,110 +651,116 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
                 'Return STRICT JSON ONLY: {"translations": [{"id": 0, "km": "..."}]}'
             )
 
-            batch: list[dict[str, Any]] = []
+            chunks: list[tuple[list[dict[str, Any]], str]] = []
+            cur_batch: list[dict[str, Any]] = []
             batch_chars = 0
             prev_tail_context = ""
 
-            async def _translate_chunk():
-                nonlocal batch, batch_chars, prev_tail_context
-                if not batch:
-                    return
-                ctx_str = f"Document: {context_hint}\n"
-                if prev_tail_context:
-                    ctx_str += f"Immediate preceding context (for coherence only, do NOT re-translate): {prev_tail_context}\n"
-                user_p = (
-                    f"{ctx_str}"
-                    f"Translate ALL items with 100% fidelity and natural formal Khmer:\n"
-                    f"{json.dumps(batch, ensure_ascii=False)}"
-                )
-                raw = await self.generate_text(user_p, system_prompt=sys_prompt, expect_json=True, timeout_sec=100.0)
-                if raw:
-                    parsed = _extract_json(raw)
-                    if parsed and isinstance(parsed.get("translations"), list):
-                        for item in parsed["translations"]:
-                            if "id" in item and isinstance(item.get("km"), str):
-                                idx = int(item["id"])
-                                if 0 <= idx < len(results):
-                                    km = _clean_translated_km(item["km"])
-                                    if km and _verify_translation_fidelity(texts[idx], km):
-                                        results[idx] = km
-                if batch:
-                    prev_tail_context = batch[-1]["en"][:240]
-                batch = []
-                batch_chars = 0
-
-            for idx, txt in enumerate(texts):
-                cleaned = (txt or "").strip()
-                if not cleaned:
-                    results[idx] = ""
-                    continue
-                if re.fullmatch(r"[\d\s.,%+\-/:()\[\]$€£#@]+", cleaned) or re.fullmatch(r"https?://\S+", cleaned):
-                    results[idx] = cleaned
-                    continue
+            for uid, cleaned in enumerate(unique_en):
                 item_sz = len(cleaned) + 32
-                if batch and (batch_chars + item_sz > 5400 or len(batch) >= 18):
-                    await _translate_chunk()
-                batch.append({"id": idx, "en": cleaned})
+                if cur_batch and (batch_chars + item_sz > 5400 or len(cur_batch) >= 18):
+                    chunks.append((cur_batch, prev_tail_context))
+                    prev_tail_context = cur_batch[-1]["en"][:220]
+                    cur_batch = []
+                    batch_chars = 0
+                cur_batch.append({"id": uid, "en": cleaned})
                 batch_chars += item_sz
-            await _translate_chunk()
+            if cur_batch:
+                chunks.append((cur_batch, prev_tail_context))
 
-            # Retry ALL missed English items in batches (not capped to 20!) so ZERO paragraphs stay untranslated
-            missed = [
-                i for i, orig in enumerate(texts)
-                if orig.strip()
-                and results[i] == orig
-                and not is_khmer_text(orig)
-                and re.search(r"[A-Za-z]{3,}", orig)
-            ]
-            for start in range(0, len(missed), 15):
-                sub_ids = missed[start : start + 15]
-                retry_batch = [{"id": i, "en": texts[i].strip()} for i in sub_ids]
-                raw_retry = await self.generate_text(
-                    f"Translate ALL items accurately into formal natural Khmer:\n{json.dumps(retry_batch, ensure_ascii=False)}",
-                    system_prompt=sys_prompt,
-                    expect_json=True,
-                    timeout_sec=75.0,
-                )
-                if raw_retry:
-                    parsed_r = _extract_json(raw_retry)
-                    if parsed_r and isinstance(parsed_r.get("translations"), list):
-                        for item in parsed_r["translations"]:
-                            if "id" in item and isinstance(item.get("km"), str):
-                                idx = int(item["id"])
-                                if 0 <= idx < len(results):
-                                    km = _clean_translated_km(item["km"])
-                                    if km and _verify_translation_fidelity(texts[idx], km):
-                                        results[idx] = km
+            sem = asyncio.Semaphore(4)
 
-            still_missed = [
-                i for i in missed
-                if results[i] == texts[i] and re.search(r"[A-Za-z]{3,}", texts[i])
-            ]
-            if still_missed:
-                async with httpx.AsyncClient(timeout=15.0) as client:
-                    for i in still_missed:
-                        km = await _free_google_translate_en_km(client, texts[i])
+            async def _translate_chunk(chunk_items: list[dict[str, Any]], ctx_tail: str):
+                if not self.has_live_ai():
+                    return
+                async with sem:
+                    if not self.has_live_ai():
+                        return
+                    ctx_str = f"Document: {context_hint}\n"
+                    if ctx_tail:
+                        ctx_str += f"Preceding context (coherence only, do NOT re-translate): {ctx_tail}\n"
+                    user_p = (
+                        f"{ctx_str}"
+                        f"Translate ALL items with 100% fidelity and natural formal Khmer:\n"
+                        f"{json.dumps(chunk_items, ensure_ascii=False)}"
+                    )
+                    raw = await self.generate_text(user_p, system_prompt=sys_prompt, expect_json=True, timeout_sec=95.0)
+                    if raw:
+                        parsed = _extract_json(raw)
+                        if parsed and isinstance(parsed.get("translations"), list):
+                            for item in parsed["translations"]:
+                                if "id" in item and isinstance(item.get("km"), str):
+                                    uid = int(item["id"])
+                                    if 0 <= uid < len(u_results):
+                                        km = self._post_polish_khmer_translation(item["km"], unique_en[uid], active_glossary)
+                                        if km and _verify_translation_fidelity(unique_en[uid], km):
+                                            u_results[uid] = km
+
+            await asyncio.gather(*[_translate_chunk(b, tail) for b, tail in chunks])
+
+            # Concurrent retry ONLY if live AI is still available (immediate short-circuit if quota hit!)
+            if self.has_live_ai():
+                missed = [
+                    u for u, orig in enumerate(unique_en)
+                    if u_results[u] == orig and not is_khmer_text(orig) and re.search(r"[A-Za-z]{3,}", orig)
+                ]
+                retry_batches = [missed[s : s + 15] for s in range(0, len(missed), 15)]
+                retry_sem = asyncio.Semaphore(3)
+
+                async def _retry_chunk(sub_ids: list[int]):
+                    if not self.has_live_ai():
+                        return
+                    async with retry_sem:
+                        if not self.has_live_ai():
+                            return
+                        retry_payload = [{"id": u, "en": unique_en[u]} for u in sub_ids]
+                        raw_retry = await self.generate_text(
+                            f"Translate ALL items accurately into formal natural Khmer:\n{json.dumps(retry_payload, ensure_ascii=False)}",
+                            system_prompt=sys_prompt,
+                            expect_json=True,
+                            timeout_sec=75.0,
+                        )
+                        if raw_retry:
+                            parsed_r = _extract_json(raw_retry)
+                            if parsed_r and isinstance(parsed_r.get("translations"), list):
+                                for item in parsed_r["translations"]:
+                                    if "id" in item and isinstance(item.get("km"), str):
+                                        uid = int(item["id"])
+                                        if 0 <= uid < len(u_results):
+                                            km = self._post_polish_khmer_translation(item["km"], unique_en[uid], active_glossary)
+                                            if km and _verify_translation_fidelity(unique_en[uid], km):
+                                                u_results[uid] = km
+
+                await asyncio.gather(*[_retry_chunk(sb) for sb in retry_batches])
+
+        # Concurrent Free Google Translate fallback for any remaining untranslated English strings
+        still_missed = [
+            u for u, orig in enumerate(unique_en)
+            if u_results[u] == orig and not is_khmer_text(orig) and re.search(r"[A-Za-z]{3,}", orig)
+        ]
+        if still_missed:
+            g_sem = asyncio.Semaphore(6)
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                async def _gt_one(uid: int):
+                    async with g_sem:
+                        km = await _free_google_translate_en_km(client, unique_en[uid])
                         if km:
-                            results[i] = normalize_khmer(km, False)
+                            u_results[uid] = self._post_polish_khmer_translation(km, unique_en[uid], active_glossary)
 
-            # PASS 3: Bilingual Senior Cambodian Editor Critique & Fluency Polish!
-            if high_accuracy_polish:
-                results = await self.refine_khmer_translation_batch(
-                    originals_en=texts,
-                    drafts_km=results,
-                    domain=domain,
-                    glossary=active_glossary,
-                    keep_technical_terms=keep_technical_terms,
-                )
+                await asyncio.gather(*[_gt_one(uid) for uid in still_missed])
 
-            return results
+        # PASS 3: Senior Cambodian Editor Critique & Fluency Polish (concurrent!)
+        if high_accuracy_polish and self.has_live_ai():
+            u_results = await self.refine_khmer_translation_batch(
+                originals_en=unique_en,
+                drafts_km=u_results,
+                domain=domain,
+                glossary=active_glossary,
+                keep_technical_terms=keep_technical_terms,
+            )
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            for i, t in enumerate(texts):
-                if t.strip():
-                    km = await _free_google_translate_en_km(client, t)
-                    if km:
-                        results[i] = normalize_khmer(km, False)
+        for idx, uid in orig_to_unique.items():
+            results[idx] = self._post_polish_khmer_translation(u_results[uid], texts[idx], active_glossary)
         return results
 
     async def refine_khmer_translation_batch(
@@ -720,12 +772,7 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
         keep_technical_terms: bool = False,
     ) -> list[str]:
         """
-        Pass 3 — Senior Cambodian Linguist & Domain Editor Bilingual Audit.
-        Compares each (English source, Draft Khmer) pair and polishes ANY:
-          - Semantic error, reversed meaning, or omitted clause
-          - Awkward literal phrasing / unnatural Khmer word order
-          - Wrong domain terminology (enforces document glossary)
-          - Khmer orthography or subscript typo
+        Pass 3 — Concurrent Senior Cambodian Linguist & Domain Editor Bilingual Audit.
         """
         if not originals_en or not self.has_live_ai():
             return drafts_km
@@ -754,51 +801,60 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
             'Return STRICT JSON ONLY: {"polished": [{"id": 0, "km": "..."}]}'
         )
 
-        batch: list[dict[str, Any]] = []
+        batches: list[list[dict[str, Any]]] = []
+        cur_batch: list[dict[str, Any]] = []
         batch_chars = 0
-
-        async def _flush_polish():
-            nonlocal batch, batch_chars
-            if not batch:
-                return
-            raw = await self.generate_text(
-                f"Audit and polish these English->Khmer translations:\n{json.dumps(batch, ensure_ascii=False)}",
-                system_prompt=sys_p,
-                expect_json=True,
-                timeout_sec=95.0,
-            )
-            if raw:
-                parsed = _extract_json(raw)
-                if parsed and isinstance(parsed.get("polished"), list):
-                    for item in parsed["polished"]:
-                        if "id" in item and isinstance(item.get("km"), str):
-                            idx = int(item["id"])
-                            if 0 <= idx < len(polished):
-                                km = _clean_translated_km(item["km"])
-                                # Zero-fabrication & non-truncation guard: never accept hallucinated bloat, dropped numbers, or truncated edits!
-                                orig_draft = polished[idx]
-                                if (
-                                    km
-                                    and len(km) >= max(2, int(len(orig_draft) * 0.55))
-                                    and len(km) <= max(140, int(len(orig_draft) * 1.55))
-                                    and _verify_translation_fidelity(originals_en[idx], km)
-                                ):
-                                    polished[idx] = km
-            batch = []
-            batch_chars = 0
 
         for idx, (en, km) in enumerate(zip(originals_en, drafts_km)):
             en_s = (en or "").strip()
             km_s = (km or "").strip()
-            # Only audit substantive prose segments (>= 22 chars of English) to stay fast & focused
             if len(en_s) < 22 or not km_s or not re.search(r"[A-Za-z]{3,}", en_s):
                 continue
             item_sz = len(en_s) + len(km_s) + 42
-            if batch and (batch_chars + item_sz > 5800 or len(batch) >= 12):
-                await _flush_polish()
-            batch.append({"id": idx, "en": en_s, "draft_km": km_s})
+            if cur_batch and (batch_chars + item_sz > 5800 or len(cur_batch) >= 12):
+                batches.append(cur_batch)
+                cur_batch = []
+                batch_chars = 0
+            cur_batch.append({"id": idx, "en": en_s, "draft_km": km_s})
             batch_chars += item_sz
-        await _flush_polish()
+        if cur_batch:
+            batches.append(cur_batch)
+
+        if not batches:
+            return polished
+
+        sem = asyncio.Semaphore(4)
+
+        async def _run_polish(b: list[dict[str, Any]]):
+            if not self.has_live_ai():
+                return
+            async with sem:
+                if not self.has_live_ai():
+                    return
+                raw = await self.generate_text(
+                    f"Audit and polish these English->Khmer translations:\n{json.dumps(b, ensure_ascii=False)}",
+                    system_prompt=sys_p,
+                    expect_json=True,
+                    timeout_sec=95.0,
+                )
+                if raw:
+                    parsed = _extract_json(raw)
+                    if parsed and isinstance(parsed.get("polished"), list):
+                        for item in parsed["polished"]:
+                            if "id" in item and isinstance(item.get("km"), str):
+                                idx = int(item["id"])
+                                if 0 <= idx < len(polished):
+                                    km = self._post_polish_khmer_translation(item["km"], originals_en[idx], glossary)
+                                    orig_draft = polished[idx]
+                                    if (
+                                        km
+                                        and len(km) >= max(2, int(len(orig_draft) * 0.55))
+                                        and len(km) <= max(140, int(len(orig_draft) * 1.55))
+                                        and _verify_translation_fidelity(originals_en[idx], km)
+                                    ):
+                                        polished[idx] = km
+
+        await asyncio.gather(*[_run_polish(b) for b in batches])
         return polished
 
     # =========================================================================
