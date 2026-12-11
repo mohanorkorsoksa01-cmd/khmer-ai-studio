@@ -53,6 +53,7 @@ from .services.visual_assets_engine import (
     CATEGORY_LABELS_KM,
     VISUAL_ASSET_CATALOG,
     build_visual_assets_zip,
+    build_visual_assets_zip_with_meta,
     get_visual_asset_gif,
     get_visual_asset_hd_png,
     get_visual_asset_svg,
@@ -73,8 +74,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.9 PRO MAX — 1,382 Zero-Duplicate Animated Editorial Vector Scenes, Smart PDF & Full Suite",
-    version="12.9.0",
+    title="Khmer AI Studio v13.0 PRO MAX — 36 Studio Animated Executive Scenes, 1,286 Curated Editorial Vectors & Full Suite",
+    version="13.0.0",
     lifespan=_lifespan,
 )
 
@@ -137,7 +138,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.9.0",
+        "version": "13.0.0",
         "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -649,9 +650,12 @@ async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#
             "category": it["category"],
             "featured": bool(it.get("featured")),
             "animated": bool(it.get("animated", True)),
+            "source": it.get("source", "undraw"),
+            "motion_type": it.get("motion_type", "workflow_schedule"),
             "label_km": it["label_km"],
             "label_en": it["label_en"],
             "tags": it.get("tags", []),
+            "preview_url": f"/api/assets/preview/{quote(it['id'])}{col_q}",
             "gif_url": f"/api/assets/gif/{quote(it['id'])}{col_q}",
             "download_url": f"/api/assets/download/{quote(it['id'])}{col_q}",
             "download_hd_url": f"/api/assets/download-hd/{quote(it['id'])}{col_q}",
@@ -667,6 +671,85 @@ async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#
         "category_labels": CATEGORY_LABELS_KM,
         "items": out_items,
     }
+
+
+@app.get("/api/assets/preview/{asset_id}", dependencies=[Depends(require_auth)])
+async def api_asset_preview(asset_id: str, color: str = "#0d7a86", fmt: str = "svg"):
+    if asset_id not in VISUAL_ASSET_CATALOG:
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Editorial នេះទេ។")
+    use_fmt = (fmt or "svg").strip().lower()
+    if use_fmt == "gif":
+        gif_bytes = await asyncio.to_thread(
+            get_visual_asset_gif,
+            asset_id,
+            (15, 35, 66),
+            (13, 122, 134),
+            (217, 119, 6),
+            (255, 255, 255),
+            (480, 360),
+            16,
+            color,
+        )
+        return Response(
+            content=gif_bytes,
+            media_type="image/gif",
+            headers={
+                "Content-Disposition": "inline",
+                "Cache-Control": "public, max-age=86400",
+            },
+        )
+    svg_bytes = await asyncio.to_thread(get_visual_asset_svg, asset_id, color, True)
+    return Response(
+        content=svg_bytes,
+        media_type="image/svg+xml",
+        headers={
+            "Content-Disposition": "inline",
+            "Cache-Control": "public, max-age=86400",
+        },
+    )
+
+
+class PrepareZipBody(BaseModel):
+    category: str = "featured"
+    fmt: str = "gif"
+    color: str = "#0d7a86"
+
+
+@app.post("/api/assets/prepare-zip", dependencies=[Depends(require_auth)])
+async def api_assets_prepare_zip(body: PrepareZipBody):
+    zip_path, file_count = await asyncio.to_thread(
+        build_visual_assets_zip_with_meta,
+        body.category,
+        None,
+        body.fmt,
+        body.color,
+        0,
+    )
+    if not zip_path.exists():
+        raise HTTPException(status_code=500, detail="មិនអាចបង្កើតឯកសារ ZIP បានទេ។")
+    size_mb = round(zip_path.stat().st_size / (1024 * 1024), 2)
+    return {
+        "ok": True,
+        "filename": zip_path.name,
+        "file_count": file_count,
+        "size_mb": size_mb,
+        "download_url": f"/api/assets/zip-file/{quote(zip_path.name)}",
+    }
+
+
+@app.get("/api/assets/zip-file/{filename}", dependencies=[Depends(require_auth)])
+async def api_assets_zip_file(filename: str):
+    safe_name = Path(filename).name
+    if not safe_name.endswith(".zip"):
+        raise HTTPException(status_code=400, detail="ប្រភេទឯកសារ ZIP មិនត្រឹមត្រូវទេ។")
+    target = OUTPUTS_DIR / safe_name
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="រកមិនឃើញឯកសារ ZIP នេះទេ។")
+    return FileResponse(
+        str(target),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )
 
 
 @app.get("/api/assets/gif/{asset_id}", dependencies=[Depends(require_auth)])

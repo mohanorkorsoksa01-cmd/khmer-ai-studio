@@ -1,9 +1,9 @@
 /**
- * Khmer AI Studio v12.9 PRO MAX — 10-in-1 Executive Controller
+ * Khmer AI Studio v13.0 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
-  animations: "ឃ្លាំងរូបភាព Executive Editorial Vector មានចលនា (1,382+ ម៉ូត • 1-Click Download ALL)",
+  animations: "ឃ្លាំងរូបភាព Studio Executive & Editorial មានចលនា (1,322+ ម៉ូត • 1-Click Download)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
@@ -23,7 +23,7 @@ const state = {
   selectedCvTemplate: "canva_navy_sidebar",
   cvFilter: "all",
   animAssets: [],
-  animCategory: "all",
+  animCategory: "featured",
   animSearch: "",
   animColor: "#0d7a86",
   animLimit: 60,
@@ -1885,7 +1885,7 @@ async function loadAnimationLibrary() {
     renderAnimationLibrary();
     return;
   }
-  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាព Executive Editorial Vector មានចលនា 1,382+ ម៉ូត...";
+  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាព Studio Executive & Editorial មានចលនា 1,322+ ម៉ូត...";
   try {
     const resp = await apiFetch(`/api/assets/catalog?category=all&color=${encodeURIComponent(state.animColor)}`);
     const data = await safeJson(resp);
@@ -1907,6 +1907,21 @@ async function loadAnimationLibrary() {
   }
 }
 
+function openAnimLightbox(it) {
+  const modal = $("anim-lightbox-modal");
+  if (!modal) return;
+  const colEnc = encodeURIComponent(state.animColor || "#0d7a86");
+  const tokAnd = _tokenSuffix(true);
+  const encId = encodeURIComponent(it.id);
+  $("anim-lightbox-title").textContent = it.label_km || it.label_en;
+  $("anim-lightbox-sub").textContent = `${it.label_en} • Motion: ${it.motion_type || "kinetic"}`;
+  $("anim-lightbox-img").src = `/api/assets/preview/${encId}?color=${colEnc}&fmt=gif${tokAnd}`;
+  $("anim-lb-dl-gif").href = `/api/assets/download/${encId}?color=${colEnc}${tokAnd}`;
+  $("anim-lb-dl-hd").href = `/api/assets/download-hd/${encId}?color=${colEnc}${tokAnd}`;
+  $("anim-lb-dl-svg").href = `/api/assets/download-svg/${encId}?color=${colEnc}${tokAnd}`;
+  modal.classList.remove("hidden");
+}
+
 function renderAnimationLibrary() {
   const grid = $("anim-gallery-grid");
   const label = $("anim-count-label");
@@ -1914,7 +1929,7 @@ function renderAnimationLibrary() {
   if (!grid) return;
 
   const q = (state.animSearch || "").trim().toLowerCase();
-  const cat = state.animCategory || "all";
+  const cat = state.animCategory || "featured";
   const filtered = (state.animAssets || []).filter((it) => {
     if (cat === "featured") {
       if (!it.featured) return false;
@@ -1935,7 +1950,7 @@ function renderAnimationLibrary() {
 
   const showItems = filtered.slice(0, state.animLimit);
   if (label) {
-    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាពមានចលនា (សរុប ${state.animAssets.length} ម៉ូតមិនជាន់គ្នា 100%)`;
+    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាពមានចលនា (សរុប ${state.animAssets.length} ម៉ូតវិជ្ជាជីវៈ • ចុចលើរូបដើម្បីមើលចលនាធំ)`;
   }
   if (moreBtn) {
     moreBtn.classList.toggle("hidden", showItems.length >= filtered.length);
@@ -1946,25 +1961,36 @@ function renderAnimationLibrary() {
   grid.innerHTML = showItems
     .map((it) => {
       const encId = encodeURIComponent(it.id);
-      const svgUrl = `/api/assets/download-svg/${encId}?color=${colEnc}${tokAnd}`;
+      const previewFmt = it.featured ? "gif" : "svg";
+      const previewUrl = `/api/assets/preview/${encId}?color=${colEnc}&fmt=${previewFmt}${tokAnd}`;
       const pngUrl = `/api/assets/download-hd/${encId}?color=${colEnc}${tokAnd}`;
       const gifUrl = `/api/assets/download/${encId}?color=${colEnc}${tokAnd}`;
-      const fallbackGif = `/api/assets/gif/${encId}?color=${colEnc}${tokAnd}`;
+      const svgUrl = `/api/assets/download-svg/${encId}?color=${colEnc}${tokAnd}`;
+      const badgeHtml = it.featured ? `<span class="anim-badge-studio">STUDIO GIF</span>` : "";
       return `
       <div class="anim-card">
-        <div class="anim-gif-wrap">
-          <img loading="lazy" src="${escapeHtml(svgUrl)}" data-fallback="${escapeHtml(fallbackGif)}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;}" alt="${escapeHtml(it.label_en)}" />
+        <div class="anim-gif-wrap" data-anim-id="${escapeHtml(it.id)}" title="ចុចដើម្បីមើលចលនាពេញទំហំ">
+          ${badgeHtml}
+          <img loading="lazy" src="${escapeHtml(previewUrl)}" alt="${escapeHtml(it.label_en)}" />
         </div>
         <div class="anim-card-title">${escapeHtml(it.label_km)}</div>
         <div class="anim-card-sub">${escapeHtml(it.label_en)}</div>
         <div class="anim-dl-actions">
+          <a class="anim-dl-btn" href="${escapeHtml(gifUrl)}" download>GIF</a>
           <a class="anim-dl-btn hd" href="${escapeHtml(pngUrl)}" download>HD PNG</a>
           <a class="anim-dl-btn svg-btn" href="${escapeHtml(svgUrl)}" download>SVG</a>
-          <a class="anim-dl-btn" href="${escapeHtml(gifUrl)}" download>GIF</a>
         </div>
       </div>`;
     })
     .join("");
+
+  grid.querySelectorAll(".anim-gif-wrap").forEach((wrap) => {
+    wrap.addEventListener("click", () => {
+      const aid = wrap.dataset.animId;
+      const found = (state.animAssets || []).find((x) => x.id === aid);
+      if (found) openAnimLightbox(found);
+    });
+  });
 }
 
 function bindAnimationLibrary() {
@@ -1972,7 +1998,7 @@ function bindAnimationLibrary() {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".anim-fpill").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      state.animCategory = btn.dataset.animcat || "all";
+      state.animCategory = btn.dataset.animcat || "featured";
       state.animLimit = 60;
       if (state.animAssets.length === 0) {
         loadAnimationLibrary();
@@ -2008,27 +2034,48 @@ function bindAnimationLibrary() {
     });
   }
 
-  async function _triggerZipDownload(btn, catName) {
+  const closeLb = $("btn-close-anim-lightbox");
+  const lbModal = $("anim-lightbox-modal");
+  if (closeLb && lbModal) {
+    closeLb.addEventListener("click", () => lbModal.classList.add("hidden"));
+    lbModal.addEventListener("click", (e) => {
+      if (e.target === lbModal) lbModal.classList.add("hidden");
+    });
+  }
+
+  async function _triggerZipDownload(btn, catName, forcedFmt = "") {
     const origTxt = btn.textContent;
-    const fmt = ($("anim-zip-fmt") && $("anim-zip-fmt").value) || "gif";
+    const fmt = forcedFmt || ($("anim-zip-fmt") && $("anim-zip-fmt").value) || "gif";
     const colHex = state.animColor || "#0d7a86";
+    const readyBox = $("anim-zip-ready-box");
+    const readyMeta = $("anim-zip-ready-meta");
+    const readyLink = $("anim-zip-ready-link");
     btn.disabled = true;
     btn.textContent = catName === "all" && fmt === "gif"
-      ? "កំពុងរៀបចំកញ្ចប់ទាំង 1,382 ម៉ូតមានចលនា (.ZIP) — សូមរង់ចាំ ២០–៤៥ វិនាទី..."
-      : "កំពុងរៀបចំកញ្ចប់ទាំងអស់ (.ZIP) — សូមរង់ចាំបន្តិច...";
+      ? "កំពុងរៀបចំកញ្ចប់ទាំង 1,322 ម៉ូតមានចលនា (.ZIP) — សូមរង់ចាំបន្តិច..."
+      : "កំពុងវេចខ្ចប់ & ផ្ទៀងផ្ទាត់ឯកសារ .ZIP — សូមរង់ចាំ...";
     try {
-      const url = `/api/assets/download-zip?category=${encodeURIComponent(catName)}&fmt=${encodeURIComponent(fmt)}&color=${encodeURIComponent(colHex)}${_tokenSuffix(true)}`;
-      const resp = await apiFetch(url);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
-      const blobUrl = URL.createObjectURL(blob);
+      const resp = await apiFetch("/api/assets/prepare-zip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: catName, fmt, color: colHex }),
+      });
+      const data = await safeJson(resp);
+      if (!resp.ok || !data.download_url) throw new Error(data.detail || `HTTP ${resp.status}`);
+      const tokSuffix = _tokenSuffix(data.download_url.includes("?"));
+      const fullUrl = `${data.download_url}${tokSuffix}`;
+      if (readyBox && readyMeta && readyLink) {
+        readyMeta.textContent = `✅ រួចរាល់ 100%៖ ${data.file_count} រូបភាព (${data.size_mb} MB) • ឯកសារ ${data.filename}`;
+        readyLink.href = fullUrl;
+        readyLink.setAttribute("download", data.filename);
+        readyBox.classList.remove("hidden");
+      }
       const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `Khmer_AI_Editorial_${catName}_${fmt}_v12_9.zip`;
+      a.href = fullUrl;
+      a.download = data.filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
     } catch (err) {
       alert("មានបញ្ហាទាញយក ZIP៖ " + (err.message || err));
     } finally {
@@ -2037,8 +2084,10 @@ function bindAnimationLibrary() {
     }
   }
 
+  const btnFeatured = $("btn-dl-featured-anims");
+  if (btnFeatured) btnFeatured.addEventListener("click", () => _triggerZipDownload(btnFeatured, "featured", "gif"));
   const btnAll = $("btn-dl-all-anims");
   if (btnAll) btnAll.addEventListener("click", () => _triggerZipDownload(btnAll, "all"));
   const btnCat = $("btn-dl-cat-anims");
-  if (btnCat) btnCat.addEventListener("click", () => _triggerZipDownload(btnCat, state.animCategory || "all"));
+  if (btnCat) btnCat.addEventListener("click", () => _triggerZipDownload(btnCat, state.animCategory || "featured"));
 }

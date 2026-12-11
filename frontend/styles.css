@@ -1079,3 +1079,46 @@ details.compact-optional[open] summary { margin-bottom: 12px; }
 @media (max-width: 900px) {
   .tpl-hover-popover { display: none !important; }
 }
+.anim-gif-wrap {
+  cursor: pointer;
+  position: relative;
+}
+.anim-badge-studio {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #0f2342;
+  color: #fde68a;
+  pointer-events: none;
+}
+.anim-lightbox-stage {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+}
+.anim-lightbox-stage img {
+  max-width: 100%;
+  max-height: 380px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.anim-zip-ready:not(.hidden) {
+  margin: 4px 0;
+  background: #ecfdf5;
+  border: 1.5px solid #10b981;
+  color: #065f46;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

@@ -58,19 +58,24 @@ def validate_session_token(token: Optional[str]) -> bool:
 
 
 def extract_token_from_request(request: Request) -> Optional[str]:
-    cookie_tok = request.cookies.get(SESSION_COOKIE_NAME)
-    if cookie_tok:
-        return cookie_tok
-    hdr_tok = request.headers.get("X-Auth-Token")
-    if hdr_tok:
-        return hdr_tok
+    """Return the first cryptographically valid token across cookie, headers, or query param."""
+    candidates: list[Optional[str]] = [
+        request.cookies.get(SESSION_COOKIE_NAME),
+        request.headers.get("X-Auth-Token"),
+    ]
     auth_hdr = request.headers.get("Authorization", "")
     if auth_hdr.lower().startswith("bearer "):
-        return auth_hdr[7:].strip()
-    q_tok = request.query_params.get("token")
-    if q_tok:
-        return q_tok
-    return None
+        candidates.append(auth_hdr[7:].strip())
+    candidates.append(request.query_params.get("token"))
+
+    first_non_empty: Optional[str] = None
+    for tok in candidates:
+        if tok:
+            if first_non_empty is None:
+                first_non_empty = tok
+            if validate_session_token(tok):
+                return tok
+    return first_non_empty
 
 
 def require_auth(request: Request) -> None:
