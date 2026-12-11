@@ -1,8 +1,9 @@
 /**
- * Khmer AI Studio v12.4 PRO MAX — 9-in-1 Executive Controller
+ * Khmer AI Studio v12.6 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
+  animations: "ឃ្លាំងរូបភាព & តុក្កតា Animation (520 ម៉ូត • 1-Click Download)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
@@ -21,6 +22,10 @@ const state = {
   cvTemplates: [],
   selectedCvTemplate: "canva_navy_sidebar",
   cvFilter: "all",
+  animAssets: [],
+  animCategory: "all",
+  animSearch: "",
+  animLimit: 60,
   pendingPreviewKind: "",
   pendingPreviewId: "",
   previewSlides: [],
@@ -71,6 +76,7 @@ async function init() {
   bindHistory();
   bindSlideControls();
   bindTemplatePreviewModal();
+  bindAnimationLibrary();
 
   try {
     const r = await fetch("/api/auth/status", { headers: authHeaders(), credentials: "same-origin" });
@@ -166,8 +172,19 @@ function bindNavigation() {
         const panel = $(`panel-${tab}`);
         if (panel) panel.classList.add("active");
       }
+      if (tab === "animations") {
+        loadAnimationLibrary();
+      }
     });
   });
+
+  const btnOpenAnim = $("btn-open-anim-library");
+  if (btnOpenAnim) {
+    btnOpenAnim.addEventListener("click", () => {
+      const navAnim = document.querySelector('.nav-item[data-tab="animations"]');
+      if (navAnim) navAnim.click();
+    });
+  }
 
   function setEmailMode(mode) {
     document.querySelectorAll(".subtab-btn").forEach((b) => {
@@ -187,9 +204,9 @@ function bindNavigation() {
     $("em-incoming").focus();
   });
 
-  document.querySelectorAll(".fpill:not(.cv-fpill)").forEach((btn) => {
+  document.querySelectorAll(".fpill:not(.cv-fpill):not(.anim-fpill)").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".fpill:not(.cv-fpill)").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".fpill:not(.cv-fpill):not(.anim-fpill)").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.themeFilter = btn.dataset.filter;
       renderThemeGrid();
@@ -1824,3 +1841,134 @@ function renderCurrentSlide() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
+function _tokenSuffix(hasQuery = false) {
+  if (!state.authToken) return "";
+  return `${hasQuery ? "&" : "?"}token=${encodeURIComponent(state.authToken)}`;
+}
+
+async function loadAnimationLibrary() {
+  const label = $("anim-count-label");
+  if (state.animAssets.length > 0) {
+    renderAnimationLibrary();
+    return;
+  }
+  if (label) label.textContent = "កំពុងទាញយកបញ្ជី Animation 520+ ម៉ូត...";
+  try {
+    const resp = await apiFetch("/api/assets/catalog?category=all");
+    const data = await safeJson(resp);
+    if (!resp.ok) throw new Error(data.detail || "Failed");
+    state.animAssets = data.items || [];
+    renderAnimationLibrary();
+  } catch (err) {
+    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំង Animation បានទេ៖ " + (err.message || err);
+  }
+}
+
+function renderAnimationLibrary() {
+  const grid = $("anim-gallery-grid");
+  const label = $("anim-count-label");
+  const moreBtn = $("btn-anim-load-more");
+  if (!grid) return;
+
+  const q = (state.animSearch || "").trim().toLowerCase();
+  const cat = state.animCategory || "all";
+  const filtered = (state.animAssets || []).filter((it) => {
+    if (cat !== "all" && it.category !== cat) return false;
+    if (q) {
+      return (
+        it.id.toLowerCase().includes(q) ||
+        it.label_km.toLowerCase().includes(q) ||
+        it.label_en.toLowerCase().includes(q) ||
+        it.category.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const showItems = filtered.slice(0, state.animLimit);
+  if (label) {
+    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាព Animation (សរុប ${state.animAssets.length})`;
+  }
+  if (moreBtn) {
+    moreBtn.classList.toggle("hidden", showItems.length >= filtered.length);
+  }
+
+  const tokSuffix = _tokenSuffix(false);
+  grid.innerHTML = showItems
+    .map(
+      (it) => `
+      <div class="anim-card">
+        <div class="anim-gif-wrap">
+          <img loading="lazy" src="${escapeHtml(it.gif_url + tokSuffix)}" alt="${escapeHtml(it.label_en)}" />
+        </div>
+        <div class="anim-card-title">${escapeHtml(it.label_km)}</div>
+        <div class="anim-card-sub">${escapeHtml(it.label_en)}</div>
+        <a class="anim-dl-btn" href="${escapeHtml(it.download_url + tokSuffix)}" download>1-Click ទាញយក GIF</a>
+      </div>`
+    )
+    .join("");
+}
+
+function bindAnimationLibrary() {
+  document.querySelectorAll(".anim-fpill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".anim-fpill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.animCategory = btn.dataset.animcat || "all";
+      state.animLimit = 60;
+      if (state.animAssets.length === 0) {
+        loadAnimationLibrary();
+      } else {
+        renderAnimationLibrary();
+      }
+    });
+  });
+
+  const searchEl = $("anim-search");
+  if (searchEl) {
+    searchEl.addEventListener("input", () => {
+      state.animSearch = searchEl.value || "";
+      state.animLimit = 60;
+      renderAnimationLibrary();
+    });
+  }
+
+  const moreBtn = $("btn-anim-load-more");
+  if (moreBtn) {
+    moreBtn.addEventListener("click", () => {
+      state.animLimit += 120;
+      renderAnimationLibrary();
+    });
+  }
+
+  async function _triggerZipDownload(btn, catName) {
+    const origTxt = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = catName === "all" ? "កំពុងរៀបចំ ZIP 520 រូបភាព..." : "កំពុងរៀបចំ ZIP 52 រូបភាព...";
+    try {
+      const url = `/api/assets/download-zip?category=${encodeURIComponent(catName)}${_tokenSuffix(true)}`;
+      const resp = await apiFetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `Khmer_AI_Animations_${catName}_v12_6.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
+    } catch (err) {
+      alert("មានបញ្ហាទាញយក ZIP៖ " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origTxt;
+    }
+  }
+
+  const btnAll = $("btn-dl-all-anims");
+  if (btnAll) btnAll.addEventListener("click", () => _triggerZipDownload(btnAll, "all"));
+  const btnCat = $("btn-dl-cat-anims");
+  if (btnCat) btnCat.addEventListener("click", () => _triggerZipDownload(btnCat, state.animCategory || "all"));
+}

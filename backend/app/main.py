@@ -12,6 +12,7 @@ Password-protected (Mohanorkor@108), Unlimited Pages, 5 Complete Modules:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from contextlib import asynccontextmanager
@@ -48,7 +49,13 @@ from .services.pdf_to_khmer_pptx import convert_english_pdf_to_khmer_pptx
 from .services.slide_generator import generate_khmer_slides
 from .services.telegram_bot import telegram_bot_manager
 from .services.template_engine import list_custom_templates, list_themes
-from .services.visual_assets_engine import get_visual_catalog_count
+from .services.visual_assets_engine import (
+    VISUAL_ASSET_CATALOG,
+    build_visual_assets_zip,
+    get_visual_asset_gif,
+    get_visual_catalog_count,
+    list_visual_assets,
+)
 from .services.animation_engine import get_animation_presets_count
 from .services.work_teaching_docs import generate_work_or_teaching_doc
 
@@ -63,8 +70,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.5 PRO MAX — Full-Textbook Slide Architect, Pure Khmer/EN CV & 9-in-1 Suite",
-    version="12.5.0",
+    title="Khmer AI Studio v12.6 PRO MAX — 520+ Diverse Animations, 1-Click ZIP Download & Full-Textbook Suite",
+    version="12.6.0",
     lifespan=_lifespan,
 )
 
@@ -127,8 +134,8 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.5.0",
-        "modules_count": 9,
+        "version": "12.6.0",
+        "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
         "themes_count": len(list_themes()),
@@ -620,4 +627,101 @@ async def download_file(filename: str):
         headers={
             "Content-Disposition": f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{encoded_name}'
         },
+    )
+
+
+@app.get("/api/assets/catalog", dependencies=[Depends(require_auth)])
+async def api_assets_catalog(category: str = "all", q: str = ""):
+    cat = (category or "all").strip().lower()
+    items = list_visual_assets(None if cat in ("", "all") else cat)
+    query = (q or "").strip().lower()
+    if query:
+        items = [
+            it
+            for it in items
+            if query in it["id"].lower()
+            or query in it["label_km"].lower()
+            or query in it["label_en"].lower()
+            or query in it["category"].lower()
+            or query in it["prop"].lower()
+        ]
+    cat_counts: dict[str, int] = {}
+    for meta in VISUAL_ASSET_CATALOG.values():
+        cat_counts[meta["category"]] = cat_counts.get(meta["category"], 0) + 1
+    out_items = [
+        {
+            "id": it["id"],
+            "category": it["category"],
+            "archetype": it["archetype"],
+            "label_km": it["label_km"],
+            "label_en": it["label_en"],
+            "prop": it["prop"],
+            "gif_url": f"/api/assets/gif/{quote(it['id'])}",
+            "download_url": f"/api/assets/download/{quote(it['id'])}",
+        }
+        for it in items
+    ]
+    return {
+        "total": len(out_items),
+        "all_total": len(VISUAL_ASSET_CATALOG),
+        "categories": cat_counts,
+        "items": out_items,
+    }
+
+
+@app.get("/api/assets/gif/{asset_id}", dependencies=[Depends(require_auth)])
+async def api_asset_gif(asset_id: str):
+    if asset_id not in VISUAL_ASSET_CATALOG:
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Animation នេះទេ។")
+    gif_bytes = await asyncio.to_thread(
+        get_visual_asset_gif,
+        asset_id,
+        (15, 35, 66),
+        (13, 148, 136),
+        (217, 119, 6),
+        (248, 250, 252),
+    )
+    return Response(
+        content=gif_bytes,
+        media_type="image/gif",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/api/assets/download/{asset_id}", dependencies=[Depends(require_auth)])
+async def api_asset_download(asset_id: str):
+    meta = VISUAL_ASSET_CATALOG.get(asset_id)
+    if not meta:
+        raise HTTPException(status_code=404, detail="រកមិនឃើញរូបភាព Animation នេះទេ។")
+    gif_bytes = await asyncio.to_thread(
+        get_visual_asset_gif,
+        asset_id,
+        (15, 35, 66),
+        (13, 148, 136),
+        (217, 119, 6),
+        (248, 250, 252),
+    )
+    safe_en = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in meta["label_en"]).strip("_")
+    dl_name = f"{asset_id}_{safe_en[:32]}.gif"
+    encoded_name = quote(dl_name)
+    return Response(
+        content=gif_bytes,
+        media_type="image/gif",
+        headers={
+            "Content-Disposition": f'attachment; filename="{dl_name}"; filename*=UTF-8\'\'{encoded_name}'
+        },
+    )
+
+
+@app.get("/api/assets/download-zip", dependencies=[Depends(require_auth)])
+async def api_assets_download_zip(category: str = "all"):
+    cat = (category or "all").strip().lower()
+    zip_path = await asyncio.to_thread(build_visual_assets_zip, cat)
+    if not zip_path.exists():
+        raise HTTPException(status_code=500, detail="មិនអាចបង្កើតឯកសារ ZIP បានទេ។")
+    dl_name = zip_path.name
+    return FileResponse(
+        str(zip_path),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
     )

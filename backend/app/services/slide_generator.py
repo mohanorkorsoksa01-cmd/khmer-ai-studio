@@ -354,7 +354,12 @@ async def render_blueprint_to_pptx(
 
     # Pre-generate varied animated characters, animals, legal/business objects & 4 topic visual GIFs!
     cover_bg_rgb = theme.primary if not theme.is_dark else theme.bg
-    auto_visual_ids = pick_auto_visuals_for_deck(active_domain, bp.mode, total_slides)
+    auto_visual_ids = pick_auto_visuals_for_deck(
+        active_domain,
+        bp.mode,
+        total_slides,
+        seed_text=bp.presentation_title,
+    )
     mascot_cover_gif = (
         get_visual_asset_gif(auto_visual_ids[0], theme.primary, theme.secondary, theme.accent, bg_rgb=cover_bg_rgb)
         if include_mascot and auto_visual_ids
@@ -363,7 +368,7 @@ async def render_blueprint_to_pptx(
     mascot_light_gifs: list[bytes] = (
         [
             get_visual_asset_gif(aid, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.bg)
-            for aid in auto_visual_ids[:6]
+            for aid in auto_visual_ids[:12]
         ]
         if include_mascot and auto_visual_ids
         else ([get_domain_mascot_gif(active_domain, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.bg)] if include_mascot else [])
@@ -371,7 +376,7 @@ async def render_blueprint_to_pptx(
     topic_visual_gifs: list[bytes] = (
         [
             get_visual_asset_gif(aid, theme.primary, theme.secondary, theme.accent, bg_rgb=theme.surface)
-            for aid in auto_visual_ids[2:10]
+            for aid in auto_visual_ids[1:16]
         ]
         + [
             get_domain_topic_visual_gif(active_domain, theme.primary, theme.secondary, theme.accent, surface_rgb=theme.surface, variant=v)

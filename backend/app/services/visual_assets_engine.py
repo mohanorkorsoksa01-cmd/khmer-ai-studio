@@ -32,11 +32,13 @@ from __future__ import annotations
 
 import hashlib
 import math
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from ..config import BASE_DIR
+from ..config import BASE_DIR, OUTPUTS_DIR
 
 ASSETS_CACHE_DIR = BASE_DIR / "generated_assets"
 ASSETS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -940,10 +942,10 @@ def list_visual_assets(category: str | None = None) -> list[dict]:
     return items
 
 
-def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int) -> list[str]:
+def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int, seed_text: str = "") -> list[str]:
     """
     Intelligently pick a diverse sequence of unique animated characters, animals,
-    legal/business objects, tools, and Khmer motifs matching the document domain & mode.
+    legal/business objects, tools, and Khmer motifs matching the document domain, mode & topic.
     """
     dom = (domain or "general").strip().lower()
     if dom == "auto":
@@ -956,10 +958,10 @@ def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int) -> list[st
             score += 2
         if dom == "law" and meta["category"] in ("lawyers", "legal_objects"):
             score += 3
-        if score > 0 or meta["category"] in ("khmer_animated", "business_objects", "tools", "animals"):
+        if score > 0 or meta["category"] in ("khmer_animated", "business_objects", "tools", "animals", "adults"):
             by_cat.setdefault(meta["category"], []).append(aid)
 
-    # Round-robin across categories prioritized by domain/mode
+    # Round-robin across categories prioritized by domain/mode so every slide features a fresh silhouette
     if dom == "law":
         order = ["lawyers", "legal_objects", "khmer_animated", "animals", "workers", "tools", "adults"]
     elif dom in ("audit_eval", "accounting", "finance", "economics", "marketing", "data_analysis", "data_evaluation"):
@@ -969,19 +971,117 @@ def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int) -> list[st
     else:
         order = ["adults", "workers", "business_objects", "animals", "tools", "khmer_animated", "students", "legal_objects"]
 
+    seed_offset = int(hashlib.md5(f"{dom}|{mode}|{seed_text}".encode("utf-8")).hexdigest()[:8], 16)
     picks: list[str] = []
-    need = max(12, deck_len + 4)
+    need = max(16, deck_len + 6)
     step = 0
-    while len(picks) < need and step < 120:
-        cat = order[step % len(order)]
+    while len(picks) < need and step < 180:
+        cat = order[(step + seed_offset) % len(order)]
         pool = by_cat.get(cat) or [k for k, v in VISUAL_ASSET_CATALOG.items() if v["category"] == cat]
         if pool:
-            idx = (step * 7 + (len(picks) * 3)) % len(pool)
+            idx = (seed_offset + step * 7 + len(picks) * 5) % len(pool)
             cand = pool[idx]
             if cand not in picks or len(picks) > len(VISUAL_ASSET_CATALOG) // 2:
                 picks.append(cand)
         step += 1
     return picks
+
+
+def _draw_character_prop(
+    d: ImageDraw.ImageDraw,
+    prop: str,
+    hair_style: str,
+    px: float,
+    py: float,
+    phase: float,
+    f: int,
+    primary_rgb: tuple[int, int, int],
+    secondary_rgb: tuple[int, int, int],
+    accent_rgb: tuple[int, int, int],
+    gold: tuple[int, int, int],
+    white: tuple[int, int, int],
+) -> None:
+    """Draw a genuinely unique animated prop next to a character matching its exact role/action."""
+    p = (prop or "").lower()
+    hs = (hair_style or "").lower()
+
+    if any(k in p for k in ("reading", "book", "library", "author", "note_taking", "law_student", "literature")):
+        # Animated open book with fluttering page
+        flap = math.sin(phase) * 8
+        d.polygon([(px - 44, py - 24), (px, py - 14), (px, py + 32), (px - 44, py + 22)], fill=_rgba(white, 255), outline=_rgba(primary_rgb, 255), width=4)
+        d.polygon([(px, py - 14), (px + 44, py - 24 - flap), (px + 44, py + 22 - flap), (px, py + 32)], fill=_rgba((241, 245, 249), 255), outline=_rgba(primary_rgb, 255), width=4)
+        d.line([(px - 32, py - 6), (px - 10, py - 2)], fill=_rgba(secondary_rgb, 255), width=4)
+        d.line([(px + 10, py - 2), (px + 32, py - 6 - flap * 0.5)], fill=_rgba(accent_rgb, 255), width=4)
+    elif any(k in p for k in ("laptop", "it_spec", "data_student", "tablet")):
+        # Glowing digital screen with pulsing signal bar
+        d.rounded_rectangle((px - 42, py - 34, px + 42, py + 20), radius=10, fill=_rgba((15, 23, 42), 255), outline=_rgba(secondary_rgb, 255), width=4)
+        for bi in range(3):
+            bw = 20 + int(18 * (0.5 + 0.5 * math.sin(phase + bi)))
+            d.line([(px - 28, py - 18 + bi * 12), (px - 28 + bw, py - 18 + bi * 12)], fill=_rgba(gold if bi == 0 else (56, 189, 248), 255), width=5)
+        d.polygon([(px - 50, py + 22), (px + 50, py + 22), (px + 40, py + 36), (px - 40, py + 36)], fill=_rgba((100, 116, 139), 255))
+    elif any(k in p for k in ("scales", "legal_", "advocate", "judge", "prosecutor", "constitutional", "notary")):
+        # Balancing golden scales of justice
+        tilt = math.sin(phase) * 11
+        d.line([(px, py - 38), (px, py + 34)], fill=_rgba(gold, 255), width=7)
+        d.rectangle((px - 24, py + 28, px + 24, py + 38), fill=_rgba(gold, 255))
+        d.line([(px - 40, py - 26 + tilt), (px + 40, py - 26 - tilt)], fill=_rgba(gold, 255), width=6)
+        for sx, off in ((px - 36, tilt), (px + 36, -tilt)):
+            d.line([(sx, py - 26 + off), (sx - 14, py + 2 + off)], fill=_rgba(white, 230), width=3)
+            d.line([(sx, py - 26 + off), (sx + 14, py + 2 + off)], fill=_rgba(white, 230), width=3)
+            d.pieslice((sx - 16, py - 6 + off, sx + 16, py + 18 + off), 0, 180, fill=_rgba(accent_rgb, 255))
+    elif "rocket" in p:
+        dy = math.sin(phase) * 12
+        d.polygon([(px, py - 46 + dy), (px + 22, py - 6 + dy), (px - 22, py - 6 + dy)], fill=_rgba((239, 68, 68), 255))
+        d.rounded_rectangle((px - 18, py - 12 + dy, px + 18, py + 28 + dy), radius=8, fill=_rgba(white, 255), outline=_rgba(primary_rgb, 255), width=4)
+        d.polygon([(px - 10, py + 28 + dy), (px + 10, py + 28 + dy), (px, py + 52 + dy)], fill=_rgba(gold, 255))
+    elif "painting" in p:
+        d.ellipse((px - 40, py - 32, px + 40, py + 30), fill=_rgba((254, 243, 199), 255), outline=_rgba((146, 64, 14), 255), width=4)
+        for dx, dy, col in ((-18, -14, (239, 68, 68)), (6, -16, (59, 130, 246)), (18, 4, (16, 185, 129)), (-12, 10, gold)):
+            d.ellipse((px + dx - 8, py + dy - 8, px + dx + 8, py + dy + 8), fill=_rgba(col, 255))
+    elif any(k in p for k in ("globe", "diplomat", "intl_law")):
+        d.ellipse((px - 36, py - 36, px + 36, py + 36), fill=_rgba((14, 165, 233), 255), outline=_rgba(white, 255), width=4)
+        shift = math.sin(phase) * 12
+        d.ellipse((px - 22 + shift, py - 24, px + 8 + shift, py + 4), fill=_rgba((34, 197, 94), 240))
+        d.ellipse((px - 6 + shift, py + 4, px + 22 + shift, py + 26), fill=_rgba((34, 197, 94), 240))
+    elif any(k in p for k in ("magnifier", "researcher", "auditor", "legal_auditor", "evaluator")):
+        gx = px + math.cos(phase) * 9
+        gy = py - 8 + math.sin(phase) * 9
+        d.ellipse((gx - 26, gy - 26, gx + 26, gy + 26), fill=_rgba((224, 242, 254), 210), outline=_rgba(gold, 255), width=6)
+        d.line([(gx + 18, gy + 18), (gx + 40, gy + 40)], fill=_rgba((120, 53, 15), 255), width=8)
+    elif any(k in p for k in ("trophy", "exam_star")):
+        bob = math.sin(phase) * 6
+        d.pieslice((px - 28, py - 38 + bob, px + 28, py + 12 + bob), 0, 180, fill=_rgba(gold, 255), outline=_rgba(white, 255), width=3)
+        d.rectangle((px - 7, py + 8 + bob, px + 7, py + 28 + bob), fill=_rgba(gold, 255))
+        d.rounded_rectangle((px - 22, py + 26 + bob, px + 22, py + 38 + bob), radius=4, fill=_rgba(secondary_rgb, 255))
+    elif "music" in p:
+        dy = math.sin(phase) * 9
+        d.ellipse((px - 26, py + 6 + dy, px - 4, py + 26 + dy), fill=_rgba(accent_rgb, 255))
+        d.ellipse((px + 6, py - 4 - dy, px + 28, py + 16 - dy), fill=_rgba(gold, 255))
+        d.line([(px - 6, py + 14 + dy), (px - 6, py - 30 + dy), (px + 26, py - 38 - dy), (px + 26, py + 6 - dy)], fill=_rgba(white, 255), width=6)
+    elif "planting" in p:
+        sw = math.sin(phase) * 6
+        d.line([(px, py + 34), (px + sw * 0.4, py - 10)], fill=_rgba((22, 163, 74), 255), width=7)
+        d.ellipse((px - 32, py - 24 + sw, px + 2, py + 4), fill=_rgba((34, 197, 94), 255))
+        d.ellipse((px, py - 34 - sw, px + 34, py - 6), fill=_rgba((74, 222, 128), 255))
+    elif "doctor" in p:
+        d.rounded_rectangle((px - 34, py - 34, px + 34, py + 34), radius=14, fill=_rgba(white, 255), outline=_rgba((220, 38, 38), 255), width=5)
+        d.rectangle((px - 8, py - 20, px + 8, py + 20), fill=_rgba((220, 38, 38), 255))
+        d.rectangle((px - 20, py - 8, px + 20, py + 8), fill=_rgba((220, 38, 38), 255))
+    elif any(k in p for k in ("marketer", "speaker", "debate")):
+        d.polygon([(px - 34, py - 10), (px + 18, py - 34), (px + 18, py + 24), (px - 34, py + 8)], fill=_rgba(accent_rgb, 255), outline=_rgba(white, 255), width=4)
+        w = 10 + abs(math.sin(phase)) * 12
+        d.arc((px + 20, py - 20 - w * 0.3, px + 36 + w, py + 12 + w * 0.3), -60, 60, fill=_rgba(gold, 255), width=5)
+    elif any(k in p for k in ("account", "banker", "economist", "analyst", "econ_", "acct_", "counting")):
+        for bi, bh in enumerate((26, 44, 62)):
+            ah = bh + math.sin(phase + bi) * 8
+            bx = px - 36 + bi * 26
+            d.rounded_rectangle((bx, py + 32 - ah, bx + 18, py + 32), radius=4, fill=_rgba(gold if bi == 2 else (accent_rgb if bi == 1 else (56, 189, 248)), 255))
+    elif "grad" in p or "student_" in hs:
+        d.polygon([(px, py - 32), (px + 40, py - 14), (px, py + 4), (px - 40, py - 14)], fill=_rgba(gold, 255), outline=_rgba(white, 255), width=3)
+        d.rounded_rectangle((px - 24, py + 2, px + 24, py + 22), radius=6, fill=_rgba(secondary_rgb, 255))
+    else:
+        d.ellipse((px - 34, py - 34, px + 34, py + 34), fill=_rgba(gold, 255), outline=_rgba(white, 255), width=4)
+        _draw_star(d, px, py, 20, 9, 5, f * 14, _rgba(white, 255))
 
 
 def get_visual_asset_gif(
@@ -992,226 +1092,476 @@ def get_visual_asset_gif(
     bg_rgb: tuple[int, int, int] = (248, 250, 252),
 ) -> bytes:
     """
-    Lazily render & cache a looping 14-frame animated GIF for any of the 520+ visual assets.
+    Lazily render & cache a looping 10-frame animated GIF for any of the 520 diverse visual assets
+    (kids, 13 animal species, adults, students, workers, lawyers, legal objects, tools, business, Khmer motifs).
     """
     meta = VISUAL_ASSET_CATALOG.get(asset_id)
     if not meta:
         return get_domain_mascot_gif("general", primary_rgb, secondary_rgb, accent_rgb, bg_rgb)
 
-    path = _cache_key("vis500_gif_v1", asset_id, primary_rgb, secondary_rgb, accent_rgb, bg_rgb)
+    path = _cache_key("vis500_gif_v2", asset_id, primary_rgb, secondary_rgb, accent_rgb, bg_rgb)
     if path.exists():
         return path.read_bytes()
 
+    category = meta.get("category", "")
     archetype = meta["archetype"]
     prop = meta["prop"]
     hair_style = meta.get("hair_style", "neat")
     badge = meta.get("badge", "")
 
-    size = 220
+    digest = hashlib.md5(asset_id.encode("utf-8")).digest()
+    h0, h1, h2, h3 = digest[0], digest[1], digest[2], digest[3]
+
+    size = 200
     scale = 2
     W = size * scale
     H = W
     frames: list[Image.Image] = []
-    num_frames = 14
+    num_frames = 10
 
     white = (255, 255, 255)
     gold = (234, 179, 8)
-    skin = (255, 224, 189)
-    skin_shade = (240, 198, 158)
-    hair_col = (24, 32, 50)
-    soft_circle = _blend(bg_rgb, primary_rgb, 0.11)
-    ring_col = _blend(bg_rgb, secondary_rgb, 0.45)
+    skin_palette = (
+        (255, 224, 189), (245, 205, 165), (232, 184, 142),
+        (215, 162, 118), (252, 216, 184), (238, 195, 155),
+    )
+    hair_palette = (
+        (24, 32, 50), (62, 39, 35), (93, 52, 30),
+        (115, 48, 32), (45, 45, 58), (110, 120, 135),
+    )
+    skin = skin_palette[h0 % len(skin_palette)]
+    skin_shade = _blend(skin, (140, 85, 50), 0.25)
+    hair_col = hair_palette[h1 % (len(hair_palette) - (0 if category in ("lawyers", "adults") else 1))]
+
+    # Ensure high contrast ring + backdrop circle even on dark backgrounds
+    is_dark_bg = (bg_rgb[0] + bg_rgb[1] + bg_rgb[2]) < 340
+    soft_circle = _blend(bg_rgb, (255, 255, 255) if is_dark_bg else primary_rgb, 0.14)
+    ring_col = _blend(bg_rgb, secondary_rgb if not is_dark_bg else (250, 204, 21), 0.65)
 
     for f in range(num_frames):
         t = f / num_frames
         phase = t * 2.0 * math.pi
-        bob = math.sin(phase) * 9.0
-        blink = f in (8, 9)
+        bob = math.sin(phase) * 8.0
+        blink = f in (7,)
 
         im = Image.new("RGBA", (W, H), _rgba(bg_rgb, 255))
         d = ImageDraw.Draw(im)
 
-        pulse_r = 198 + math.sin(phase) * 7
+        pulse_r = 180 + math.sin(phase) * 5
         d.ellipse((W / 2 - pulse_r, H / 2 - pulse_r, W / 2 + pulse_r, H / 2 + pulse_r), fill=_rgba(soft_circle, 255), outline=_rgba(ring_col, 255), width=5)
 
-        cx, cy = W * 0.50, H * 0.54 + bob
+        cx, cy = W * 0.45, H * 0.56 + bob
 
         if archetype == "character":
-            # Ground shadow + body + role attire
-            sh_w = 96 - bob * 0.6
-            d.ellipse((cx - sh_w, H * 0.86, cx + sh_w, H * 0.90), fill=_rgba(_blend(bg_rgb, (15, 23, 42), 0.14), 255))
-            suit_col = (18, 22, 34) if badge in ("robe", "gavel") else primary_rgb
-            is_kid = "kid_" in hair_style
-            head_r = 76 if is_kid else 68
-            body_w = 58 if is_kid else 72
-            d.rounded_rectangle((cx - body_w, cy + 14, cx + body_w, cy + 124), radius=34, fill=_rgba(suit_col, 255))
-            d.polygon([(cx - 24, cy + 14), (cx + 24, cy + 14), (cx, cy + 58)], fill=_rgba(white, 255))
+            sh_w = 88 - bob * 0.5
+            d.ellipse((cx - sh_w, H * 0.87, cx + sh_w, H * 0.91), fill=_rgba(_blend(bg_rgb, (15, 23, 42), 0.18), 255))
+
+            is_kid = category == "kids"
+            is_female = ("girl" in hair_style) or ("woman" in hair_style)
+            head_r = 68 if is_kid else 60
+            body_w = 54 if is_kid else 68
+
+            # Vibrant role-appropriate outfit palette with guaranteed bg contrast!
+            outfit_choices = (
+                (29, 78, 216), (13, 148, 136), (190, 24, 93), (234, 88, 12),
+                (109, 40, 217), (22, 163, 74), (202, 138, 4), (14, 116, 144),
+            )
             if badge in ("robe", "gavel"):
-                d.polygon([(cx - 12, cy + 16), (cx + 12, cy + 16), (cx + 8, cy + 72), (cx - 8, cy + 72)], fill=_rgba(white, 255))
+                suit_col = (24, 28, 42)
+            elif "doctor" in prop:
+                suit_col = (241, 245, 249)
             else:
-                d.polygon([(cx - 9, cy + 34), (cx + 9, cy + 34), (cx + 12, cy + 98), (cx, cy + 112), (cx - 12, cy + 98)], fill=_rgba(secondary_rgb, 255))
-            # Waving arm
-            ax = cx - 96 + math.sin(phase) * 14
-            ay = cy + 6 - math.cos(phase) * 18
-            d.line([(cx - body_w + 8, cy + 40), (ax, ay)], fill=_rgba(suit_col, 255), width=24)
-            d.ellipse((ax - 15, ay - 15, ax + 15, ay + 15), fill=_rgba(skin, 255))
-            # Right arm
-            d.line([(cx + body_w - 8, cy + 40), (cx + 98, cy + 52 + math.sin(phase) * 6)], fill=_rgba(suit_col, 255), width=24)
-            d.ellipse((cx + 84, cy + 38 + math.sin(phase) * 6, cx + 112, cy + 66 + math.sin(phase) * 6), fill=_rgba(skin, 255))
-            # Hair back if female
-            if "girl" in hair_style or "woman" in hair_style:
-                d.rounded_rectangle((cx - head_r - 10, cy - 115, cx + head_r + 10, cy + 18), radius=36, fill=_rgba(hair_col, 255))
-            # Head + ears
-            d.ellipse((cx - head_r, cy - 114, cx + head_r, cy + 24), fill=_rgba(skin, 255))
-            d.ellipse((cx - head_r - 10, cy - 56, cx - head_r + 10, cy - 28), fill=_rgba(skin_shade, 255))
-            d.ellipse((cx + head_r - 10, cy - 56, cx + head_r + 10, cy - 28), fill=_rgba(skin_shade, 255))
-            d.pieslice((cx - head_r - 2, cy - 122, cx + head_r + 2, cy - 12), start=185, end=355, fill=_rgba(hair_col, 255))
-            # Graduation cap for students
-            if "student_" in hair_style or prop == "grad_cap":
-                d.polygon([(cx, cy - 148), (cx + 76, cy - 120), (cx, cy - 94), (cx - 76, cy - 120)], fill=_rgba(primary_rgb, 255))
-                d.line([(cx + 66, cy - 118), (cx + 72 + math.sin(phase) * 7, cy - 82)], fill=_rgba(gold, 255), width=6)
-            # Eyes + smile
+                suit_col = outfit_choices[h2 % len(outfit_choices)]
+            if sum(abs(suit_col[k] - bg_rgb[k]) for k in range(3)) < 140:
+                suit_col = (14, 165, 233) if is_dark_bg else (30, 58, 138)
+
+            # Backpack straps for school kids
+            if is_kid:
+                d.rounded_rectangle((cx - body_w - 14, cy + 18, cx + body_w + 14, cy + 108), radius=24, fill=_rgba(outfit_choices[(h2 + 3) % len(outfit_choices)], 255))
+            d.rounded_rectangle((cx - body_w, cy + 12, cx + body_w, cy + 114), radius=30, fill=_rgba(suit_col, 255), outline=_rgba(white, 170), width=3)
+            # Collar / trim
+            d.polygon([(cx - 22, cy + 12), (cx + 22, cy + 12), (cx, cy + 52)], fill=_rgba(white, 255))
+            if badge in ("robe", "gavel"):
+                d.polygon([(cx - 12, cy + 14), (cx + 12, cy + 14), (cx + 8, cy + 68), (cx - 8, cy + 68)], fill=_rgba(white, 255))
+                d.line([(cx - body_w + 10, cy + 20), (cx - 18, cy + 105)], fill=_rgba(gold, 255), width=6)
+                d.line([(cx + body_w - 10, cy + 20), (cx + 18, cy + 105)], fill=_rgba(gold, 255), width=6)
+            elif not is_kid:
+                tie_col = outfit_choices[(h3 + 2) % len(outfit_choices)]
+                d.polygon([(cx - 8, cy + 30), (cx + 8, cy + 30), (cx + 11, cy + 90), (cx, cy + 102), (cx - 11, cy + 90)], fill=_rgba(tie_col, 255))
+
+            # Animated waving arm + resting arm
+            ax = cx - body_w - 26 + math.sin(phase) * 14
+            ay = cy - 4 - math.cos(phase) * 16
+            d.line([(cx - body_w + 8, cy + 36), (ax, ay)], fill=_rgba(suit_col, 255), width=20)
+            d.ellipse((ax - 13, ay - 13, ax + 13, ay + 13), fill=_rgba(skin, 255))
+            d.line([(cx + body_w - 8, cy + 36), (cx + body_w + 26, cy + 48 + math.sin(phase) * 6)], fill=_rgba(suit_col, 255), width=20)
+            d.ellipse((cx + body_w + 14, cy + 36 + math.sin(phase) * 6, cx + body_w + 38, cy + 60 + math.sin(phase) * 6), fill=_rgba(skin, 255))
+
+            # Back hairstyles for female characters (pigtails / wavy / bun / bob)
+            hs_variant = h3 % 4
+            if is_female:
+                if is_kid and hs_variant % 2 == 0:
+                    # Twin playful pigtails with colorful ribbons!
+                    d.ellipse((cx - head_r - 36, cy - 66, cx - head_r + 6, cy - 10), fill=_rgba(hair_col, 255))
+                    d.ellipse((cx + head_r - 6, cy - 66, cx + head_r + 36, cy - 10), fill=_rgba(hair_col, 255))
+                    d.ellipse((cx - head_r - 12, cy - 72, cx - head_r + 4, cy - 56), fill=_rgba(accent_rgb, 255))
+                    d.ellipse((cx + head_r - 4, cy - 72, cx + head_r + 12, cy - 56), fill=_rgba(accent_rgb, 255))
+                elif hs_variant == 1:
+                    d.rounded_rectangle((cx - head_r - 12, cy - 104, cx + head_r + 12, cy + 20), radius=34, fill=_rgba(hair_col, 255))
+                elif hs_variant == 2:
+                    d.ellipse((cx - 32, cy - 146, cx + 32, cy - 92), fill=_rgba(hair_col, 255))
+                    d.line([(cx - 22, cy - 120), (cx + 22, cy - 120)], fill=_rgba(gold, 255), width=5)
+                else:
+                    d.ellipse((cx - head_r - 16, cy - 90, cx + head_r + 16, cy + 10), fill=_rgba(hair_col, 255))
+
+            # Head & ears
+            d.ellipse((cx - head_r, cy - 102, cx + head_r, cy + 22), fill=_rgba(skin, 255))
+            d.ellipse((cx - head_r - 9, cy - 52, cx - head_r + 9, cy - 26), fill=_rgba(skin_shade, 255))
+            d.ellipse((cx + head_r - 9, cy - 52, cx + head_r + 9, cy - 26), fill=_rgba(skin_shade, 255))
+
+            # Front hair variants (spiky / quiff / side-part / bangs)
+            d.pieslice((cx - head_r - 2, cy - 110, cx + head_r + 2, cy - 14), start=182, end=358, fill=_rgba(hair_col, 255))
+            if not is_female and (is_kid or hs_variant == 0):
+                for spx in (-24, 0, 24):
+                    d.polygon([(cx + spx - 14, cy - 96), (cx + spx, cy - 126), (cx + spx + 14, cy - 96)], fill=_rgba(hair_col, 255))
+
+            # Role headwear
+            if category == "students" or prop == "grad_cap":
+                d.polygon([(cx, cy - 138), (cx + 68, cy - 112), (cx, cy - 88), (cx - 68, cy - 112)], fill=_rgba((15, 23, 42), 255))
+                d.line([(cx + 58, cy - 110), (cx + 64 + math.sin(phase) * 6, cy - 76)], fill=_rgba(gold, 255), width=5)
+            elif "engineer" in prop:
+                d.pieslice((cx - head_r - 6, cy - 126, cx + head_r + 6, cy - 58), 180, 360, fill=_rgba((250, 204, 21), 255), outline=_rgba((180, 83, 9), 255), width=4)
+            elif "painting" in prop:
+                d.ellipse((cx - 56, cy - 122, cx + 44, cy - 80), fill=_rgba((225, 29, 72), 255))
+
+            # Eyewear for scholars / lawyers / researchers / analysts
+            needs_glasses = (category == "lawyers" or any(k in prop for k in ("researcher", "auditor", "accountant", "analyst", "law_student", "scholar")) or (h0 % 3 == 0 and not is_kid))
             if blink:
-                d.line([(cx - 36, cy - 48), (cx - 16, cy - 48)], fill=_rgba(hair_col, 255), width=6)
-                d.line([(cx + 16, cy - 48), (cx + 36, cy - 48)], fill=_rgba(hair_col, 255), width=6)
+                d.line([(cx - 32, cy - 44), (cx - 14, cy - 44)], fill=_rgba(hair_col, 255), width=5)
+                d.line([(cx + 14, cy - 44), (cx + 32, cy - 44)], fill=_rgba(hair_col, 255), width=5)
             else:
-                d.ellipse((cx - 36, cy - 58, cx - 16, cy - 36), fill=_rgba(hair_col, 255))
-                d.ellipse((cx + 16, cy - 58, cx + 36, cy - 36), fill=_rgba(hair_col, 255))
-                d.ellipse((cx - 32, cy - 54, cx - 25, cy - 46), fill=_rgba(white, 255))
-                d.ellipse((cx + 20, cy - 54, cx + 27, cy - 46), fill=_rgba(white, 255))
-            d.arc((cx - 22, cy - 32, cx + 22, cy - 2), start=20, end=160, fill=_rgba((180, 60, 70), 255), width=6)
-            # Floating domain badge on top right
-            px, py = W * 0.78, H * 0.30 + math.cos(phase) * 8
-            d.ellipse((px - 38, py - 38, px + 38, py + 38), fill=_rgba(gold if badge in ("robe", "gavel", "trophy") else accent_rgb, 255), outline=_rgba(white, 255), width=5)
-            _draw_star(d, px, py, 22, 10, 5, f * 12, _rgba(white, 255))
+                d.ellipse((cx - 32, cy - 54, cx - 14, cy - 34), fill=_rgba((20, 24, 38), 255))
+                d.ellipse((cx + 14, cy - 54, cx + 32, cy - 34), fill=_rgba((20, 24, 38), 255))
+                d.ellipse((cx - 28, cy - 50, cx - 22, cy - 44), fill=_rgba(white, 255))
+                d.ellipse((cx + 18, cy - 50, cx + 24, cy - 44), fill=_rgba(white, 255))
+            if needs_glasses:
+                d.ellipse((cx - 42, cy - 60, cx - 6, cy - 26), outline=_rgba((30, 41, 59), 255), width=4)
+                d.ellipse((cx + 6, cy - 60, cx + 42, cy - 26), outline=_rgba((30, 41, 59), 255), width=4)
+                d.line([(cx - 6, cy - 44), (cx + 6, cy - 44)], fill=_rgba((30, 41, 59), 255), width=4)
+
+            # Warm smile / mustache for senior judge
+            if not is_female and category in ("lawyers", "adults") and h1 % 3 == 2:
+                d.arc((cx - 20, cy - 24, cx + 20, cy - 6), 190, 350, fill=_rgba(hair_col, 255), width=6)
+            d.arc((cx - 18, cy - 28, cx + 18, cy - 2), start=20, end=160, fill=_rgba((180, 60, 70), 255), width=5)
+
+            # Distinct action/role prop beside character!
+            _draw_character_prop(d, prop, hair_style, W * 0.78, H * 0.36 + math.cos(phase) * 7, phase, f, primary_rgb, secondary_rgb, accent_rgb, gold, white)
 
         elif archetype == "animal":
             sp_name = prop.split(":")[0]
             mode_tag = prop.split(":")[1] if ":" in prop else "sparkle"
             body_cols = {
-                "owl": (120, 82, 52), "lion": (217, 119, 6), "elephant": (100, 116, 139),
-                "rabbit": (241, 245, 249), "fox": (234, 88, 12), "panda": (30, 41, 59),
-                "eagle": (92, 64, 51), "dolphin": (14, 165, 233), "butterfly": accent_rgb,
-                "turtle": (22, 163, 74), "bee": (250, 204, 21), "deer": (180, 83, 9), "cat": (249, 115, 22),
+                "owl": (120, 82, 52), "lion": (234, 152, 22), "elephant": (110, 128, 152),
+                "rabbit": (245, 240, 245), "fox": (234, 88, 12), "panda": (30, 41, 59),
+                "eagle": (92, 64, 51), "dolphin": (14, 165, 233), "butterfly": (217, 70, 239),
+                "turtle": (22, 163, 74), "bee": (250, 204, 21), "deer": (180, 95, 38), "cat": (249, 115, 22),
             }
             acol = body_cols.get(sp_name, primary_rgb)
-            # Rounded adorable mascot animal
-            d.ellipse((cx - 95, H * 0.85, cx + 95, H * 0.89), fill=_rgba(_blend(bg_rgb, (15, 23, 42), 0.14), 255))
-            # Ears / wings / mane animated by bob
-            ear_wag = math.sin(phase) * 10
-            if sp_name in ("rabbit", "cat", "fox", "deer"):
-                eh = 95 if sp_name == "rabbit" else 55
-                d.polygon([(cx - 65, cy - 45), (cx - 45, cy - 75 - eh + ear_wag), (cx - 18, cy - 55)], fill=_rgba(acol, 255))
-                d.polygon([(cx + 65, cy - 45), (cx + 45, cy - 75 - eh - ear_wag), (cx + 18, cy - 55)], fill=_rgba(acol, 255))
-            elif sp_name == "lion":
-                for mi in range(12):
-                    ang = math.radians(mi * 30 + f * 6)
-                    mx, my = cx + math.cos(ang) * 96, cy - 20 + math.sin(ang) * 96
-                    d.ellipse((mx - 26, my - 26, mx + 26, my + 26), fill=_rgba((146, 64, 14), 255))
-            elif sp_name in ("owl", "eagle", "butterfly", "bee"):
-                fl = math.sin(phase) * 24
-                d.pieslice((cx - 155, cy - 45 + fl, cx - 35, cy + 75 + fl), 90, 270, fill=_rgba(secondary_rgb, 255))
-                d.pieslice((cx + 35, cy - 45 + fl, cx + 155, cy + 75 + fl), -90, 90, fill=_rgba(secondary_rgb, 255))
-            elif sp_name == "elephant":
-                d.ellipse((cx - 135, cy - 70, cx - 55, cy + 35), fill=_rgba(acol, 255))
-                d.ellipse((cx + 55, cy - 70, cx + 135, cy + 35), fill=_rgba(acol, 255))
-            # Main plush body + head
-            d.ellipse((cx - 82, cy - 10, cx + 82, cy + 122), fill=_rgba(acol, 255), outline=_rgba(white, 255), width=5)
-            d.ellipse((cx - 88, cy - 102, cx + 88, cy + 38), fill=_rgba(white if sp_name == "panda" else acol, 255), outline=_rgba(primary_rgb, 200), width=4)
-            # Belly highlight
-            d.ellipse((cx - 46, cy + 25, cx + 46, cy + 104), fill=_rgba(white, 210))
-            # Eyes
-            eye_col = white if sp_name == "panda" else hair_col
-            if sp_name == "panda":
-                d.ellipse((cx - 56, cy - 66, cx - 14, cy - 22), fill=_rgba(hair_col, 255))
-                d.ellipse((cx + 14, cy - 66, cx + 56, cy - 22), fill=_rgba(hair_col, 255))
-            if not blink:
-                d.ellipse((cx - 44, cy - 56, cx - 22, cy - 32), fill=_rgba(eye_col, 255))
-                d.ellipse((cx + 22, cy - 56, cx + 44, cy - 32), fill=_rgba(eye_col, 255))
-                d.ellipse((cx - 38, cy - 52, cx - 30, cy - 44), fill=_rgba(gold if sp_name == "panda" else white, 255))
-                d.ellipse((cx + 28, cy - 52, cx + 36, cy - 44), fill=_rgba(gold if sp_name == "panda" else white, 255))
+            cx_a, cy_a = W * 0.50, H * 0.56 + bob
+            d.ellipse((cx_a - 88, H * 0.86, cx_a + 88, H * 0.90), fill=_rgba(_blend(bg_rgb, (15, 23, 42), 0.16), 255))
+
+            if sp_name == "dolphin":
+                # Sleek leaping curved ocean dolphin + water splashes!
+                jump = math.sin(phase) * 14
+                d.pieslice((cx_a - 110, cy_a - 95 + jump, cx_a + 110, cy_a + 95 + jump), 190, 355, fill=_rgba((14, 165, 233), 255), outline=_rgba(white, 255), width=4)
+                d.polygon([(cx_a - 14, cy_a - 85 + jump), (cx_a + 8, cy_a - 130 + jump), (cx_a + 28, cy_a - 78 + jump)], fill=_rgba((2, 132, 199), 255))
+                d.polygon([(cx_a + 78, cy_a - 10 + jump), (cx_a + 128, cy_a - 36 + jump), (cx_a + 116, cy_a + 22 + jump)], fill=_rgba((2, 132, 199), 255))
+                d.ellipse((cx_a - 68, cy_a - 46 + jump, cx_a - 50, cy_a - 28 + jump), fill=_rgba(hair_col, 255))
+                d.ellipse((cx_a - 64, cy_a - 43 + jump, cx_a - 58, cy_a - 37 + jump), fill=_rgba(white, 255))
+                for sx, sy in ((cx_a - 95, cy_a + 65), (cx_a, cy_a + 75), (cx_a + 90, cy_a + 60)):
+                    d.ellipse((sx - 12, sy - 10, sx + 12, sy + 10), fill=_rgba((125, 211, 252), 230))
+            elif sp_name == "butterfly":
+                fl = math.sin(phase) * 18
+                for wx, wy, wcol in ((-78, -42, (236, 72, 153)), (78, -42, (236, 72, 153)), (-64, 34, (168, 85, 247)), (64, 34, (168, 85, 247))):
+                    d.ellipse((cx_a + wx - 56 + (fl if wx < 0 else -fl), cy_a + wy - 44, cx_a + wx + 56, cy_a + wy + 44), fill=_rgba(wcol, 240), outline=_rgba(gold, 255), width=4)
+                d.rounded_rectangle((cx_a - 14, cy_a - 74, cx_a + 14, cy_a + 78), radius=14, fill=_rgba((30, 41, 59), 255))
+                d.arc((cx_a - 44, cy_a - 115, cx_a - 4, cy_a - 68), 180, 320, fill=_rgba((30, 41, 59), 255), width=5)
+                d.arc((cx_a + 4, cy_a - 115, cx_a + 44, cy_a - 68), 220, 360, fill=_rgba((30, 41, 59), 255), width=5)
+            elif sp_name == "bee":
+                fl = math.sin(phase) * 16
+                d.ellipse((cx_a - 64, cy_a - 98 + fl, cx_a - 4, cy_a - 34 + fl), fill=_rgba((224, 242, 254), 230), outline=_rgba(white, 255), width=4)
+                d.ellipse((cx_a + 4, cy_a - 98 - fl, cx_a + 64, cy_a - 34 - fl), fill=_rgba((224, 242, 254), 230), outline=_rgba(white, 255), width=4)
+                d.ellipse((cx_a - 88, cy_a - 42, cx_a + 88, cy_a + 74), fill=_rgba((250, 204, 21), 255), outline=_rgba((30, 41, 59), 255), width=5)
+                for sx in (-36, 0, 36):
+                    d.rectangle((cx_a + sx - 10, cy_a - 38, cx_a + sx + 10, cy_a + 70), fill=_rgba((24, 24, 27), 255))
+                d.ellipse((cx_a - 54, cy_a - 18, cx_a - 34, cy_a + 2), fill=_rgba(white, 255))
+                d.ellipse((cx_a - 48, cy_a - 14, cx_a - 38, cy_a - 4), fill=_rgba((15, 23, 42), 255))
+            elif sp_name == "turtle":
+                fl = math.sin(phase) * 8
+                d.ellipse((cx_a - 104, cy_a + 18 + fl, cx_a - 42, cy_a + 58 + fl), fill=_rgba((74, 222, 128), 255))
+                d.ellipse((cx_a + 42, cy_a + 18 - fl, cx_a + 104, cy_a + 58 - fl), fill=_rgba((74, 222, 128), 255))
+                d.pieslice((cx_a - 92, cy_a - 74, cx_a + 92, cy_a + 56), 180, 360, fill=_rgba((22, 163, 74), 255), outline=_rgba(gold, 255), width=6)
+                d.ellipse((cx_a - 122, cy_a - 38, cx_a - 68, cy_a + 14), fill=_rgba((74, 222, 128), 255))
+                d.ellipse((cx_a - 106, cy_a - 24, cx_a - 92, cy_a - 10), fill=_rgba((15, 23, 42), 255))
             else:
-                d.line([(cx - 44, cy - 44), (cx - 22, cy - 44)], fill=_rgba(eye_col, 255), width=6)
-                d.line([(cx + 22, cy - 44), (cx + 44, cy - 44)], fill=_rgba(eye_col, 255), width=6)
-            if sp_name in ("owl", "eagle"):
-                d.polygon([(cx - 12, cy - 26), (cx + 12, cy - 26), (cx, cy - 6)], fill=_rgba(gold, 255))
-            else:
-                d.ellipse((cx - 14, cy - 26, cx + 14, cy - 10), fill=_rgba((51, 65, 85), 255))
-                d.arc((cx - 22, cy - 18, cx + 22, cy + 6), 20, 160, fill=_rgba((180, 60, 70), 255), width=5)
+                ear_wag = math.sin(phase) * 9
+                if sp_name in ("rabbit", "cat", "fox"):
+                    eh = 86 if sp_name == "rabbit" else 52
+                    d.polygon([(cx_a - 58, cy_a - 44), (cx_a - 40, cy_a - 68 - eh + ear_wag), (cx_a - 16, cy_a - 50)], fill=_rgba(acol, 255))
+                    d.polygon([(cx_a + 58, cy_a - 44), (cx_a + 40, cy_a - 68 - eh - ear_wag), (cx_a + 16, cy_a - 50)], fill=_rgba(acol, 255))
+                    d.polygon([(cx_a - 48, cy_a - 50), (cx_a - 38, cy_a - 52 - eh * 0.7 + ear_wag), (cx_a - 24, cy_a - 52)], fill=_rgba((251, 182, 206), 255))
+                    d.polygon([(cx_a + 48, cy_a - 50), (cx_a + 38, cy_a - 52 - eh * 0.7 - ear_wag), (cx_a + 24, cy_a - 52)], fill=_rgba((251, 182, 206), 255))
+                elif sp_name == "deer":
+                    d.line([(cx_a - 34, cy_a - 80), (cx_a - 56, cy_a - 135), (cx_a - 74, cy_a - 125)], fill=_rgba((120, 53, 15), 255), width=7)
+                    d.line([(cx_a + 34, cy_a - 80), (cx_a + 56, cy_a - 135), (cx_a + 74, cy_a - 125)], fill=_rgba((120, 53, 15), 255), width=7)
+                elif sp_name == "lion":
+                    for mi in range(12):
+                        ang = math.radians(mi * 30 + f * 8)
+                        mx, my = cx_a + math.cos(ang) * 86, cy_a - 18 + math.sin(ang) * 86
+                        d.ellipse((mx - 24, my - 24, mx + 24, my + 24), fill=_rgba((146, 64, 14), 255))
+                elif sp_name in ("owl", "eagle"):
+                    fl = math.sin(phase) * 20
+                    d.pieslice((cx_a - 138, cy_a - 38 + fl, cx_a - 28, cy_a + 66 + fl), 90, 270, fill=_rgba(secondary_rgb, 255))
+                    d.pieslice((cx_a + 28, cy_a - 38 + fl, cx_a + 138, cy_a + 66 + fl), -90, 90, fill=_rgba(secondary_rgb, 255))
+                elif sp_name == "elephant":
+                    d.ellipse((cx_a - 128, cy_a - 72, cx_a - 48, cy_a + 32), fill=_rgba(acol, 255), outline=_rgba(white, 200), width=4)
+                    d.ellipse((cx_a + 48, cy_a - 72, cx_a + 128, cy_a + 32), fill=_rgba(acol, 255), outline=_rgba(white, 200), width=4)
+                elif sp_name == "panda":
+                    d.ellipse((cx_a - 76, cy_a - 108, cx_a - 36, cy_a - 68), fill=_rgba((24, 24, 27), 255))
+                    d.ellipse((cx_a + 36, cy_a - 108, cx_a + 76, cy_a - 68), fill=_rgba((24, 24, 27), 255))
+
+                d.ellipse((cx_a - 74, cy_a - 8, cx_a + 74, cy_a + 108), fill=_rgba(acol, 255), outline=_rgba(white, 255), width=4)
+                d.ellipse((cx_a - 80, cy_a - 94, cx_a + 80, cy_a + 32), fill=_rgba(white if sp_name == "panda" else acol, 255), outline=_rgba(primary_rgb, 200), width=4)
+                d.ellipse((cx_a - 42, cy_a + 22, cx_a + 42, cy_a + 92), fill=_rgba(white, 210))
+                if sp_name == "panda":
+                    d.ellipse((cx_a - 52, cy_a - 60, cx_a - 14, cy_a - 20), fill=_rgba((24, 24, 27), 255))
+                    d.ellipse((cx_a + 14, cy_a - 60, cx_a + 52, cy_a - 20), fill=_rgba((24, 24, 27), 255))
+                if not blink:
+                    ec = white if sp_name == "panda" else (24, 32, 50)
+                    d.ellipse((cx_a - 40, cy_a - 50, cx_a - 20, cy_a - 28), fill=_rgba(ec, 255))
+                    d.ellipse((cx_a + 20, cy_a - 50, cx_a + 40, cy_a - 28), fill=_rgba(ec, 255))
+                    d.ellipse((cx_a - 34, cy_a - 46, cx_a - 28, cy_a - 40), fill=_rgba(gold if sp_name == "panda" else white, 255))
+                    d.ellipse((cx_a + 26, cy_a - 46, cx_a + 32, cy_a - 40), fill=_rgba(gold if sp_name == "panda" else white, 255))
+                if sp_name == "elephant":
+                    # Animated trunk + ivory tusks!
+                    tsw = math.sin(phase) * 14
+                    d.polygon([(cx_a - 36, cy_a - 14), (cx_a - 56, cy_a + 24), (cx_a - 24, cy_a + 12)], fill=_rgba(white, 255))
+                    d.polygon([(cx_a + 36, cy_a - 14), (cx_a + 56, cy_a + 24), (cx_a + 24, cy_a + 12)], fill=_rgba(white, 255))
+                    d.line([(cx_a, cy_a - 24), (cx_a + tsw, cy_a + 42), (cx_a + tsw + 22, cy_a + 26)], fill=_rgba(acol, 255), width=22)
+                elif sp_name in ("owl", "eagle"):
+                    d.polygon([(cx_a - 12, cy_a - 24), (cx_a + 12, cy_a - 24), (cx_a, cy_a - 4)], fill=_rgba(gold, 255))
+                else:
+                    d.ellipse((cx_a - 12, cy_a - 24, cx_a + 12, cy_a - 10), fill=_rgba((51, 65, 85), 255))
+                    d.arc((cx_a - 20, cy_a - 16, cx_a + 20, cy_a + 6), 20, 160, fill=_rgba((180, 60, 70), 255), width=5)
+
+            # Visual mood indicator on animals (Crown / Glasses / Analytics / Sparkle)
             if mode_tag == "crown":
-                d.polygon([(cx - 38, cy - 96), (cx - 26, cy - 134), (cx, cy - 108), (cx + 26, cy - 134), (cx + 38, cy - 96)], fill=_rgba(gold, 255))
-            elif mode_tag == "glasses":
-                d.ellipse((cx - 56, cy - 64, cx - 10, cy - 24), outline=_rgba(primary_rgb, 255), width=5)
-                d.ellipse((cx + 10, cy - 64, cx + 56, cy - 24), outline=_rgba(primary_rgb, 255), width=5)
-                d.line([(cx - 10, cy - 44), (cx + 10, cy - 44)], fill=_rgba(primary_rgb, 255), width=5)
+                d.polygon([(cx_a - 34, cy_a - 92), (cx_a - 22, cy_a - 128), (cx_a, cy_a - 102), (cx_a + 22, cy_a - 128), (cx_a + 34, cy_a - 92)], fill=_rgba(gold, 255))
+            elif mode_tag == "glasses" and sp_name not in ("dolphin", "butterfly"):
+                d.ellipse((cx_a - 50, cy_a - 56, cx_a - 10, cy_a - 20), outline=_rgba(primary_rgb, 255), width=5)
+                d.ellipse((cx_a + 10, cy_a - 56, cx_a + 50, cy_a - 20), outline=_rgba(primary_rgb, 255), width=5)
+                d.line([(cx_a - 10, cy_a - 38), (cx_a + 10, cy_a - 38)], fill=_rgba(primary_rgb, 255), width=5)
+            elif mode_tag == "chart":
+                for bi in range(3):
+                    bh = 22 + bi * 14 + math.sin(phase + bi) * 6
+                    d.rounded_rectangle((W * 0.72 + bi * 18, H * 0.28 - bh, W * 0.72 + bi * 18 + 12, H * 0.28), radius=3, fill=_rgba(gold if bi == 2 else accent_rgb, 255))
 
         elif archetype == "legal_object":
-            # Scales / Gavel / Shield / Book animated crisply
-            tilt = math.sin(phase) * 20
+            tone_pal = (gold, (37, 99, 235), (190, 24, 93), (13, 148, 136))[int(badge or 0) % 4]
+            cx_o, cy_o = W * 0.50, H * 0.54 + bob * 0.6
+            tilt = math.sin(phase) * 18
             if prop in ("scales_gold", "compliance_ring"):
-                d.rounded_rectangle((cx - 88, cy + 88, cx + 88, cy + 114), radius=10, fill=_rgba(primary_rgb, 255))
-                d.rectangle((cx - 10, cy - 115, cx + 10, cy + 90), fill=_rgba(gold, 255))
-                lx, ly = cx - 120, cy - 88 + tilt
-                rx, ry = cx + 120, cy - 88 - tilt
-                d.line([(lx, ly), (rx, ry)], fill=_rgba(gold, 255), width=12)
-                for px, py in ((lx + 14, ly), (rx - 14, ry)):
-                    d.line([(px, py), (px - 36, py + 94)], fill=_rgba(primary_rgb, 255), width=4)
-                    d.line([(px, py), (px + 36, py + 94)], fill=_rgba(primary_rgb, 255), width=4)
-                    d.pieslice((px - 44, py + 72, px + 44, py + 122), 0, 180, fill=_rgba(accent_rgb, 255), outline=_rgba(gold, 255), width=4)
+                d.rounded_rectangle((cx_o - 80, cy_o + 74, cx_o + 80, cy_o + 98), radius=10, fill=_rgba(tone_pal, 255))
+                d.rectangle((cx_o - 9, cy_o - 102, cx_o + 9, cy_o + 76), fill=_rgba(gold, 255))
+                lx, ly = cx_o - 106, cy_o - 78 + tilt
+                rx, ry = cx_o + 106, cy_o - 78 - tilt
+                d.line([(lx, ly), (rx, ry)], fill=_rgba(gold, 255), width=10)
+                for px, py in ((lx + 12, ly), (rx - 12, ry)):
+                    d.line([(px, py), (px - 32, py + 82)], fill=_rgba(tone_pal, 255), width=4)
+                    d.line([(px, py), (px + 32, py + 82)], fill=_rgba(tone_pal, 255), width=4)
+                    d.pieslice((px - 38, py + 62, px + 38, py + 108), 0, 180, fill=_rgba(accent_rgb, 255), outline=_rgba(gold, 255), width=4)
             elif prop in ("gavel_strike", "verdict_stamp"):
-                strike = abs(math.sin(phase)) * 24
-                d.rounded_rectangle((cx - 90, cy + 72, cx + 90, cy + 104), radius=12, fill=_rgba(primary_rgb, 255))
-                d.line([(cx - 85, cy + 40 - strike), (cx + 42, cy - 68 - strike)], fill=_rgba((120, 53, 15), 255), width=18)
-                d.rounded_rectangle((cx + 10, cy - 112 - strike, cx + 92, cy - 32 - strike), radius=14, fill=_rgba(gold, 255), outline=_rgba((120, 53, 15), 255), width=5)
+                strike = abs(math.sin(phase)) * 22
+                d.rounded_rectangle((cx_o - 80, cy_o + 64, cx_o + 80, cy_o + 94), radius=12, fill=_rgba(tone_pal, 255))
+                d.line([(cx_o - 76, cy_o + 32 - strike), (cx_o + 36, cy_o - 60 - strike)], fill=_rgba((120, 53, 15), 255), width=16)
+                d.rounded_rectangle((cx_o + 8, cy_o - 98 - strike, cx_o + 84, cy_o - 28 - strike), radius=12, fill=_rgba(gold, 255), outline=_rgba((120, 53, 15), 255), width=5)
                 if strike < 6:
-                    d.ellipse((cx - 56, cy + 40, cx + 56, cy + 84), outline=_rgba(secondary_rgb, 255), width=5)
+                    d.ellipse((cx_o - 48, cy_o + 34, cx_o + 48, cy_o + 74), outline=_rgba(gold, 255), width=5)
+            elif prop in ("courthouse", "pillar_justice"):
+                d.polygon([(cx_o - 110, cy_o - 44), (cx_o, cy_o - 108), (cx_o + 110, cy_o - 44)], fill=_rgba(tone_pal, 255), outline=_rgba(gold, 255), width=5)
+                d.rounded_rectangle((cx_o - 106, cy_o + 66, cx_o + 106, cy_o + 92), radius=8, fill=_rgba(tone_pal, 255))
+                for col_x in (-74, -26, 26, 74):
+                    d.rectangle((cx_o + col_x - 14, cy_o - 44, cx_o + col_x + 14, cy_o + 66), fill=_rgba(white, 255), outline=_rgba(tone_pal, 255), width=4)
+            elif prop in ("royal_seal", "shield_rights"):
+                d.polygon([(cx_o, cy_o - 96), (cx_o + 82, cy_o - 56), (cx_o + 64, cy_o + 52), (cx_o, cy_o + 102), (cx_o - 64, cy_o + 52), (cx_o - 82, cy_o - 56)], fill=_rgba(tone_pal, 255), outline=_rgba(gold, 255), width=6)
+                _draw_star(d, cx_o, cy_o, 42 + math.sin(phase) * 5, 18, 6, f * 12, _rgba(gold, 255))
+            elif prop in ("contract_sign", "decree_scroll", "evidence_folder"):
+                d.rounded_rectangle((cx_o - 74, cy_o - 88, cx_o + 66, cy_o + 88), radius=14, fill=_rgba((254, 249, 231), 255), outline=_rgba(tone_pal, 255), width=5)
+                for li in range(4):
+                    d.line([(cx_o - 50, cy_o - 52 + li * 26), (cx_o + 40, cy_o - 52 + li * 26)], fill=_rgba(tone_pal, 220), width=6)
+                px_pen = cx_o + 18 + math.sin(phase) * 20
+                d.line([(px_pen, cy_o + 56), (px_pen + 46, cy_o - 18)], fill=_rgba(gold, 255), width=10)
             else:
-                # Shield / Book / Courthouse pillar
-                d.rounded_rectangle((cx - 86, cy - 105, cx + 86, cy + 98), radius=18, fill=_rgba(primary_rgb, 255), outline=_rgba(gold, 255), width=7)
-                d.rounded_rectangle((cx - 64, cy - 75, cx + 64, cy + 70), radius=12, fill=_rgba(white, 255))
-                _draw_star(d, cx, cy - 10, 34, 15, 5, f * 9, _rgba(gold, 255))
-                for li in range(3):
-                    yy = cy + 36 + li * 16
-                    d.line([(cx - 42, yy), (cx + 42, yy)], fill=_rgba(secondary_rgb, 255), width=6)
+                # Constitution & Law Code hardcover book
+                d.rounded_rectangle((cx_o - 78, cy_o - 94, cx_o + 78, cy_o + 88), radius=16, fill=_rgba(tone_pal, 255), outline=_rgba(gold, 255), width=6)
+                d.rounded_rectangle((cx_o - 56, cy_o - 72, cx_o + 56, cy_o + 64), radius=10, fill=_rgba(white, 255))
+                _draw_star(d, cx_o, cy_o - 14, 30, 13, 5, f * 10, _rgba(gold, 255))
 
         elif archetype == "khmer_motif":
-            # Spinning Romduol / Lotus / Kbach Star Medallion
-            petals = 8 if "kbach" in prop or "lotus" in prop else 6
-            spin = f * (360.0 / num_frames / 2.0)
-            for p_i in range(petals):
-                ang = spin + p_i * (360.0 / petals)
-                _draw_khmer_lotus_petal(d, cx, cy, 138, 62, ang, _rgba(secondary_rgb if p_i % 2 else primary_rgb, 255), _rgba(gold, 255))
-            _draw_star(d, cx, cy, 56 + math.sin(phase) * 5, 24, petals, -spin, _rgba(gold, 255))
-            d.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=_rgba(primary_rgb, 255), outline=_rgba(gold, 255), width=4)
+            kh_pal = (gold, (14, 165, 233), (16, 185, 129), (225, 29, 72))[int(badge or 0) % 4]
+            cx_k, cy_k = W * 0.50, H * 0.54
+            if "angkor" in prop or "bayon" in prop or "palm" in prop:
+                # Rising Cambodian Angkor Sun / Sugar Palms Silhouette!
+                sun_r = 66 + math.sin(phase) * 6
+                d.ellipse((cx_k - sun_r, cy_k - 74 - sun_r * 0.4, cx_k + sun_r, cy_k - 74 + sun_r * 0.6), fill=_rgba(kh_pal, 255))
+                if "palm" in prop:
+                    for tx in (cx_k - 48, cx_k + 42):
+                        d.line([(tx, cy_k + 88), (tx + math.sin(phase) * 8, cy_k - 28)], fill=_rgba((120, 53, 15), 255), width=11)
+                        for ang_p in (-150, -110, -40, 10, 45):
+                            _draw_khmer_lotus_petal(d, tx + math.sin(phase) * 8, cy_k - 28, 56, 22, ang_p, _rgba((22, 163, 74), 255))
+                else:
+                    # 3 glowing Angkor Wat lotus towers
+                    for tw_x, tw_h in ((cx_k - 68, 72), (cx_k, 118), (cx_k + 68, 72)):
+                        d.polygon([(tw_x - 28, cy_k + 84), (tw_x, cy_k + 84 - tw_h), (tw_x + 28, cy_k + 84)], fill=_rgba(primary_rgb, 255), outline=_rgba(kh_pal, 255), width=4)
+                    d.rectangle((cx_k - 108, cy_k + 68, cx_k + 108, cy_k + 92), fill=_rgba(kh_pal, 255))
+            elif "mekong" in prop or "silk" in prop:
+                for wi, yoff in enumerate((-32, 0, 32)):
+                    pts = [(x, cy_k + yoff + math.sin(phase + x * 0.03 + wi) * 14) for x in range(int(cx_k - 110), int(cx_k + 115), 14)]
+                    d.line(pts, fill=_rgba(kh_pal if wi % 2 == 0 else (56, 189, 248), 255), width=12)
+                _draw_khmer_lotus_petal(d, cx_k, cy_k - 26, 48, 28, -90, _rgba((236, 72, 153), 255), _rgba(kh_pal, 255))
+            elif "candle" in prop or "lantern" in prop:
+                sw = math.sin(phase) * 8
+                d.rounded_rectangle((cx_k - 24, cy_k - 10, cx_k + 24, cy_k + 86), radius=8, fill=_rgba(kh_pal, 255), outline=_rgba(white, 255), width=3)
+                d.polygon([(cx_k + sw, cy_k - 96), (cx_k + 22, cy_k - 24), (cx_k - 22, cy_k - 24)], fill=_rgba((251, 146, 60), 255))
+                d.ellipse((cx_k - 10 + sw * 0.5, cy_k - 58, cx_k + 10 + sw * 0.5, cy_k - 26), fill=_rgba((254, 240, 138), 255))
+            else:
+                petals = 8 if "kbach" in prop or "lotus" in prop else 6
+                spin = f * (360.0 / num_frames / 2.0)
+                for p_i in range(petals):
+                    ang = spin + p_i * (360.0 / petals)
+                    _draw_khmer_lotus_petal(d, cx_k, cy_k, 120, 52, ang, _rgba(kh_pal if p_i % 2 else primary_rgb, 255), _rgba(gold, 255))
+                _draw_star(d, cx_k, cy_k, 48 + math.sin(phase) * 5, 20, petals, -spin, _rgba(gold, 255))
+                d.ellipse((cx_k - 18, cy_k - 18, cx_k + 18, cy_k + 18), fill=_rgba(primary_rgb, 255), outline=_rgba(white, 255), width=4)
+
+        elif archetype == "tool":
+            t_pal = (primary_rgb, (2, 132, 199), (217, 70, 239), (16, 185, 129))[int(badge or 0) % 4]
+            cx_t, cy_t = W * 0.50, H * 0.54
+            if "gear" in prop:
+                _draw_gear(d, cx_t - 32, cy_t - 20, 68, 28, 8, f * 36, _rgba(t_pal, 255), _rgba(bg_rgb, 255))
+                _draw_gear(d, cx_t + 48, cy_t + 32, 54, 22, 8, -f * 36 + 22, _rgba(gold, 255), _rgba(bg_rgb, 255))
+            elif "microscope" in prop or "telescope" in prop:
+                tilt_m = math.sin(phase) * 8
+                d.rounded_rectangle((cx_t - 64, cy_t + 68, cx_t + 64, cy_t + 90), radius=8, fill=_rgba(t_pal, 255))
+                d.line([(cx_t - 34, cy_t + 68), (cx_t - 34, cy_t - 20), (cx_t + 12, cy_t - 66)], fill=_rgba(t_pal, 255), width=16)
+                d.line([(cx_t - 10, cy_t - 86 + tilt_m), (cx_t + 46, cy_t - 20 + tilt_m)], fill=_rgba(gold, 255), width=24)
+            elif "hourglass" in prop:
+                d.polygon([(cx_t - 58, cy_t - 78), (cx_t + 58, cy_t - 78), (cx_t, cy_t)], fill=_rgba(white, 230), outline=_rgba(t_pal, 255), width=6)
+                d.polygon([(cx_t - 58, cy_t + 78), (cx_t + 58, cy_t + 78), (cx_t, cy_t)], fill=_rgba(white, 230), outline=_rgba(t_pal, 255), width=6)
+                sand_h = int(34 * (0.3 + 0.7 * t))
+                d.polygon([(cx_t - sand_h, cy_t + 74), (cx_t + sand_h, cy_t + 74), (cx_t, cy_t + 74 - sand_h)], fill=_rgba(gold, 255))
+            elif "laptop" in prop:
+                d.rounded_rectangle((cx_t - 78, cy_t - 66, cx_t + 78, cy_t + 36), radius=14, fill=_rgba((15, 23, 42), 255), outline=_rgba(t_pal, 255), width=6)
+                for li in range(3):
+                    bw = 50 + int(35 * math.sin(phase + li))
+                    d.line([(cx_t - 52, cy_t - 36 + li * 22), (cx_t - 52 + bw, cy_t - 36 + li * 22)], fill=_rgba(gold if li == 0 else (56, 189, 248), 255), width=8)
+                d.polygon([(cx_t - 96, cy_t + 40), (cx_t + 96, cy_t + 40), (cx_t + 78, cy_t + 64), (cx_t - 78, cy_t + 64)], fill=_rgba(t_pal, 255))
+            elif "books" in prop or "chalkboard" in prop:
+                d.rounded_rectangle((cx_t - 86, cy_t - 72, cx_t + 86, cy_t + 56), radius=14, fill=_rgba((6, 78, 59), 255), outline=_rgba(gold, 255), width=7)
+                for li in range(3):
+                    d.line([(cx_t - 56, cy_t - 36 + li * 28), (cx_t + 20 + math.sin(phase + li) * 28, cy_t - 36 + li * 28)], fill=_rgba(white, 235), width=7)
+            elif "compass" in prop:
+                d.ellipse((cx_t - 86, cy_t - 86, cx_t + 86, cy_t + 86), fill=_rgba(white, 255), outline=_rgba(t_pal, 255), width=8)
+                ang = phase
+                d.polygon([(cx_t + math.cos(ang) * 64, cy_t + math.sin(ang) * 64), (cx_t - math.sin(ang) * 14, cy_t + math.cos(ang) * 14), (cx_t + math.sin(ang) * 14, cy_t - math.cos(ang) * 14)], fill=_rgba((225, 29, 72), 255))
+            else:
+                d.rounded_rectangle((cx_t - 74, cy_t - 74, cx_t + 74, cy_t + 74), radius=20, fill=_rgba(white, 255), outline=_rgba(t_pal, 255), width=6)
+                d.rounded_rectangle((cx_t - 38, cy_t - 90, cx_t + 38, cy_t - 62), radius=8, fill=_rgba(gold, 255))
+                for li in range(3):
+                    yy = cy_t - 36 + li * 30
+                    d.line([(cx_t - 48, yy), (cx_t + 36 + math.sin(phase + li) * 12, yy)], fill=_rgba(t_pal, 255), width=9)
 
         else:
-            # Business / Data / Work & Study Tool Animations
-            if "gear" in prop:
-                _draw_gear(d, cx - 36, cy - 24, 78, 34, 8, f * 18, _rgba(primary_rgb, 255), _rgba(bg_rgb, 255))
-                _draw_gear(d, cx + 52, cy + 34, 62, 26, 8, -f * 18 + 22, _rgba(secondary_rgb, 255), _rgba(bg_rgb, 255))
-            elif "bar" in prop or "coins" in prop or "kpi" in prop:
+            b_pal = (primary_rgb, secondary_rgb, (217, 119, 6), (13, 148, 136))[int(badge or 0) % 4]
+            cx_b, cy_b = W * 0.50, H * 0.54
+            if "bar" in prop or "coins" in prop:
                 for bi in range(4):
-                    bh = 44 + (bi + 1) * 26 + math.sin(phase + bi) * 14
-                    bx = cx - 96 + bi * 52
-                    d.rounded_rectangle((bx, cy + 92 - bh, bx + 36, cy + 92), radius=8, fill=_rgba(secondary_rgb if bi == 3 else (accent_rgb if bi % 2 else primary_rgb), 255))
-            elif "radar" in prop or "bullseye" in prop or "compass" in prop:
-                for rr, col in ((112, primary_rgb), (76, white), (44, accent_rgb)):
+                    bh = 38 + (bi + 1) * 24 + math.sin(phase + bi) * 12
+                    bx = cx_b - 86 + bi * 46
+                    d.rounded_rectangle((bx, cy_b + 82 - bh, bx + 32, cy_b + 82), radius=7, fill=_rgba(gold if bi == 3 else b_pal, 255))
+            elif "rocket" in prop:
+                dy = math.sin(phase) * 16
+                d.polygon([(cx_b, cy_b - 96 + dy), (cx_b + 38, cy_b - 28 + dy), (cx_b - 38, cy_b - 28 + dy)], fill=_rgba((225, 29, 72), 255))
+                d.rounded_rectangle((cx_b - 30, cy_b - 36 + dy, cx_b + 30, cy_b + 44 + dy), radius=12, fill=_rgba(white, 255), outline=_rgba(b_pal, 255), width=5)
+                d.polygon([(cx_b - 18, cy_b + 44 + dy), (cx_b + 18, cy_b + 44 + dy), (cx_b, cy_b + 94 + dy)], fill=_rgba(gold, 255))
+            elif "donut" in prop:
+                sw = 210 + int(math.sin(phase) * 45)
+                d.pieslice((cx_b - 84, cy_b - 84, cx_b + 84, cy_b + 84), -90, -90 + sw, fill=_rgba(b_pal, 255))
+                d.pieslice((cx_b - 84, cy_b - 84, cx_b + 84, cy_b + 84), -90 + sw, 270, fill=_rgba(gold, 255))
+                d.ellipse((cx_b - 42, cy_b - 42, cx_b + 42, cy_b + 42), fill=_rgba(bg_rgb, 255))
+            elif "radar" in prop or "bullseye" in prop:
+                for rr, col in ((98, b_pal), (66, white), (36, (225, 29, 72))):
                     rp = rr + math.sin(phase) * 4
-                    d.ellipse((cx - rp, cy - rp, cx + rp, cy + rp), fill=_rgba(col, 255))
-                ang = phase
-                d.line([(cx, cy), (cx + math.cos(ang) * 95, cy + math.sin(ang) * 95)], fill=_rgba(gold, 255), width=9)
+                    d.ellipse((cx_b - rp, cy_b - rp, cx_b + rp, cy_b + rp), fill=_rgba(col, 255))
+                d.line([(cx_b, cy_b), (cx_b + math.cos(phase) * 86, cy_b + math.sin(phase) * 86)], fill=_rgba(gold, 255), width=8)
+            elif "lightbulb" in prop or "trophy" in prop:
+                glow = 62 + math.sin(phase) * 8
+                d.ellipse((cx_b - glow, cy_b - glow - 12, cx_b + glow, cy_b + glow - 12), fill=_rgba(gold, 255), outline=_rgba(white, 255), width=5)
+                d.rounded_rectangle((cx_b - 24, cy_b + 44, cx_b + 24, cy_b + 78), radius=8, fill=_rgba(b_pal, 255))
             else:
-                # Knowledge book / clipboard / laptop / innovation glowing star
-                d.rounded_rectangle((cx - 88, cy - 86, cx + 88, cy + 86), radius=24, fill=_rgba(white, 255), outline=_rgba(primary_rgb, 255), width=6)
-                d.rounded_rectangle((cx - 46, cy - 102, cx + 46, cy - 72), radius=10, fill=_rgba(secondary_rgb, 255))
-                for li in range(3):
-                    yy = cy - 42 + li * 34
-                    w_bar = 104 - (li * 14) + math.sin(phase + li) * 8
-                    d.line([(cx - 56, yy), (cx - 56 + w_bar, yy)], fill=_rgba(accent_rgb if li == 1 else primary_rgb, 255), width=11)
-                chk_r = 28 + math.sin(phase) * 4
-                d.ellipse((cx + 58 - chk_r, cy + 52 - chk_r, cx + 58 + chk_r, cy + 52 + chk_r), fill=_rgba((16, 185, 129), 255), outline=_rgba(white, 255), width=4)
-                d.line([(cx + 46, cy + 52), (cx + 55, cy + 62), (cx + 72, cy + 42)], fill=_rgba(white, 255), width=6)
+                d.arc((cx_b - 92, cy_b - 68, cx_b + 92, cy_b + 116), 180, 360, fill=_rgba(_blend(bg_rgb, b_pal, 0.25), 255), width=22)
+                sw_g = 180 + int(125 + math.sin(phase) * 35)
+                d.arc((cx_b - 92, cy_b - 68, cx_b + 92, cy_b + 116), 180, sw_g, fill=_rgba(gold, 255), width=22)
+                ang = math.radians(sw_g)
+                d.line([(cx_b, cy_b + 24), (cx_b + math.cos(ang) * 76, cy_b + 24 + math.sin(ang) * 76)], fill=_rgba(b_pal, 255), width=9)
 
         frames.append(im.resize((size, size), Image.Resampling.LANCZOS))
 
-    return _save_animated_gif(frames, path, duration_ms=90)
+    return _save_animated_gif(frames, path, duration_ms=95)
+
+
+def build_visual_assets_zip(category: str = "all") -> Path:
+    """
+    Build (or return cached) 1-Click downloadable ZIP archive of animated GIF assets.
+    Supports category='all' (all 520 assets organized in 10 folders) or any single category (52 assets).
+    """
+    cat = (category or "all").strip().lower()
+    if cat != "all" and not any(v["category"] == cat for v in VISUAL_ASSET_CATALOG.values()):
+        cat = "all"
+
+    zip_path = OUTPUTS_DIR / f"Khmer_AI_Animations_{cat}_v12_6.zip"
+    if zip_path.exists() and zip_path.stat().st_size > 2048:
+        return zip_path
+
+    items = list_visual_assets(None if cat == "all" else cat)
+
+    def _render_item(meta: dict) -> tuple[str, bytes]:
+        aid = meta["id"]
+        c_name = meta["category"]
+        gif_data = get_visual_asset_gif(
+            aid,
+            (15, 35, 66),
+            (13, 148, 136),
+            (217, 119, 6),
+            bg_rgb=(248, 250, 252),
+        )
+        safe_en = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in meta["label_en"]).strip("_")
+        arc_path = f"{c_name}/{aid}_{safe_en[:32]}.gif" if cat == "all" else f"{aid}_{safe_en[:32]}.gif"
+        return arc_path, gif_data
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        rendered = list(pool.map(_render_item, items))
+
+    tmp_zip = OUTPUTS_DIR / f".tmp_{zip_path.name}"
+    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+        manifest_lines = [
+            f"Khmer AI Studio v12.6 PRO MAX - Animated Visuals Pack ({cat}: {len(rendered)} GIFs)",
+            "100% Free Forever • Compatible with Microsoft PowerPoint, Canva & Video Editors",
+            "",
+        ]
+        for arc_path, gif_data in rendered:
+            zf.writestr(arc_path, gif_data)
+            manifest_lines.append(arc_path)
+        zf.writestr("README_ASSETS.txt", "\n".join(manifest_lines).encode("utf-8"))
+
+    tmp_zip.replace(zip_path)
+    return zip_path
