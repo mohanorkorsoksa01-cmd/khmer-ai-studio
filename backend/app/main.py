@@ -63,8 +63,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.4 PRO MAX — 96 Diverse Slide Styles, 54 Canva/Novoresume CV Layouts & 9-in-1 Suite",
-    version="12.4.0",
+    title="Khmer AI Studio v12.5 PRO MAX — Full-Textbook Slide Architect, Pure Khmer/EN CV & 9-in-1 Suite",
+    version="12.5.0",
     lifespan=_lifespan,
 )
 
@@ -127,7 +127,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.4.0",
+        "version": "12.5.0",
         "modules_count": 9,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),

@@ -437,6 +437,28 @@ _HEADING_START_RE = re.compile(
     re.IGNORECASE,
 )
 
+_TOC_LEADER_RE = re.compile(
+    r"(?:[.…·\-_]{4,}|\.{3,})\s*(?:sess\s*)?[០-៩0-9a-zA-Z\s\-]{0,18}$",
+    re.IGNORECASE,
+)
+
+
+def is_toc_line(line: str) -> bool:
+    """Detect Table-of-Contents leader lines ('១.២.២ សិទ្ធិ..... 13') and TOC headers."""
+    s = (line or "").strip()
+    if not s:
+        return True
+    low = s.lower()
+    if re.fullmatch(r"(?:មាតិកា|តារាងមាតិកា|table\s+of\s+contents|contents)[៖:\s]*", low):
+        return True
+    if _TOC_LEADER_RE.search(s):
+        return True
+    if re.search(r"(?:\.\s*){5,}[០-៩0-9]{0,5}\s*$", s):
+        return True
+    if s.count(".") + s.count("-") >= 8 and len(re.findall(r"[\u1780-\u17B3]", s)) < 35:
+        return True
+    return False
+
 
 def is_ocr_garbage_line(line: str) -> bool:
     """
@@ -632,10 +654,10 @@ def clean_extracted_khmer_document(text: str) -> str:
         if not ln:
             _flush()
             continue
-        if is_ocr_garbage_line(ln):
+        if is_ocr_garbage_line(ln) or is_toc_line(ln):
             continue
         ln = clean_inline_ocr_noise(ln)
-        if not ln or is_ocr_garbage_line(ln):
+        if not ln or is_ocr_garbage_line(ln) or is_toc_line(ln):
             continue
 
         is_new_block = bool(_HEADING_START_RE.match(ln)) or (len(ln) < 75 and ln.endswith(("៖", ":")))

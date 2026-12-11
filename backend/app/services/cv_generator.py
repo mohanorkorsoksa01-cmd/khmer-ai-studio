@@ -29,7 +29,10 @@ import uuid
 from typing import Any, Optional
 
 import httpx
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    np = None  # type: ignore
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -57,7 +60,7 @@ ALLOWED_KM_FONTS = ("Khmer OS Siemreap", "Khmer OS Battambang")
 _KHMER_CHAR_RE = re.compile(r"[\u1780-\u17FF]")
 _PAREN_EN_DUP_RE = re.compile(r"\s*\([A-Za-z0-9\s/&,.\-]+\)")
 _PAREN_KM_DUP_RE = re.compile(r"[\u1780-\u17FF][\u1780-\u17FF\s.,។៖/\-]*\(([^)]+)\)")
-_TOFU_GLYPH_RE = re.compile(r"[📞✉️📍🌐▸✦▪◆❖★☆■□▪▫➤➔➢➜●○]")
+_TOFU_GLYPH_RE = re.compile(r"[\uE000-\uF8FF📞✉️📍🌐▸✦▪◆❖★☆■□▫➤➔➢➜●○]")
 
 _UNIVERSAL_TECH_WORDS = {
     "IT", "AI", "SQL", "VBA", "SAP", "HR", "KPI", "OKR", "ATS", "CRM", "ERP",
@@ -268,40 +271,41 @@ def process_cv_photo(
     im = ImageEnhance.Sharpness(im).enhance(1.12)
 
     w, h = im.size
-    arr = np.asarray(im, dtype=np.float32)
-
-    # 1. Backdrop reference color from top corners
-    pad_w = max(4, min(20, w // 12))
-    pad_h = max(4, min(20, h // 12))
-    tl = arr[:pad_h, :pad_w, :].mean(axis=(0, 1))
-    tr = arr[:pad_h, w - pad_w :, :].mean(axis=(0, 1))
-    bg_est = (tl + tr) * 0.5
-    fg_dist = np.linalg.norm(arr - bg_est, axis=2)
-    fg_mask = fg_dist > 22.0
-
-    # 2. YCbCr skin-tone mask for face centering
-    R, G, B = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-    cb = 128.0 - 0.168736 * R - 0.331264 * G + 0.5 * B
-    cr = 128.0 + 0.5 * R - 0.418688 * G - 0.081312 * B
-    skin_mask = (cb >= 77.0) & (cb <= 127.0) & (cr >= 133.0) & (cr <= 173.0)
-
     face_cx = w * 0.5
     head_top_y: Optional[float] = None
 
-    ys_skin, xs_skin = np.where(skin_mask[: int(h * 0.75), :])
-    if len(xs_skin) > max(40, int(w * h * 0.008)):
-        face_cx = float(np.median(xs_skin))
-        head_top_y = float(np.percentile(ys_skin, 3))
+    if np is not None:
+        arr = np.asarray(im, dtype=np.float32)
 
-    ys_fg, xs_fg = np.where(fg_mask[: int(h * 0.8), :])
-    if len(ys_fg) > max(60, int(w * h * 0.015)):
-        fg_top = float(np.percentile(ys_fg, 2))
-        if head_top_y is None:
-            face_cx = float(np.median(xs_fg))
-            head_top_y = fg_top
-        else:
-            # Hair usually starts slightly above skin top
-            head_top_y = max(0.0, min(head_top_y, fg_top + (head_top_y - fg_top) * 0.35))
+        # 1. Backdrop reference color from top corners
+        pad_w = max(4, min(20, w // 12))
+        pad_h = max(4, min(20, h // 12))
+        tl = arr[:pad_h, :pad_w, :].mean(axis=(0, 1))
+        tr = arr[:pad_h, w - pad_w :, :].mean(axis=(0, 1))
+        bg_est = (tl + tr) * 0.5
+        fg_dist = np.linalg.norm(arr - bg_est, axis=2)
+        fg_mask = fg_dist > 22.0
+
+        # 2. YCbCr skin-tone mask for face centering
+        R, G, B = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        cb = 128.0 - 0.168736 * R - 0.331264 * G + 0.5 * B
+        cr = 128.0 + 0.5 * R - 0.418688 * G - 0.081312 * B
+        skin_mask = (cb >= 77.0) & (cb <= 127.0) & (cr >= 133.0) & (cr <= 173.0)
+
+        ys_skin, xs_skin = np.where(skin_mask[: int(h * 0.75), :])
+        if len(xs_skin) > max(40, int(w * h * 0.008)):
+            face_cx = float(np.median(xs_skin))
+            head_top_y = float(np.percentile(ys_skin, 3))
+
+        ys_fg, xs_fg = np.where(fg_mask[: int(h * 0.8), :])
+        if len(ys_fg) > max(60, int(w * h * 0.015)):
+            fg_top = float(np.percentile(ys_fg, 2))
+            if head_top_y is None:
+                face_cx = float(np.median(xs_fg))
+                head_top_y = fg_top
+            else:
+                # Hair usually starts slightly above skin top
+                head_top_y = max(0.0, min(head_top_y, fg_top + (head_top_y - fg_top) * 0.35))
 
     if shape == "circle":
         side = min(w, h)
@@ -536,7 +540,31 @@ def _add_dual_accent_rule(doc_or_cell, primary: tuple[int, int, int], secondary:
 
 
 def _clean_no_tofu(text: str) -> str:
-    return _TOFU_GLYPH_RE.sub("", str(text or "")).strip()
+    s = _TOFU_GLYPH_RE.sub("", str(text or ""))
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
+def _polish_khmer_cv_prose(text: str) -> str:
+    """Fix awkward machine-translation phrasing into dignified official Cambodian Khmer."""
+    s = _clean_no_tofu(text)
+    if not s:
+        return ""
+    repls = (
+        ("មតិយោបល់ជឿជាក់លើចិត្តខ្ពស់ក្នុងភាពជា", "អ្នកជំនាញវិជ្ជាជីវៈដែលមានបទពិសោធន៍ខ្ពស់ក្នុងតួនាទីជា"),
+        ("វិជ្ជាជីវៈវិជ្ជាជីវៈ", "វិជ្ជាជីវៈ"),
+        ("រដ្ឋកម្ពុជា", "ព្រះរាជាណាចក្រកម្ពុជា"),
+        ("ក្រុមច្បាប់", "ការិយាល័យមេធាវី"),
+        ("កាត់ទោសពាក្យស្នើសុំ", "តាមដាននីតិវិធីចុះបញ្ជីពាក្យស្នើសុំ"),
+        ("ឯកសារ និងកាត់ទោស", "រៀបចំឯកសារ និងតាមដាននីតិវិធី"),
+        ("សេចក្តីព្រាង ពិនិត្យ និងចរចា", "ព្រាង ពិនិត្យ និងចរចា"),
+        ("សាលាដំបូងនៃកម្ពុជា", "សាលាដំបូងនៃព្រះរាជាណាចក្រកម្ពុជា"),
+        ("តុលាការកំពូលនៃកម្ពុជា", "តុលាការកំពូលនៃព្រះរាជាណាចក្រកម្ពុជា"),
+        ("បរិមាណខ្ពស់នៃកិច្ចសន្យាពាណិជ្ជកម្ម", "កិច្ចសន្យាពាណិជ្ជកម្មជាច្រើន"),
+    )
+    for bad, good in repls:
+        if bad in s:
+            s = s.replace(bad, good)
+    return re.sub(r"\s{2,}", " ", s).strip()
 
 
 def _add_styled_para(
@@ -568,7 +596,10 @@ def _add_styled_para(
     if bullet and clean:
         p.paragraph_format.left_indent = Inches(0.18)
         p.paragraph_format.first_line_indent = Inches(-0.12)
-        clean = f"•  {clean.lstrip('•-*–— ')}"
+        stripped = clean.lstrip("•▪▸✦❖★☆■□▫➤➔➢➜●○-*–—\u200b ")
+        if not stripped:
+            return p
+        clean = f"•  {stripped}"
 
     if is_khmer:
         # segment_words=False avoids zero-width-space width distortion in Word table columns!
@@ -693,7 +724,28 @@ _KH_TO_EN_GLOSSARY: list[tuple[str, str]] = [
 _EN_TO_KH_GLOSSARY: list[tuple[str, str]] = [
     ("Royal University of Law and Economics", "សាកលវិទ្យាល័យភូមិន្ទនីតិសាស្ត្រ និងវិទ្យាសាស្ត្រសេដ្ឋកិច្ច"),
     ("Royal University of Phnom Penh", "សាកលវិទ្យាល័យភូមិន្ទភ្នំពេញ"),
+    ("National University of Management", "សាកលវិទ្យាល័យជាតិគ្រប់គ្រង"),
+    ("Build Bright University", "សាកលវិទ្យាល័យបៀលប្រាយ"),
+    ("ACLEDA University of Business", "សាកលវិទ្យាល័យអេស៊ីលីដា"),
+    ("Institute of Finance and Accounting", "វិទ្យាស្ថានហិរញ្ញវត្ថុ និងគណនេយ្យ"),
+    ("Bar Association of the Kingdom of Cambodia", "គណៈមេធាវីនៃព្រះរាជាណាចក្រកម្ពុជា"),
+    ("Ministry of Culture and Fine Arts", "ក្រសួងវប្បធម៌ និងវិចិត្រសិល្បៈ"),
+    ("Ministry of Commerce", "ក្រសួងពាណិជ្ជកម្ម"),
+    ("Courts of First Instance", "សាលាដំបូង"),
+    ("Court of Appeal", "សាលាឧទ្ធរណ៍"),
+    ("Supreme Court", "តុលាការកំពូល"),
+    ("Kingdom of Cambodia", "ព្រះរាជាណាចក្រកម្ពុជា"),
     ("Leading University in Cambodia", "សាកលវិទ្យាល័យឈានមុខនៅកម្ពុជា"),
+    ("Litigation and Dispute Resolution", "វិវាទ និងដំណោះស្រាយវិវាទ"),
+    ("Corporate and Commercial Law", "ច្បាប់សាជីវកម្ម និងពាណិជ្ជកម្ម"),
+    ("Contract Drafting and Negotiation", "ការព្រាង និងការចរចាកិច្ចសន្យា"),
+    ("Intellectual Property Protection", "ការការពារកម្មសិទ្ធិបញ្ញា"),
+    ("Regulatory Compliance", "អនុលោមភាពតាមបទប្បញ្ញត្តិ"),
+    ("Legal Research", "ការស្រាវជ្រាវផ្នែកច្បាប់"),
+    ("Attorney-at-Law", "មេធាវី"),
+    ("Lecturer in Law", "សាស្ត្រាចារ្យច្បាប់"),
+    ("Court Clerk", "ក្រឡាបញ្ជី"),
+    ("Lawyer", "មេធាវី"),
     ("Senior Internal Auditor", "សវនករផ្ទៃក្នុងជាន់ខ្ពស់"),
     ("Internal Audit Officer", "មន្ត្រីសវនកម្មផ្ទៃក្នុង"),
     ("Internal Audit Unit", "អង្គភាពសវនកម្មផ្ទៃក្នុង"),
@@ -703,6 +755,9 @@ _EN_TO_KH_GLOSSARY: list[tuple[str, str]] = [
     ("Data Analysis", "ការវិភាគទិន្នន័យ"),
     ("Strategic Management", "ការគ្រប់គ្រងយុទ្ធសាស្ត្រ"),
     ("Professional Fluency", "ល្អប្រសើរ"),
+    ("Master of Private Law", "បរិញ្ញាបត្រជាន់ខ្ពស់នីតិឯកជន"),
+    ("Bachelor of Laws", "បរិញ្ញាបត្រនីតិសាស្ត្រ"),
+    ("Bachelor of Management", "បរិញ្ញាបត្រគ្រប់គ្រង"),
     ("Master's Degree", "បរិញ្ញាបត្រជាន់ខ្ពស់"),
     ("Bachelor's Degree", "បរិញ្ញាបត្រ"),
     ("Phnom Penh", "រាជធានីភ្នំពេញ"),
@@ -964,10 +1019,143 @@ async def _enforce_cv_language_purity(
 
     def _finalize_km(s: str) -> str:
         res = tr_km_map.get(s, s)
-        return _clean_no_tofu(res)
+        return _polish_khmer_cv_prose(res)
 
     cv = _apply_km(cv, _finalize_km)
     return _normalize_cv_dict(cv, is_khmer=True)
+
+
+_SKIP_SECTION_HEADERS = {
+    "professional experience", "work experience", "experience", "employment history",
+    "career history", "education", "academic background", "qualifications",
+    "certifications", "certifications & training", "skills", "core competencies",
+    "បទពិសោធន៍ការងារ", "បទពិសោធន៍វិជ្ជាជីវៈ", "ប្រវត្តិការសិក្សា", "ការអប់រំ", "ជំនាញឯកទេស",
+}
+_BULLET_START_RE = re.compile(r"^[\uE000-\uF8FF•▪▸✦❖★☆■□▫➤➔➢➜●○\-–—*]+\s*")
+_DATE_OR_PERIOD_RE = re.compile(r"(?:19|20)\d{2}|present|បច្ចុប្បន្ន|since\s+\d{4}", re.IGNORECASE)
+
+
+def _infer_role_accurate_skills(role: str, context_text: str, is_km: bool) -> list[str]:
+    """Infer accurate, role-appropriate domain skills when skills_text was left blank (NEVER fake audit/data skills!)."""
+    blob = f"{role}\n{context_text}".lower()
+    if any(k in blob for k in ("lawyer", "attorney", "legal", "law", "litigation", "court", "មេធាវី", "ច្បាប់", "តុលាការ", "នីតិ")):
+        return (
+            ["វិវាទ និងដំណោះស្រាយវិវាទ", "ច្បាប់សាជីវកម្ម និងពាណិជ្ជកម្ម", "ការព្រាង និងការចរចាកិច្ចសន្យា", "ការការពារកម្មសិទ្ធិបញ្ញា", "អនុលោមភាព និងការប្រឹក្សាច្បាប់"]
+            if is_km
+            else ["Litigation & Dispute Resolution", "Corporate & Commercial Law", "Contract Drafting & Negotiation", "Intellectual Property Protection", "Regulatory Compliance & Advisory"]
+        )
+    if any(k in blob for k in ("lecturer", "professor", "teacher", "instructor", "faculty", "សាស្ត្រាចារ្យ", "គ្រូបង្រៀន", "បង្រៀន")):
+        return (
+            ["ការបង្រៀន និងអភិវឌ្ឍកម្មវិធីសិក្សា", "ការស្រាវជ្រាវ និងវិភាគឯកសារ", "ការវាយតម្លៃសមត្ថភាពនិស្សិត", "ការណែនាំ និងបណ្តុះបណ្តាល", "ជំនាញបទបង្ហាញ និងទំនាក់ទំនង"]
+            if is_km
+            else ["Curriculum Design & Teaching", "Academic Research & Writing", "Student Assessment & Mentoring", "Executive Presentation Skills", "Higher Education Instruction"]
+        )
+    if any(k in blob for k in ("audit", "account", "finance", "tax", "សវនកម្ម", "គណនេយ្យ", "ហិរញ្ញវត្ថុ")):
+        return (
+            ["សវនកម្មផ្ទៃក្នុង និងអនុលោមភាព", "គណនេយ្យ និងរបាយការណ៍ហិរញ្ញវត្ថុ", "ការវាយតម្លៃហានិភ័យ", "ការវិភាគទិន្នន័យហិរញ្ញវត្ថុ", "ស្តង់ដារគណនេយ្យអន្តរជាតិ (IFRS)"]
+            if is_km
+            else ["Internal Audit & Compliance", "Financial Reporting & IFRS", "Risk Assessment & Governance", "Financial Data Analysis", "Internal Controls"]
+        )
+    return (
+        ["ការគ្រប់គ្រង និងសម្របសម្រួលការងារ", "ការរៀបចំផែនការយុទ្ធសាស្ត្រ", "ទំនាក់ទំនងវិជ្ជាជីវៈ និងការចរចា", "ការដោះស្រាយបញ្ហា និងការវិភាគ", "ការគ្រប់គ្រងឯកសារការិយាល័យ"]
+        if is_km
+        else ["Operations & Project Management", "Strategic Planning", "Stakeholder Communication", "Analytical Problem Solving", "Microsoft Office Suite"]
+    )
+
+
+def _parse_freeform_experience_entries(raw_text: str) -> list[dict[str, Any]]:
+    """Parse both pipe-delimited ('Role | Org | Date | Detail') and real multi-line Word CV blocks."""
+    lines = [ln.strip() for ln in (raw_text or "").splitlines() if ln.strip()]
+    entries: list[dict[str, Any]] = []
+    cur: Optional[dict[str, Any]] = None
+
+    for raw_ln in lines:
+        cleaned = _clean_no_tofu(_BULLET_START_RE.sub("", raw_ln))
+        if not cleaned or cleaned.lower().rstrip(":៖") in _SKIP_SECTION_HEADERS:
+            continue
+
+        has_bullet = bool(_BULLET_START_RE.match(raw_ln))
+        if "|" in raw_ln and not has_bullet:
+            parts = [_clean_no_tofu(p) for p in raw_ln.split("|")]
+            entries.append(
+                {
+                    "role": parts[0],
+                    "organization": parts[1] if len(parts) > 1 else "",
+                    "period": parts[2] if len(parts) > 2 else "",
+                    "bullets": [parts[3]] if len(parts) > 3 and parts[3] else [],
+                }
+            )
+            cur = entries[-1]
+            continue
+
+        if has_bullet:
+            if cur is None:
+                cur = {"role": "Professional Experience", "organization": "", "period": "", "bullets": []}
+                entries.append(cur)
+            if cleaned not in cur["bullets"]:
+                cur["bullets"].append(cleaned)
+            continue
+
+        # Header or organization sub-line without pipes
+        looks_like_date_role = bool(_DATE_OR_PERIOD_RE.search(cleaned)) and len(cleaned) <= 130
+        if looks_like_date_role:
+            # Split 'Role — Period' or 'Role, Org (Period)' cleanly if separated by tabs/multi-spaces
+            role_part, org_part, per_part = cleaned, "", ""
+            m_per = re.search(
+                r"((?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)?\s*(?:19|20)\d{2}\s*[–\-–to]+\s*(?:Present|បច្ចុប្បន្ន|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)?[a-z]*\s*(?:19|20)\d{2}))",
+                cleaned,
+                re.IGNORECASE,
+            )
+            if m_per:
+                per_part = m_per.group(1).strip(" ,;-–")
+                role_part = (cleaned[: m_per.start()] + " " + cleaned[m_per.end() :]).strip(" ,;|\t-–")
+            cur = {"role": role_part or cleaned, "organization": org_part, "period": per_part, "bullets": []}
+            entries.append(cur)
+        elif cur is not None and not cur["organization"] and not cur["bullets"] and len(cleaned) <= 95:
+            cur["organization"] = cleaned
+        elif cur is not None and len(cleaned) > 70:
+            if cleaned not in cur["bullets"]:
+                cur["bullets"].append(cleaned)
+        else:
+            cur = {"role": cleaned, "organization": "", "period": "", "bullets": []}
+            entries.append(cur)
+
+    return entries
+
+
+def _parse_freeform_education_entries(raw_text: str) -> list[dict[str, str]]:
+    """Parse both pipe-delimited and real multi-line Education entries."""
+    lines = [ln.strip() for ln in (raw_text or "").splitlines() if ln.strip()]
+    entries: list[dict[str, str]] = []
+    cur: Optional[dict[str, str]] = None
+
+    for raw_ln in lines:
+        cleaned = _clean_no_tofu(_BULLET_START_RE.sub("", raw_ln))
+        if not cleaned or cleaned.lower().rstrip(":៖") in _SKIP_SECTION_HEADERS:
+            continue
+        if "|" in raw_ln:
+            parts = [_clean_no_tofu(p) for p in raw_ln.split("|")]
+            entries.append(
+                {
+                    "degree": parts[0],
+                    "institution": parts[1] if len(parts) > 1 else "",
+                    "period": parts[2] if len(parts) > 2 else "",
+                    "details": parts[3] if len(parts) > 3 else "",
+                }
+            )
+            cur = entries[-1]
+            continue
+
+        m_yr = re.search(r"((?:19|20)\d{2}(?:\s*[–\-]\s*(?:Present|(?:19|20)\d{2}))?)", cleaned)
+        if m_yr or cur is None or cur["institution"]:
+            per = m_yr.group(1) if m_yr else ""
+            deg = (cleaned[: m_yr.start()] + " " + cleaned[m_yr.end() :]).strip(" ,;-–") if m_yr else cleaned
+            cur = {"degree": deg or cleaned, "institution": "", "period": per, "details": ""}
+            entries.append(cur)
+        else:
+            cur["institution"] = cleaned
+
+    return entries
 
 
 # =============================================================================
@@ -1031,9 +1219,14 @@ async def _structure_and_enhance_cv_data(
             f"Return STRICT JSON in {lang_label}:\n"
             f"{json.dumps(schema_hint, ensure_ascii=False)}"
         )
-        raw = await ai.generate_text(user_p, system_prompt=sys_p, expect_json=True, timeout_sec=36.0)
+        raw = await ai.generate_text(user_p, system_prompt=sys_p, expect_json=True, timeout_sec=48.0)
         if raw:
             parsed = _extract_json(raw)
+            if not (parsed and isinstance(parsed, dict) and parsed.get("full_name")):
+                # 1 focused retry when primary JSON parsing fails on long input
+                raw_retry = await ai.generate_text(user_p, system_prompt=sys_p, expect_json=True, timeout_sec=48.0)
+                if raw_retry:
+                    parsed = _extract_json(raw_retry)
             if parsed and isinstance(parsed, dict) and parsed.get("full_name"):
                 if not str(raw_profile.get("references_text") or "").strip():
                     parsed["references"] = []
@@ -1042,6 +1235,53 @@ async def _structure_and_enhance_cv_data(
 
     fb = _fallback_structure_cv(raw_profile, target_lang)
     return await _enforce_cv_language_purity(ai, fb, target_lang)
+
+
+async def _translate_structured_cv_json(
+    ai: AIClient,
+    source_cv: dict[str, Any],
+    target_lang: str,
+    role_hint: str = "",
+) -> dict[str, Any]:
+    """Derive secondary-language CV (1-to-1 structure alignment) from already-structured primary CV."""
+    lang_label = (
+        "100% PURE Formal Cambodian Khmer ONLY (Chuon Nath standard — ZERO English words/parens; keep cover_letter in Pure English)"
+        if target_lang == "km"
+        else "100% PURE International Executive English ONLY (ZERO Khmer characters anywhere)"
+    )
+    if ai.has_live_ai():
+        sys_p = (
+            f"You are an Elite Bilingual Executive Resume Translator.\n"
+            f"Translate the JSON CV object 1-to-1 into {lang_label} WITHOUT omitting or inventing any job, bullet, degree, or date.\n"
+            "Keep email, phone, and references (if empty keep []) untouched. Return STRICT JSON ONLY matching the input schema."
+        )
+        raw = await ai.generate_text(
+            f"Translate 1-to-1 into {lang_label}:\n{json.dumps(source_cv, ensure_ascii=False)}",
+            system_prompt=sys_p,
+            expect_json=True,
+            timeout_sec=48.0,
+        )
+        if raw:
+            parsed = _extract_json(raw)
+            if parsed and isinstance(parsed, dict) and parsed.get("full_name"):
+                if not source_cv.get("references"):
+                    parsed["references"] = []
+                norm = _normalize_cv_dict(parsed, is_khmer=(target_lang == "km"))
+                return await _enforce_cv_language_purity(ai, norm, target_lang)
+
+    cloned = json.loads(json.dumps(source_cv, ensure_ascii=False))
+    if target_lang == "km":
+        # Replace pure-English summary cleanly if offline without live translation so Khmer CV has natural Chuon Nath summary
+        purified = await _enforce_cv_language_purity(ai, cloned, "km")
+        km_role = purified.get("job_title") or role_hint or "អ្នកជំនាញវិជ្ជាជីវៈ"
+        km_skills = purified.get("skills") or _infer_role_accurate_skills(km_role, "", is_km=True)
+        if _needs_en_to_km(purified.get("summary", "")):
+            purified["summary"] = (
+                f"អ្នកជំនាញវិជ្ជាជីវៈផ្នែក{km_role} ដែលមានបទពិសោធន៍ទូលំទូលាយក្នុងវិស័យ {', '.join(km_skills[:3])} "
+                "ប្រកបដោយសមត្ថភាពខ្ពស់ ក្រមសីលធម៌វិជ្ជាជីវៈ និងការប្តេជ្ញាចិត្តក្នុងការផ្តល់ដំណោះស្រាយប្រកបដោយគុណភាព និងប្រសិទ្ធភាព។"
+            )
+        return _normalize_cv_dict(purified, is_khmer=True)
+    return await _enforce_cv_language_purity(ai, cloned, "en")
 
 
 def _normalize_cv_dict(d: dict[str, Any], is_khmer: bool) -> dict[str, Any]:
@@ -1111,49 +1351,26 @@ def _parse_lines_list(raw: str) -> list[str]:
 def _fallback_structure_cv(raw: dict[str, Any], target_lang: str) -> dict[str, Any]:
     is_km = target_lang == "km"
     name = (raw.get("full_name") or ("ឈ្មោះពេញរបស់បេក្ខជន" if is_km else "Candidate Full Name")).strip()
-    role = (raw.get("target_role") or raw.get("job_title") or ("មន្ត្រីជំនាញ / អ្នកវិភាគ" if is_km else "Senior Specialist")).strip()
+    role = (raw.get("target_role") or raw.get("job_title") or ("មន្ត្រីជំនាញ" if is_km else "Senior Specialist")).strip()
     org = (raw.get("target_organization") or ("ស្ថាប័នគោលដៅ" if is_km else "Target Organization")).strip()
     rec_name = (raw.get("recipient_name") or "").strip()
 
-    exp_lines = _parse_lines_list(raw.get("experience_text", ""))
-    experiences = []
-    if exp_lines:
-        for ln in exp_lines:
-            parts = [p.strip() for p in ln.split("|")]
-            experiences.append(
-                {
-                    "role": parts[0],
-                    "organization": parts[1] if len(parts) > 1 else "",
-                    "period": parts[2] if len(parts) > 2 else "",
-                    "bullets": [parts[3]] if len(parts) > 3 else [parts[0]],
-                }
-            )
-    else:
+    experiences = _parse_freeform_experience_entries(raw.get("experience_text", ""))
+    if not experiences:
         experiences.append(
             {
                 "role": role,
                 "organization": "ស្ថាប័នជំនាញ" if is_km else "Professional Institution",
                 "period": "2022 – បច្ចុប្បន្ន" if is_km else "2022 – Present",
                 "bullets": [
-                    "គ្រប់គ្រង វិភាគទិន្នន័យ និងរៀបចំរបាយការណ៍ប្រកបដោយគុណភាព និងតម្លាភាពខ្ពស់។"
+                    "គ្រប់គ្រង និងអនុវត្តការងារជំនាញប្រកបដោយគុណភាព និងក្រមសីលធម៌វិជ្ជាជីវៈខ្ពស់។"
                     if is_km
-                    else "Led analytical workflows, internal compliance reviews, and executive reporting with high accuracy."
+                    else "Delivered core professional responsibilities, advisory reporting, and stakeholder coordination."
                 ],
             }
         )
 
-    edu_lines = _parse_lines_list(raw.get("education_text", ""))
-    education = []
-    for ln in edu_lines:
-        parts = [p.strip() for p in ln.split("|")]
-        education.append(
-            {
-                "degree": parts[0],
-                "institution": parts[1] if len(parts) > 1 else "",
-                "period": parts[2] if len(parts) > 2 else "",
-                "details": parts[3] if len(parts) > 3 else "",
-            }
-        )
+    education = _parse_freeform_education_entries(raw.get("education_text", ""))
     if not education:
         education.append(
             {
@@ -1164,21 +1381,25 @@ def _fallback_structure_cv(raw: dict[str, Any], target_lang: str) -> dict[str, A
             }
         )
 
-    skills = [s.strip() for s in (raw.get("skills_text") or "").replace("\n", ",").split(",") if s.strip()] or (
-        ["ការវិភាគទិន្នន័យ", "សវនកម្ម និងអនុលោមភាព", "ភាពជាអ្នកដឹកនាំ", "ការគ្រប់គ្រងឯកសារការិយាល័យ"]
-        if is_km
-        else ["Data Analysis & Evaluation", "Internal Audit & Compliance", "Strategic Management", "Microsoft Office Suite"]
-    )
-    languages = [s.strip() for s in (raw.get("languages_text") or "").replace("\n", ",").split(",") if s.strip()] or (
-        ["ភាសាខ្មែរ — ភាសាកំណើត", "ភាសាអង់គ្លេស — ល្អប្រសើរ"] if is_km else ["Khmer — Native", "English — Fluent"]
-    )
-    certs = _parse_lines_list(raw.get("certifications_text", ""))
-    refs = _parse_lines_list(raw.get("references_text", ""))
+    skills = [
+        _clean_no_tofu(s)
+        for s in (raw.get("skills_text") or "").replace("\n", ",").split(",")
+        if _clean_no_tofu(s)
+    ] or _infer_role_accurate_skills(role, raw.get("experience_text", ""), is_km=is_km)
+
+    languages = [
+        _clean_no_tofu(s)
+        for s in (raw.get("languages_text") or "").replace("\n", ",").split(",")
+        if _clean_no_tofu(s)
+    ] or (["ភាសាខ្មែរ — ភាសាកំណើត", "ភាសាអង់គ្លេស — ល្អប្រសើរ"] if is_km else ["Khmer — Native", "English — Fluent"])
+    certs = [_clean_no_tofu(x) for x in _parse_lines_list(raw.get("certifications_text", "")) if _clean_no_tofu(x)]
+    refs = [_clean_no_tofu(x) for x in _parse_lines_list(raw.get("references_text", "")) if _clean_no_tofu(x)]
 
     summary = (raw.get("summary_text") or "").strip() or (
-        f"អ្នកជំនាញដែលមានបទពិសោធន៍ និងការប្តេជ្ញាចិត្តខ្ពស់ក្នុងតួនាទីជា {role} ដោយមានសមត្ថភាពវិភាគទិន្នន័យច្បាស់លាស់ ការគ្រប់គ្រងការងារប្រកបដោយប្រសិទ្ធភាព និងក្រមសីលធម៌វិជ្ជាជីវៈខ្ពស់។"
+        f"អ្នកជំនាញវិជ្ជាជីវៈផ្នែក{role} ដែលមានបទពិសោធន៍ទូលំទូលាយក្នុងវិស័យ {', '.join(skills[:3])} "
+        "ប្រកបដោយសមត្ថភាពខ្ពស់ ក្រមសីលធម៌វិជ្ជាជីវៈ និងការប្តេជ្ញាចិត្តក្នុងការផ្តល់ប្រឹក្សា និងដំណោះស្រាយប្រកបដោយគុណភាព និងប្រសិទ្ធភាព។"
         if is_km
-        else f"Results-driven {role} with strong analytical rigor, institutional governance expertise, and a proven track record of delivering accurate reports and high-impact organizational outcomes."
+        else f"Accomplished {role} with proven expertise in {', '.join(skills[:3])}, delivering rigorous advisory support, strategic execution, and high-impact outcomes."
     )
 
     # Cover Letter data in Pure English ALWAYS (translated/purified in _enforce_cv_language_purity)
@@ -2356,15 +2577,26 @@ async def generate_cv_and_cover_letter(
     clean_font_km = font_km if font_km in ALLOWED_KM_FONTS else FONT_KHMER_BODY
 
     cv_langs = ["km", "en"] if language == "both" else (["en"] if language == "en" else ["km"])
-    # Ensure we always have English data ready if Cover Letter is enabled!
+    # Coordinated sequential dual-language pipeline so Khmer & English CVs align 1-to-1!
+    raw_blob = f"{profile.get('job_title', '')} {profile.get('experience_text', '')} {profile.get('summary_text', '')}"
+    input_is_khmer = len(re.findall(r"[\u1780-\u17FF]", raw_blob)) >= len(re.findall(r"[A-Za-z]", raw_blob))
+    primary_lang = "km" if (input_is_khmer and "km" in cv_langs) or language == "km" else "en"
+
+    by_lang: dict[str, dict[str, Any]] = {}
+    primary_cv = await _structure_and_enhance_cv_data(ai, profile, target_lang=primary_lang)
+    by_lang[primary_lang] = primary_cv
+
     need_langs = list(cv_langs)
     if include_cover_letter and "en" not in need_langs:
         need_langs.append("en")
-
-    structured_results = await asyncio.gather(
-        *[_structure_and_enhance_cv_data(ai, profile, target_lang=lg) for lg in need_langs]
-    )
-    by_lang: dict[str, dict[str, Any]] = dict(zip(need_langs, structured_results))
+    for lg in need_langs:
+        if lg not in by_lang:
+            by_lang[lg] = await _translate_structured_cv_json(
+                ai,
+                primary_cv,
+                target_lang=lg,
+                role_hint=str(profile.get("job_title") or profile.get("target_role") or ""),
+            )
 
     # Double-guard: omit References when user left blank
     if not str(profile.get("references_text") or "").strip():

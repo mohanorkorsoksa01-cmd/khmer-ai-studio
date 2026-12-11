@@ -30,6 +30,7 @@ from ..core.khmer_integrity import (
     clean_extracted_khmer_document,
     is_khmer_text,
     is_ocr_garbage_line,
+    is_toc_line,
     normalize_khmer,
     split_long_khmer_sentence,
     truncate_khmer_clean,
@@ -816,24 +817,42 @@ Preserve exact reading order from top to bottom. Do NOT translate or summarize."
     ) -> PresentationBlueprint:
         clean_src = clean_extracted_khmer_document(source_text or "")
 
-        # Smart Executive Auto Slide Count (slide_count == 0):
-        # Scales gracefully for books of ANY page count (10 to 500+ pages!) into a crisp,
-        # cohesive executive/teaching deck (8–26 slides) instead of exploding into 500+ raw slides!
-        # Users who explicitly want a custom count (e.g., 40 or 60) still get their exact count.
+        # Smart Proportional Textbook Auto Slide Count (slide_count == 0):
+        # Scales proportionally for 10 to 200+ page textbooks so 100+ page books get rich,
+        # complete chapter-by-chapter slide coverage (50–110 slides) instead of only <10-30!
         src_len = len(clean_src)
         if slide_count <= 0:
-            if src_len < 1500:
+            if src_len < 1800:
                 target_slides = 9
             elif src_len < 6000:
-                target_slides = 13
-            elif src_len < 18000:
-                target_slides = 18
-            elif src_len < 55000:
-                target_slides = 24
+                target_slides = 14
+            elif src_len < 16000:
+                target_slides = 22
+            elif src_len < 40000:
+                target_slides = 34
+            elif src_len < 90000:
+                target_slides = 52
+            elif src_len < 160000:
+                target_slides = 72
             else:
-                target_slides = 30
+                target_slides = min(110, max(75, src_len // 2200))
         else:
             target_slides = max(3, slide_count)
+
+        # In Smart Local mode, plan directly across the FULL textbook cleanly without truncating into 7.6k excerpts!
+        if not self.has_live_ai():
+            return _build_faithful_local_blueprint(
+                topic=topic,
+                source_text=clean_src,
+                mode=mode,
+                slide_count=target_slides,
+                theme_id=theme_id,
+                audience=audience,
+                include_diagrams=include_diagrams,
+                include_cover=True,
+                include_summary=True,
+                domain=domain,
+            )
 
         # Single focused executive pass (<= 14 slides)
         if target_slides <= 14:
@@ -1505,14 +1524,23 @@ def _build_faithful_local_blueprint(
     paras = [
         p.strip()
         for p in clean_src.split("\n\n")
-        if p.strip() and not is_ocr_garbage_line(p) and not _SYLLABUS_NOISE_RE.search(p)
+        if p.strip()
+        and not is_ocr_garbage_line(p)
+        and not is_toc_line(p)
+        and not _SYLLABUS_NOISE_RE.search(p)
     ]
     raw_sections: list[tuple[str, list[str]]] = []
     cur_heading = title
     cur_points: list[str] = []
     seen_sents: set[str] = set()
 
+    def _clean_heading_str(h_raw: str) -> str:
+        hc = re.sub(r"[.…·\-_]{3,}\s*[០-៩0-9a-zA-Z\s]*$", "", h_raw.rstrip("៖:")).strip()
+        return truncate_khmer_clean(hc, 72)
+
     for p in paras:
+        if is_toc_line(p):
+            continue
         inline_hdr_m = re.match(
             r"^((?:[០-៩0-9]{1,2}\s*[.\-)]|ជំពូក|មេរៀន|ផ្នែក|មាត្រា)[^៖:\n]{2,55})[៖:]\s*(.{16,})$",
             p,
@@ -1521,19 +1549,27 @@ def _build_faithful_local_blueprint(
             if cur_points:
                 raw_sections.append((cur_heading, cur_points))
                 cur_points = []
-            cur_heading = truncate_khmer_clean(inline_hdr_m.group(1).strip(), 72)
+            h_cand = _clean_heading_str(inline_hdr_m.group(1))
+            if h_cand and not is_toc_line(h_cand):
+                cur_heading = h_cand
             for sent in _split_clean_sentences(inline_hdr_m.group(2)):
+                if is_toc_line(sent):
+                    continue
                 key = re.sub(r"\s+", "", sent[:48])
                 if key not in seen_sents:
                     seen_sents.add(key)
                     cur_points.append(sent)
         elif _is_section_heading(p):
-            if cur_points:
-                raw_sections.append((cur_heading, cur_points))
-                cur_points = []
-            cur_heading = truncate_khmer_clean(p.rstrip("៖:"), 72)
+            h_cand = _clean_heading_str(p)
+            if h_cand and not is_toc_line(h_cand):
+                if cur_points:
+                    raw_sections.append((cur_heading, cur_points))
+                    cur_points = []
+                cur_heading = h_cand
         else:
             for sent in _split_clean_sentences(p):
+                if is_toc_line(sent):
+                    continue
                 key = re.sub(r"\s+", "", sent[:48])
                 if key not in seen_sents:
                     seen_sents.add(key)
@@ -1541,16 +1577,29 @@ def _build_faithful_local_blueprint(
     if cur_points:
         raw_sections.append((cur_heading, cur_points))
 
-    slide_chunks: list[tuple[str, list[str]]] = []
+    # Merge tiny orphan OCR/fragment sections (<75 chars) in multi-section books into previous section
+    merged_sections: list[tuple[str, list[str]]] = []
     for sec_h, pts in raw_sections:
-        if not pts:
+        clean_pts = [pt for pt in pts if not is_toc_line(pt) and len(pt.strip()) >= 20]
+        if not clean_pts:
             continue
+        if len(raw_sections) > 10 and len(clean_pts) == 1 and len(clean_pts[0]) < 75:
+            if merged_sections:
+                merged_sections[-1][1].extend(clean_pts)
+            elif len(clean_pts[0]) >= 35:
+                merged_sections.append((sec_h, clean_pts))
+            continue
+        merged_sections.append((sec_h, clean_pts))
+
+    slide_chunks: list[tuple[str, list[str]]] = []
+    for sec_h, pts in merged_sections:
         if len(pts) <= 4:
             slide_chunks.append((sec_h, pts))
         else:
             for part_i, start in enumerate(range(0, len(pts), 4)):
                 sub_pts = pts[start : start + 4]
                 if len(sub_pts) < 2 and slide_chunks and slide_chunks[-1][0].startswith(sec_h[:25]):
+                    slide_chunks[-1][1].extend(sub_pts)
                     continue
                 h_label = sec_h if part_i == 0 else truncate_khmer_clean(f"{sec_h} (ត {part_i + 1})", 72)
                 slide_chunks.append((h_label, sub_pts))
@@ -1565,7 +1614,7 @@ def _build_faithful_local_blueprint(
     else:
         selected_chunks = list(slide_chunks)
 
-    if len(selected_chunks) < budget:
+    if len(selected_chunks) < budget and len(slide_chunks) <= 4:
         extra_frames = [
             (f"ទិដ្ឋភាពទូទៅ៖ {truncate_khmer_clean(title, 44)}", [
                 f"គោលបំណង និងសារៈសំខាន់នៃប្រធានបទ «{truncate_khmer_clean(title, 40)}» ក្នុងការអនុវត្តជាក់ស្តែង។",
@@ -1604,13 +1653,19 @@ def _build_faithful_local_blueprint(
 
     slides: list[SlideSpec] = []
     agenda_titles: list[str] = []
+    # Prefer clean base chapter/section headings (strip '(ត ...)' continuation suffixes for Agenda)
     for h, _ in selected_chunks:
-        if h != title and h not in agenda_titles:
-            agenda_titles.append(h)
+        base_h = re.sub(r"\s*\(ត\s*[០-៩0-9]+\)\s*$", "", h).strip()
+        if base_h and base_h != title and not is_toc_line(base_h) and base_h not in agenda_titles:
+            agenda_titles.append(base_h)
         if len(agenda_titles) >= 6:
             break
     if not agenda_titles:
-        agenda_titles = [h for h, _ in selected_chunks[:6]] or [
+        agenda_titles = [
+            re.sub(r"\s*\(ត\s*[០-៩0-9]+\)\s*$", "", h).strip()
+            for h, _ in selected_chunks[:6]
+            if not is_toc_line(h)
+        ] or [
             "សេចក្តីផ្តើម និងគោលបំណងសំខាន់",
             "ខ្លឹមសារស្នូល និងគោលការណ៍អនុវត្ត",
             "ការវិភាគចំណុចគន្លឹះ និងភស្តុតាង",
@@ -1687,7 +1742,8 @@ def _build_faithful_local_blueprint(
         elif include_diagrams and is_process_sec and n_pts >= 3 and ltype in ("key_points", "two_column") and prev_layout not in ("workflow", "roadmap"):
             ltype = "workflow" if idx % 2 == 0 else "roadmap"
 
-        if ltype in ("workflow", "roadmap", "hierarchy", "cycle", "kpi_cards", "pyramid", "chevron_process", "funnel") and n_pts < 3:
+        valid_diagram_pts = n_pts >= 3 and all(len(pt.strip()) >= 24 and not is_toc_line(pt) for pt in sec_pts)
+        if ltype in ("workflow", "roadmap", "hierarchy", "cycle", "kpi_cards", "pyramid", "chevron_process", "funnel") and not valid_diagram_pts:
             ltype = "visual_explain" if prev_layout != "visual_explain" else "layered_cards"
         if ltype == "matrix_2x2" and n_pts < 4:
             ltype = "layered_cards" if prev_layout != "layered_cards" else "key_points"

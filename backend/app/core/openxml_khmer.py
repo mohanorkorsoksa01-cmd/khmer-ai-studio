@@ -259,7 +259,8 @@ def set_pptx_text(
     except Exception:
         pass
 
-    clean = prepare_khmer_for_office(text, segment_words=True)
+    # Disable per-cluster ZWSP in PowerPoint text frames so Khmer syllables stay intact
+    clean = prepare_khmer_for_office(text, segment_words=False)
 
     # Smart empirical Khmer-aware font scaling if box dimensions (width_in, height_in) provided
     final_size = size_pt
