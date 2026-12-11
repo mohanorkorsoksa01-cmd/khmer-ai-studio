@@ -5,20 +5,20 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "court_gavel",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "មេធាវីឡើងសវនការ",
     "label_en": "Lawyer Arguing in Courtroom Hearing",
     "tags": [
+      "មេធាវីឡើងសវនការ",
       "មេធាវី",
-      "ឡើងសវនការ",
       "សវនការ",
       "តុលាការ",
       "ច្បាប់",
       "lawyer",
       "courtroom",
       "hearing",
-      "pleading",
-      "advocate"
+      "pleading"
     ],
     "domains": [
       "law_policy"
@@ -30,20 +30,21 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "court_gavel",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "សវនការតុលាការ",
     "label_en": "Formal Court Trial Hearing Session",
     "tags": [
+      "សវនការតុលាការ",
       "សវនការ",
       "តុលាការ",
       "ជំនុំជម្រះ",
-      "មេធាវី",
       "ចៅក្រម",
+      "មេធាវី",
       "trial",
       "court",
       "hearing",
-      "tribunal",
-      "justice"
+      "session"
     ],
     "domains": [
       "law_policy"
@@ -55,7 +56,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "court_gavel",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "មេធាវីវិជ្ជាជីវៈ",
     "label_en": "Distinguished Legal Counsel Attorney",
     "tags": [
@@ -77,9 +79,10 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "court_gavel",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ចៅក្រមដឹកនាំសវនការ",
-    "label_en": "Presiding Judge at Courtroom Bench",
+    "label_en": "Presiding Judge Striking Gavel",
     "tags": [
       "ចៅក្រម",
       "តុលាការ",
@@ -100,7 +103,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "deadline_alarm",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ដល់កំណត់ម៉ោង",
     "label_en": "Deadline Reached Urgent Clock",
     "tags": [
@@ -123,14 +127,15 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "deadline_alarm",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ហួសម៉ោងកំណត់",
     "label_en": "Overdue Deadline Critical Alert",
     "tags": [
       "ហួសម៉ោងកំណត់",
+      "ដល់កំណត់ម៉ោង",
       "ម៉ោងកំណត់ហួស",
       "យឺតយ៉ាវ",
-      "ដល់កំណត់ម៉ោង",
       "overdue",
       "late",
       "alarm",
@@ -146,9 +151,10 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "submission_collect",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ដល់ថ្ងៃប្រមូលការងារ",
-    "label_en": "Official Work Submission & Collection Day",
+    "label_en": "Work Submission & Collection Day",
     "tags": [
       "ដល់ថ្ងៃប្រមូលការងារ",
       "ប្រមូលការងារ",
@@ -156,8 +162,7 @@
       "បញ្ជូនឯកសារ",
       "submission",
       "collect",
-      "handover",
-      "deadline"
+      "handover"
     ],
     "domains": [
       "planning_goals"
@@ -169,7 +174,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "heavy_workload",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ការងារគច្រើន",
     "label_en": "Towering Piled-Up Heavy Workload",
     "tags": [
@@ -177,12 +183,10 @@
       "ការងារច្រើន",
       "គរឯកសារ",
       "សម្ពាធ",
-      "ការងារ",
       "workload",
       "piled",
       "heavy",
-      "busy",
-      "tasks"
+      "busy"
     ],
     "domains": [
       "team_workplace"
@@ -194,7 +198,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "beat_deadline",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ការងារច្រើនធ្វើទាន់",
     "label_en": "Heavy Workload Completed On Time",
     "tags": [
@@ -204,8 +209,7 @@
       "ជោគជ័យ",
       "ontime",
       "completed",
-      "finished",
-      "fast"
+      "finished"
     ],
     "domains": [
       "planning_goals"
@@ -217,7 +221,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "reprimand_wave",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "មេស្តីបន្ទោស",
     "label_en": "Executive Manager Reprimanding Staff",
     "tags": [
@@ -228,8 +233,7 @@
       "ព្រមាន",
       "reprimand",
       "scold",
-      "warning",
-      "manager"
+      "warning"
     ],
     "domains": [
       "team_workplace"
@@ -241,7 +245,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "writing_minutes",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "បុគ្គលិកកំពុងធ្វើកំណត់ហេតុ",
     "label_en": "Staff Taking Official Meeting Minutes",
     "tags": [
@@ -252,8 +257,7 @@
       "ប្រជុំ",
       "minutes",
       "notes",
-      "secretary",
-      "protocol"
+      "secretary"
     ],
     "domains": [
       "team_workplace"
@@ -265,18 +269,19 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "victory_confetti",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ការសម្រេចជោគជ័យ",
     "label_en": "Achieving Executive Success & Victory",
     "tags": [
       "ការសម្រេចជោគជ័យ",
+      "សម្រេចជោគជ័យ",
       "ជោគជ័យ",
       "សមិទ្ធផល",
       "ពានរង្វាន់",
       "success",
       "victory",
-      "trophy",
-      "achievement"
+      "trophy"
     ],
     "domains": [
       "business_exec"
@@ -288,7 +293,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "audit_scan",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "សវនករកំពុងធ្វើសវនកម្ម",
     "label_en": "Auditor Inspecting Financial Ledgers",
     "tags": [
@@ -311,7 +317,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "audit_scan",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "អនុវត្តសវនកម្ម",
     "label_en": "On-Site Audit Team Execution",
     "tags": [
@@ -332,7 +339,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "audit_scan",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "របាយការណ៍សវនកម្ម",
     "label_en": "Official Verified Audit Report",
     "tags": [
@@ -353,7 +361,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "data_charts",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "វិភាគទិន្នន័យ",
     "label_en": "Executive Data Analysis Dashboard",
     "tags": [
@@ -363,8 +372,7 @@
       "ស្ថិតិ",
       "data analysis",
       "analytics",
-      "dashboard",
-      "charts"
+      "dashboard"
     ],
     "domains": [
       "data_analytics"
@@ -376,7 +384,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "data_charts",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "វិភាគវាយតម្លៃទិន្នន័យ",
     "label_en": "Performance & KPI Data Evaluation",
     "tags": [
@@ -385,7 +394,6 @@
       "KPI",
       "ទិន្នន័យ",
       "evaluation",
-      "kpi",
       "metrics",
       "scorecard"
     ],
@@ -399,16 +407,17 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "contract_seal",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "កិច្ចសន្យាផ្លូវការ",
-    "label_en": "Official Legal Contract Document Review",
+    "label_en": "Official Legal Contract Review",
     "tags": [
       "កិច្ចសន្យា",
       "ឯកសារច្បាប់",
       "មេធាវី",
       "contract",
       "agreement",
-      "legal document"
+      "legal"
     ],
     "domains": [
       "law_policy"
@@ -420,9 +429,10 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "contract_seal",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ការចុះកិច្ចសន្យា",
-    "label_en": "Formal Contract & MOU Signing Ceremony",
+    "label_en": "Formal Contract & MOU Signing",
     "tags": [
       "ការចុះកិច្ចសន្យា",
       "ចុះកិច្ចសន្យា",
@@ -442,7 +452,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "contract_seal",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ទំនាស់ផលប្រយោជន៍",
     "label_en": "Conflict of Interest & Ethics Dilemma",
     "tags": [
@@ -463,7 +474,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "writing_minutes",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "បុគ្គលិកកំពុងធ្វើការ",
     "label_en": "Focused Executive Staff Working",
     "tags": [
@@ -484,7 +496,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "presentation_live",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "បុគ្គលិកកំពុងប្រជុំ",
     "label_en": "Formal Boardroom Staff Meeting",
     "tags": [
@@ -505,7 +518,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "presentation_live",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ប្រជុំជាក្រុមជាផ្នែក",
     "label_en": "Cross-Departmental Strategy Meeting",
     "tags": [
@@ -526,16 +540,16 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "data_charts",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "បុគ្គលិកកំពុងរាយការណ៍",
-    "label_en": "Staff Reporting Formally to Director",
+    "label_en": "Staff Reporting to Director",
     "tags": [
       "បុគ្គលិកកំពុងរាយការណ៍",
       "រាយការណ៍",
       "របាយការណ៍",
       "reporting",
-      "director",
-      "briefing"
+      "director"
     ],
     "domains": [
       "business_exec"
@@ -547,15 +561,15 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "writing_minutes",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "បុគ្គលិកកំពុងរៀបចំរបាយការណ៍",
     "label_en": "Staff Preparing Official Report",
     "tags": [
       "បុគ្គលិកកំពុងរៀបចំរបាយការណ៍",
       "រៀបចំរបាយការណ៍",
       "របាយការណ៍",
-      "preparing report",
-      "drafting"
+      "preparing report"
     ],
     "domains": [
       "team_workplace"
@@ -567,16 +581,16 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "presentation_live",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "បុគ្គលិកកំពុងធ្វើបទបង្ហាញ",
-    "label_en": "Executive Delivering Formal Presentation",
+    "label_en": "Executive Delivering Presentation",
     "tags": [
       "បុគ្គលិកកំពុងធ្វើបទបង្ហាញ",
       "បទបង្ហាញ",
       "ស្លាយ",
       "presentation",
-      "speaker",
-      "slides"
+      "speaker"
     ],
     "domains": [
       "business_exec"
@@ -588,7 +602,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "presentation_live",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "សាស្ត្រាចារ្យកំពុងបង្រៀន",
     "label_en": "University Law Professor Lecturing",
     "tags": [
@@ -598,8 +613,7 @@
       "បង្រៀន",
       "professor",
       "teaching",
-      "lecture",
-      "university"
+      "lecture"
     ],
     "domains": [
       "education_uni"
@@ -611,9 +625,10 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "deadline_alarm",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "កំពុងជាប់ប្រជុំ / ជាប់រវល់ខ្លាំង",
-    "label_en": "Busy Executive in Back-to-Back Meetings",
+    "label_en": "Busy Executive Multitasking",
     "tags": [
       "កំពុងជាប់ប្រជុំ",
       "ជាប់រវល់",
@@ -632,9 +647,10 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "workflow_schedule",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ដំណើរការការងារ & លំហូរការងារ",
-    "label_en": "Institutional Work Process & Workflow",
+    "label_en": "Institutional Work Process",
     "tags": [
       "ដំណើរការការងារ",
       "លំហូរការងារ",
@@ -653,17 +669,17 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "workflow_schedule",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "តារាងកាលវិភាគ & កាលវិភាគធ្វើការ",
-    "label_en": "Executive Schedule & Milestone Calendar",
+    "label_en": "Executive Work Schedule Board",
     "tags": [
       "តារាងកាលវិភាគ",
       "កាលវិភាគធ្វើការ",
       "កាលវិភាគ",
       "schedule",
       "calendar",
-      "timeline",
-      "planning"
+      "timeline"
     ],
     "domains": [
       "planning_goals"
@@ -675,7 +691,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "concern_thought",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "កំពុងបារម្ភ / សម្ពាធការងារ",
     "label_en": "Thoughtful Concerned Executive",
     "tags": [
@@ -685,8 +702,7 @@
       "សម្ពាធ",
       "worried",
       "concerned",
-      "thinking",
-      "decision"
+      "thinking"
     ],
     "domains": [
       "team_workplace"
@@ -698,7 +714,8 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "love_hearts",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "កំពុងបង្ហាញការស្រលាញ់ / សារភាពស្រលាញ់",
     "label_en": "Warm Affection & Sincere Love",
     "tags": [
@@ -708,57 +725,10 @@
       "អំណរគុណ",
       "love",
       "affection",
-      "romance",
       "couple"
     ],
     "domains": [
       "medical_public"
-    ]
-  },
-  {
-    "id": "pro_good_governance",
-    "category": "law_policy",
-    "featured": true,
-    "animated": true,
-    "source": "studio",
-    "motion_type": "court_gavel",
-    "label_km": "អភិបាលកិច្ចល្អ & នីតិរដ្ឋ",
-    "label_en": "Good Governance & Rule of Law",
-    "tags": [
-      "អភិបាលកិច្ចល្អ",
-      "នីតិរដ្ឋ",
-      "ច្បាប់",
-      "តុលាការ",
-      "governance",
-      "rule of law",
-      "courthouse",
-      "integrity"
-    ],
-    "domains": [
-      "law_policy"
-    ]
-  },
-  {
-    "id": "pro_dispute_mediation",
-    "category": "law_policy",
-    "featured": true,
-    "animated": true,
-    "source": "studio",
-    "motion_type": "contract_seal",
-    "label_km": "ការសម្របសម្រួលវិវាទ",
-    "label_en": "Legal Dispute Mediation & Arbitration",
-    "tags": [
-      "ការសម្របសម្រួលវិវាទ",
-      "វិវាទ",
-      "មជ្ឈត្តការ",
-      "សម្របសម្រួល",
-      "mediation",
-      "arbitration",
-      "dispute",
-      "settlement"
-    ],
-    "domains": [
-      "law_policy"
     ]
   },
   {
@@ -767,17 +737,17 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "audit_scan",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ការវាយតម្លៃហានិភ័យ",
-    "label_en": "Institutional Risk & Compliance Assessment",
+    "label_en": "Risk & Compliance Assessment",
     "tags": [
       "វាយតម្លៃហានិភ័យ",
       "ហានិភ័យ",
       "សុវត្ថិភាព",
       "risk",
       "assessment",
-      "compliance",
-      "shield"
+      "compliance"
     ],
     "domains": [
       "finance_audit"
@@ -789,20 +759,42 @@
     "featured": true,
     "animated": true,
     "source": "studio",
-    "motion_type": "victory_confetti",
+    "pose_frames": 4,
+    "motion_type": "living_human",
     "label_km": "ការអបអរសាទរសមិទ្ធផលក្រុម",
-    "label_en": "Team Achievement & Recognition Ceremony",
+    "label_en": "Team Achievement Ceremony",
     "tags": [
       "អបអរសាទរ",
       "ជោគជ័យ",
       "សមិទ្ធផលក្រុម",
       "celebration",
       "teamwork",
-      "award",
-      "success"
+      "award"
     ],
     "domains": [
       "business_exec"
+    ]
+  },
+  {
+    "id": "pro_staff_training",
+    "category": "education_uni",
+    "featured": true,
+    "animated": true,
+    "source": "studio",
+    "pose_frames": 4,
+    "motion_type": "living_human",
+    "label_km": "វគ្គបណ្តុះបណ្តាលបុគ្គលិក",
+    "label_en": "Corporate Staff Training Workshop",
+    "tags": [
+      "វគ្គបណ្តុះបណ្តាល",
+      "បណ្តុះបណ្តាល",
+      "សិក្ខាសាលា",
+      "training",
+      "workshop",
+      "learning"
+    ],
+    "domains": [
+      "education_uni"
     ]
   },
   {

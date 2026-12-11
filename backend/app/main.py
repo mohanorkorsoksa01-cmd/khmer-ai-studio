@@ -74,8 +74,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v13.0 PRO MAX — 36 Studio Animated Executive Scenes, 1,286 Curated Editorial Vectors & Full Suite",
-    version="13.0.0",
+    title="Khmer AI Studio v14.0 PRO MAX — 35 Multi-Pose Living-Human Studio Animations, 1,286 Internal-DOM Moving Editorial Vectors & Full Suite",
+    version="14.0.0",
     lifespan=_lifespan,
 )
 
@@ -138,7 +138,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "13.0.0",
+        "version": "14.0.0",
         "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),

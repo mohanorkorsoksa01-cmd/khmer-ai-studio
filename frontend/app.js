@@ -1,9 +1,9 @@
 /**
- * Khmer AI Studio v13.0 PRO MAX — 10-in-1 Executive Controller
+ * Khmer AI Studio v14.0 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
-  animations: "ឃ្លាំងរូបភាព Studio Executive & Editorial មានចលនា (1,322+ ម៉ូត • 1-Click Download)",
+  animations: "ឃ្លាំងរូបភាពមនុស្សមានចលនាពិត & Editorial (1,321+ ម៉ូត • 1-Click Download)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
@@ -1885,7 +1885,7 @@ async function loadAnimationLibrary() {
     renderAnimationLibrary();
     return;
   }
-  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាព Studio Executive & Editorial មានចលនា 1,322+ ម៉ូត...";
+  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាពមនុស្សមានចលនាពិត 1,321+ ម៉ូត...";
   try {
     const resp = await apiFetch(`/api/assets/catalog?category=all&color=${encodeURIComponent(state.animColor)}`);
     const data = await safeJson(resp);
@@ -2052,7 +2052,7 @@ function bindAnimationLibrary() {
     const readyLink = $("anim-zip-ready-link");
     btn.disabled = true;
     btn.textContent = catName === "all" && fmt === "gif"
-      ? "កំពុងរៀបចំកញ្ចប់ទាំង 1,322 ម៉ូតមានចលនា (.ZIP) — សូមរង់ចាំបន្តិច..."
+      ? "កំពុងរៀបចំកញ្ចប់ទាំង 1,321 ម៉ូតមានចលនា (.ZIP) — សូមរង់ចាំបន្តិច..."
       : "កំពុងវេចខ្ចប់ & ផ្ទៀងផ្ទាត់ឯកសារ .ZIP — សូមរង់ចាំ...";
     try {
       const resp = await apiFetch("/api/assets/prepare-zip", {
