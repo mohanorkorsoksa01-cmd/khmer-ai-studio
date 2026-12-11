@@ -73,8 +73,8 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Khmer AI Studio v12.8 PRO MAX — 1,323 Executive Editorial Vector Scenes, Smart PDF & Full Suite",
-    version="12.8.0",
+    title="Khmer AI Studio v12.9 PRO MAX — 1,382 Zero-Duplicate Animated Editorial Vector Scenes, Smart PDF & Full Suite",
+    version="12.9.0",
     lifespan=_lifespan,
 )
 
@@ -137,7 +137,7 @@ async def favicon():
 async def health():
     return {
         "status": "ok",
-        "version": "12.8.0",
+        "version": "12.9.0",
         "modules_count": 10,
         "fonts_bundled": [p.name for p in FONTS_DIR.glob("*.ttf")],
         "local_khmer_ocr_ready": is_local_ocr_available(),
@@ -636,18 +636,22 @@ async def download_file(filename: str):
 @app.get("/api/assets/catalog", dependencies=[Depends(require_auth)])
 async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#0d7a86"):
     cat = (category or "all").strip().lower()
-    items = list_visual_assets(None if cat in ("", "all") else cat, query=q)
-    cat_counts: dict[str, int] = {}
+    items = list_visual_assets(cat, query=q)
+    cat_counts: dict[str, int] = {"featured": 0}
     for meta in VISUAL_ASSET_CATALOG.values():
         cat_counts[meta["category"]] = cat_counts.get(meta["category"], 0) + 1
+        if meta.get("featured"):
+            cat_counts["featured"] += 1
     col_q = f"?color={quote(color)}" if color else ""
     out_items = [
         {
             "id": it["id"],
             "category": it["category"],
+            "featured": bool(it.get("featured")),
+            "animated": bool(it.get("animated", True)),
             "label_km": it["label_km"],
             "label_en": it["label_en"],
-            "cdn_url": it.get("cdn_url", ""),
+            "tags": it.get("tags", []),
             "gif_url": f"/api/assets/gif/{quote(it['id'])}{col_q}",
             "download_url": f"/api/assets/download/{quote(it['id'])}{col_q}",
             "download_hd_url": f"/api/assets/download-hd/{quote(it['id'])}{col_q}",
@@ -658,6 +662,7 @@ async def api_assets_catalog(category: str = "all", q: str = "", color: str = "#
     return {
         "total": len(out_items),
         "all_total": len(VISUAL_ASSET_CATALOG),
+        "featured_count": cat_counts["featured"],
         "categories": cat_counts,
         "category_labels": CATEGORY_LABELS_KM,
         "items": out_items,
@@ -715,9 +720,9 @@ async def api_asset_download(asset_id: str, color: str = "#0d7a86"):
 
 
 @app.get("/api/assets/download-zip", dependencies=[Depends(require_auth)])
-async def api_assets_download_zip(category: str = "all", fmt: str = "png", color: str = "#0d7a86"):
+async def api_assets_download_zip(category: str = "all", fmt: str = "gif", color: str = "#0d7a86"):
     cat = (category or "all").strip().lower()
-    zip_path = await asyncio.to_thread(build_visual_assets_zip, cat, None, fmt, color)
+    zip_path = await asyncio.to_thread(build_visual_assets_zip, cat, None, fmt, color, 0)
     if not zip_path.exists():
         raise HTTPException(status_code=500, detail="មិនអាចបង្កើតឯកសារ ZIP បានទេ។")
     dl_name = zip_path.name
@@ -759,6 +764,7 @@ async def api_asset_download_svg(asset_id: str, color: str = "#0d7a86"):
         content=svg_bytes,
         media_type="image/svg+xml",
         headers={
-            "Content-Disposition": f'attachment; filename="{dl_name}"; filename*=UTF-8\'\'{encoded_name}'
+            "Cache-Control": "public, max-age=86400",
+            "Content-Disposition": f'attachment; filename="{dl_name}"; filename*=UTF-8\'\'{encoded_name}',
         },
     )

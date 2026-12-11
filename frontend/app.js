@@ -1,9 +1,9 @@
 /**
- * Khmer AI Studio v12.8 PRO MAX — 10-in-1 Executive Controller
+ * Khmer AI Studio v12.9 PRO MAX — 10-in-1 Executive Controller
  */
 const TAB_TITLES = {
   slides: "បង្កើតស្លាយបង្រៀន & បទបង្ហាញ AI (៩៦ គំរូ Slidesgo / Canva / SlideShare)",
-  animations: "ឃ្លាំងរូបភាព Executive & Editorial Vector (1,323 ម៉ូត • 1-Click Download)",
+  animations: "ឃ្លាំងរូបភាព Executive Editorial Vector មានចលនា (1,382+ ម៉ូត • 1-Click Download ALL)",
   pdf2docx: "បំលែង PDF ភាសាខ្មែរ → Word (.docx)",
   pdfen2docx: "បំលែង PDF អង់គ្លេស → Word ភាសាខ្មែរ (.docx)",
   pdf2pptx: "បំលែង PDF អង់គ្លេស → PowerPoint ខ្មែរ (.pptx)",
@@ -1273,7 +1273,7 @@ function bindForms() {
     const f = $("slide-file").files[0];
     if (f) fd.append("file", f);
 
-    setLoading(true, "Auto-AI កំពុងវិភាគឯកសារ រៀបចំស្លាយ, 1,323+ រូបភាព Editorial Vector, ដ្យាក្រាម 15 ប្រភេទ...");
+    setLoading(true, "Auto-AI កំពុងវិភាគឯកសារ រៀបចំស្លាយ, 1,382+ រូបភាពមានចលនា, ដ្យាក្រាម 15 ប្រភេទ...");
     try {
       const resp = await apiFetch("/api/slides/generate", { method: "POST", body: fd });
       const data = await safeJson(resp);
@@ -1885,7 +1885,7 @@ async function loadAnimationLibrary() {
     renderAnimationLibrary();
     return;
   }
-  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាព Executive Editorial Vector 1,323+ ម៉ូត...";
+  if (label) label.textContent = "កំពុងទាញយកបញ្ជីរូបភាព Executive Editorial Vector មានចលនា 1,382+ ម៉ូត...";
   try {
     const resp = await apiFetch(`/api/assets/catalog?category=all&color=${encodeURIComponent(state.animColor)}`);
     const data = await safeJson(resp);
@@ -1903,7 +1903,7 @@ async function loadAnimationLibrary() {
     });
     renderAnimationLibrary();
   } catch (err) {
-    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំងរូបភាពវិជ្ជាជីវៈបានទេ៖ " + (err.message || err);
+    if (label) label.textContent = "មិនអាចផ្ទុកឃ្លាំងរូបភាពមានចលនាបានទេ៖ " + (err.message || err);
   }
 }
 
@@ -1916,13 +1916,18 @@ function renderAnimationLibrary() {
   const q = (state.animSearch || "").trim().toLowerCase();
   const cat = state.animCategory || "all";
   const filtered = (state.animAssets || []).filter((it) => {
-    if (cat !== "all" && it.category !== cat) return false;
+    if (cat === "featured") {
+      if (!it.featured) return false;
+    } else if (cat !== "all" && it.category !== cat) {
+      return false;
+    }
     if (q) {
       return (
         it.id.toLowerCase().includes(q) ||
         it.label_km.toLowerCase().includes(q) ||
         it.label_en.toLowerCase().includes(q) ||
-        it.category.toLowerCase().includes(q)
+        it.category.toLowerCase().includes(q) ||
+        (Array.isArray(it.tags) && it.tags.some((t) => String(t).toLowerCase().includes(q)))
       );
     }
     return true;
@@ -1930,7 +1935,7 @@ function renderAnimationLibrary() {
 
   const showItems = filtered.slice(0, state.animLimit);
   if (label) {
-    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាព Executive Editorial Vector (សរុប ${state.animAssets.length} ម៉ូតវិជ្ជាជីវៈ)`;
+    label.textContent = `បង្ហាញ ${showItems.length} នៃ ${filtered.length} រូបភាពមានចលនា (សរុប ${state.animAssets.length} ម៉ូតមិនជាន់គ្នា 100%)`;
   }
   if (moreBtn) {
     moreBtn.classList.toggle("hidden", showItems.length >= filtered.length);
@@ -2005,10 +2010,12 @@ function bindAnimationLibrary() {
 
   async function _triggerZipDownload(btn, catName) {
     const origTxt = btn.textContent;
-    const fmt = ($("anim-zip-fmt") && $("anim-zip-fmt").value) || "png";
+    const fmt = ($("anim-zip-fmt") && $("anim-zip-fmt").value) || "gif";
     const colHex = state.animColor || "#0d7a86";
     btn.disabled = true;
-    btn.textContent = "កំពុងរៀបចំកញ្ចប់ .ZIP វិជ្ជាជីវៈ (២–៥ វិនាទី)...";
+    btn.textContent = catName === "all" && fmt === "gif"
+      ? "កំពុងរៀបចំកញ្ចប់ទាំង 1,382 ម៉ូតមានចលនា (.ZIP) — សូមរង់ចាំ ២០–៤៥ វិនាទី..."
+      : "កំពុងរៀបចំកញ្ចប់ទាំងអស់ (.ZIP) — សូមរង់ចាំបន្តិច...";
     try {
       const url = `/api/assets/download-zip?category=${encodeURIComponent(catName)}&fmt=${encodeURIComponent(fmt)}&color=${encodeURIComponent(colHex)}${_tokenSuffix(true)}`;
       const resp = await apiFetch(url);
@@ -2017,7 +2024,7 @@ function bindAnimationLibrary() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `Khmer_AI_Editorial_${catName}_${fmt}_v12_8.zip`;
+      a.download = `Khmer_AI_Editorial_${catName}_${fmt}_v12_9.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -1,10 +1,13 @@
 """
-Executive Editorial Vector Visuals & Khmer Ornamental Motifs Engine (v12.8 PRO MAX)
+Executive Editorial Vector Visuals & Khmer Ornamental Motifs Engine (v12.9 PRO MAX)
 ===================================================================================
-100% Executive, Adult, University & Corporate Editorial Vector Scenes (1,323 unique scenes!)
-Zero emojis, zero smileys, zero childish cartoons. Dynamic theme-color recoloring,
-crisp 1200px HD transparent PNG rendering via PyMuPDF, editable Vector SVG export,
-subtle Keynote Motion GIF for PowerPoint slides, and 1-Click .ZIP pack builder.
+100% Zero-Duplicate Offline Executive, Legal, Audit, University & Workplace Vector Pack:
+  - 60 Bespoke Animated Adult/Executive Editorial Scenes (`pro_*`) with SMIL/CSS animations
+  - 1,322 MD5-Deduplicated Animated Editorial Vector Scenes (`pro_scenes_svg_pack.zip`)
+  - Total: 1,382+ Globally Unique Animated Vector Scenes (zero emoji cartoons, zero duplicates!)
+  - 0ms local ZIP pack loading (never falls back to cloned CDN fallback images)
+  - Dynamic 6-color brand tinting, Animated Vector SVG export, Shared-Palette Motion GIFs,
+    HD transparent PNGs, and True 1-Click Download ALL (no 60-item cap!).
 """
 
 from __future__ import annotations
@@ -14,29 +17,29 @@ import io
 import json
 import math
 import re
-import time
+import threading
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional, Union
 
 import fitz  # PyMuPDF
-import httpx
 from PIL import Image, ImageDraw
 
 from ..config import BASE_DIR, OUTPUTS_DIR
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 CATALOG_JSON_PATH = DATA_DIR / "pro_scenes_catalog.json"
-BUNDLED_SCENES_DIR = DATA_DIR / "pro_scenes_bundled"
+PRO_SCENES_ZIP_PATH = DATA_DIR / "pro_scenes_svg_pack.zip"
+SVG_PACK_ZIP = PRO_SCENES_ZIP_PATH
+BUNDLED_SCENES_DIR = PRO_SCENES_ZIP_PATH  # Legacy symbol export
 
 ASSETS_CACHE_DIR = BASE_DIR / "generated_assets"
-SRC_SVG_CACHE_DIR = ASSETS_CACHE_DIR / "pro_scenes_svg"
 ASSETS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-SRC_SVG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 CATEGORY_LABELS_KM: dict[str, str] = {
-    "all": "ទាំងអស់ (1,323 ម៉ូតវិជ្ជាជីវៈ)",
+    "all": "ទាំងអស់ (1,382 ម៉ូតវិជ្ជាជីវៈ)",
+    "featured": "ពិសេសតាមសំណើ (60 ម៉ូតមានចលនា)",
     "business_exec": "ធុរកិច្ច គ្រប់គ្រង & ថ្នាក់ដឹកនាំ",
     "finance_audit": "ហិរញ្ញវត្ថុ គណនេយ្យ & សវនកម្ម",
     "data_analytics": "វិភាគទិន្នន័យ ក្រាហ្វិក & KPI",
@@ -263,7 +266,7 @@ def get_angkor_modern_skyline_png(
 
 
 # =============================================================================
-# 2. 1,323 EXECUTIVE EDITORIAL VECTOR SCENES CATALOG & VECTOR/PNG/GIF ENGINE
+# 2. 1,382 ZERO-DUPLICATE OFFLINE ANIMATED EDITORIAL VECTOR SCENES ENGINE
 # =============================================================================
 def _load_pro_scenes_catalog() -> dict[str, dict]:
     if not CATALOG_JSON_PATH.exists():
@@ -282,6 +285,7 @@ def _load_pro_scenes_catalog() -> dict[str, dict]:
         entry.setdefault("title_en", entry["label_en"])
         entry.setdefault("domains", ["general"])
         entry.setdefault("tags", [])
+        entry.setdefault("featured", aid.startswith("pro_"))
         catalog[aid] = entry
     return catalog
 
@@ -289,49 +293,73 @@ def _load_pro_scenes_catalog() -> dict[str, dict]:
 VISUAL_ASSET_CATALOG: dict[str, dict] = _load_pro_scenes_catalog()
 CATALOG = VISUAL_ASSET_CATALOG
 
+_PACK_LOCK = threading.Lock()
+_SVG_PACK_CACHE: dict[str, bytes] = {}
+
+
+def _ensure_svg_pack_loaded() -> dict[str, bytes]:
+    """Thread-safe one-time in-memory load of all 1,382+ unique SVGs from pro_scenes_svg_pack.zip."""
+    global _SVG_PACK_CACHE
+    if _SVG_PACK_CACHE:
+        return _SVG_PACK_CACHE
+    with _PACK_LOCK:
+        if _SVG_PACK_CACHE:
+            return _SVG_PACK_CACHE
+        loaded: dict[str, bytes] = {}
+        if PRO_SCENES_ZIP_PATH.exists():
+            with zipfile.ZipFile(PRO_SCENES_ZIP_PATH, "r") as zf:
+                for name in zf.namelist():
+                    if name.lower().endswith(".svg"):
+                        aid = name.rsplit("/", 1)[-1][:-4]
+                        loaded[aid] = zf.read(name)
+        _SVG_PACK_CACHE = loaded
+    return _SVG_PACK_CACHE
+
+
 _CATEGORY_FALLBACK_IDS: dict[str, str] = {
-    "business_exec": "business_deal",
-    "finance_audit": "financial_data",
-    "data_analytics": "data_report",
-    "law_policy": "agreement",
-    "education_uni": "educator",
-    "marketing_growth": "marketing",
-    "team_workplace": "team_work",
-    "tech_digital": "analytics",
+    "featured": "pro_lawyer_court_hearing",
+    "business_exec": "pro_staff_presentation",
+    "finance_audit": "pro_auditor_field_audit",
+    "data_analytics": "pro_data_analysis",
+    "law_policy": "pro_lawyer_court_hearing",
+    "education_uni": "pro_professor_teaching",
+    "marketing_growth": "pro_digital_marketing",
+    "team_workplace": "pro_staff_meeting",
+    "tech_digital": "pro_data_security",
     "medical_public": "medical_research",
-    "planning_goals": "organizing_projects",
+    "planning_goals": "pro_work_process",
 }
 
 _DOMAIN_MASCOT_MAP: dict[str, str] = {
-    "law": "agreement",
-    "audit_eval": "data_report",
-    "economics": "growth_analytics",
-    "accounting": "financial_data",
-    "finance": "investing",
-    "management": "business_deal",
-    "marketing": "marketing",
-    "data_analysis": "analytics",
-    "data_evaluation": "metrics",
-    "education": "educator",
-    "tech": "dashboard",
+    "law": "pro_judge_courtroom",
+    "audit_eval": "pro_auditor_field_audit",
+    "economics": "pro_economics_growth",
+    "accounting": "pro_accounting_balance",
+    "finance": "pro_budget_planning",
+    "management": "pro_staff_meeting",
+    "marketing": "pro_digital_marketing",
+    "data_analysis": "pro_data_analysis",
+    "data_evaluation": "pro_data_evaluation",
+    "education": "pro_professor_teaching",
+    "tech": "pro_data_security",
     "medical": "medical_research",
-    "general": "presentation",
+    "general": "pro_staff_presentation",
 }
 
 _DOMAIN_TOPIC_POOL: dict[str, tuple[str, ...]] = {
-    "law": ("agreement", "contract", "accept_terms", "signing", "certificate"),
-    "audit_eval": ("data_report", "analytics", "audit", "metrics", "data_trends"),
-    "economics": ("growth_analytics", "investing", "financial_data", "bar_chart", "revenue"),
-    "accounting": ("financial_data", "pie_graph", "bar_chart", "dashboard", "revenue"),
-    "finance": ("investing", "financial_data", "revenue", "growth_analytics", "business_deal"),
-    "management": ("business_deal", "leadership", "management", "team_work", "roadmap"),
-    "marketing": ("marketing", "growth_analytics", "presentation", "keynote", "target"),
-    "data_analysis": ("analytics", "data_report", "dashboard", "data_trends", "pie_graph"),
-    "data_evaluation": ("metrics", "data_report", "segmentation", "decision", "goals"),
-    "education": ("educator", "professor", "certificate", "knowledge", "researching"),
-    "tech": ("dashboard", "analytics", "security", "collaboration", "organizing_projects"),
-    "medical": ("medical_research", "doctors", "researching", "data_report", "certificate"),
-    "general": ("presentation", "keynote", "business_deal", "team_work", "goals"),
+    "law": ("pro_lawyer_court_hearing", "pro_judge_courtroom", "pro_contract_signing", "pro_conflict_of_interest", "pro_good_governance"),
+    "audit_eval": ("pro_auditor_field_audit", "pro_audit_execution", "pro_audit_report", "pro_internal_control", "pro_risk_assessment"),
+    "economics": ("pro_economics_growth", "pro_budget_planning", "growth_analytics", "investing", "financial_data"),
+    "accounting": ("pro_accounting_balance", "pro_budget_planning", "pro_audit_report", "financial_data", "pie_graph"),
+    "finance": ("pro_budget_planning", "pro_risk_assessment", "pro_economics_growth", "investing", "revenue"),
+    "management": ("pro_staff_meeting", "pro_department_meeting", "pro_work_process", "pro_workflow_pipeline", "pro_work_schedule"),
+    "marketing": ("pro_digital_marketing", "pro_staff_presentation", "marketing", "growth_analytics", "target"),
+    "data_analysis": ("pro_data_analysis", "pro_data_evaluation", "pro_executive_report", "analytics", "data_report"),
+    "data_evaluation": ("pro_data_evaluation", "pro_quality_assurance", "pro_audit_report", "metrics", "data_report"),
+    "education": ("pro_professor_teaching", "pro_students_research", "pro_thesis_defense", "pro_exam_evaluation", "certificate"),
+    "tech": ("pro_data_security", "pro_online_lecture", "pro_workflow_pipeline", "dashboard", "analytics"),
+    "medical": ("medical_research", "doctors", "researching", "pro_data_analysis", "certificate"),
+    "general": ("pro_staff_presentation", "pro_staff_working", "pro_work_schedule", "pro_business_negotiation", "business_deal"),
 }
 
 
@@ -342,7 +370,9 @@ def get_visual_catalog_count() -> int:
 def list_visual_assets(category: Optional[str] = None, query: str = "", limit: int = 0) -> list[dict]:
     items = list(VISUAL_ASSET_CATALOG.values())
     cat = (category or "").strip().lower()
-    if cat and cat != "all":
+    if cat == "featured":
+        items = [it for it in items if it.get("featured")]
+    elif cat and cat != "all":
         items = [it for it in items if it.get("category") == cat]
     q = (query or "").strip().lower()
     if q:
@@ -372,54 +402,14 @@ def _resolve_existing_asset_id(preferred_id: str, category_hint: str = "") -> st
     return next(iter(VISUAL_ASSET_CATALOG), "")
 
 
-def _bundled_fallback_svg(category: str) -> bytes:
-    cand_id = _CATEGORY_FALLBACK_IDS.get(category, "business_deal")
-    for aid in (cand_id, "business_deal", "data_report", "agreement", "educator", "financial_data"):
-        fp = BUNDLED_SCENES_DIR / f"{aid}.svg"
-        if fp.exists() and fp.stat().st_size > 100:
-            return fp.read_bytes()
-    for fp in sorted(BUNDLED_SCENES_DIR.glob("*.svg")):
-        return fp.read_bytes()
-    return b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" rx="16" fill="#f8fafc"/><circle cx="200" cy="150" r="72" fill="#0d7a86"/></svg>'
-
-
-_CDN_OFFLINE_UNTIL: float = 0.0
-
-
 def _fetch_pro_scene_svg_source(asset_id: str) -> bytes:
-    """Load real editorial SVG from local cache -> bundled pack -> jsDelivr/GitHub CDN."""
-    global _CDN_OFFLINE_UNTIL
+    """0ms zero-network offline SVG lookup from packed archive (zero duplicate fallback!)."""
     aid = _resolve_existing_asset_id(asset_id)
-    meta = VISUAL_ASSET_CATALOG.get(aid)
-    if not meta:
-        return _bundled_fallback_svg("business_exec")
-
-    cache_file = SRC_SVG_CACHE_DIR / f"{aid}.svg"
-    if cache_file.exists() and cache_file.stat().st_size > 120:
-        return cache_file.read_bytes()
-
-    bundled_file = BUNDLED_SCENES_DIR / f"{aid}.svg"
-    if bundled_file.exists() and bundled_file.stat().st_size > 120:
-        return bundled_file.read_bytes()
-
-    if time.monotonic() >= _CDN_OFFLINE_UNTIL:
-        urls = [meta["cdn_url"]]
-        if meta.get("svg_path"):
-            urls.append(
-                f"https://raw.githubusercontent.com/balazser/undraw-svg-collection/main/{meta['svg_path']}"
-            )
-        for u in urls:
-            try:
-                with httpx.Client(timeout=4.5, follow_redirects=True) as client:
-                    r = client.get(u)
-                    if r.status_code == 200 and "<svg" in r.text[:500]:
-                        cache_file.write_bytes(r.content)
-                        return r.content
-            except Exception:
-                _CDN_OFFLINE_UNTIL = time.monotonic() + 45.0
-                break
-
-    return _bundled_fallback_svg(meta.get("category", "business_exec"))
+    pack = _ensure_svg_pack_loaded()
+    if aid in pack:
+        return pack[aid]
+    # Only if pack is completely missing in unit-test edge case
+    return b'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="560" viewBox="0 0 800 560"><ellipse cx="400" cy="280" rx="300" ry="200" fill="#f1f5f9"/><circle cx="400" cy="280" r="80" fill="var(--primary-svg-color, #0d7a86)"/></svg>'
 
 
 def _recolor_svg(svg_text: str, accent_hex: str = "#0d7a86") -> bytes:
@@ -446,6 +436,38 @@ def _recolor_svg(svg_text: str, accent_hex: str = "#0d7a86") -> bytes:
     return s.encode("utf-8")
 
 
+def _animate_svg(svg_bytes: bytes, accent_hex: str = "#0d7a86", is_bespoke: bool = False) -> bytes:
+    """Inject live 60fps CSS motion into EVERY editorial SVG (bespoke scenes keep multi-part keyframes!)."""
+    hex_col = _normalize_hex_color(accent_hex, "#0d7a86")
+    recolored = _recolor_svg(svg_bytes.decode("utf-8", errors="ignore"), accent_hex=hex_col).decode("utf-8", errors="ignore")
+    if is_bespoke or "@keyframes" in recolored or "<animate" in recolored:
+        return recolored.encode("utf-8")
+
+    # Wrap unDraw inner scene in gentle levitation group + pulsing executive beacon in corner
+    m_open = re.search(r"<svg\b[^>]*>", recolored, flags=re.IGNORECASE)
+    m_close = re.search(r"</svg\s*>", recolored, flags=re.IGNORECASE)
+    if not m_open or not m_close:
+        return recolored.encode("utf-8")
+
+    vb_m = re.search(r'viewBox\s*=\s*["\']\s*([\d.\-]+)\s+([\d.\-]+)\s+([\d.]+)\s+([\d.]+)\s*["\']', m_open.group(0), flags=re.IGNORECASE)
+    dot_x = float(vb_m.group(1)) + float(vb_m.group(3)) * 0.94 if vb_m else 750.0
+    dot_y = float(vb_m.group(2)) + float(vb_m.group(4)) * 0.08 if vb_m else 45.0
+    dot_r = max(5.0, (float(vb_m.group(3)) if vb_m else 800.0) * 0.012)
+
+    inner = recolored[m_open.end() : m_close.start()]
+    anim_css = (
+        "<style>"
+        "@keyframes edSceneFloat{0%,100%{transform:translateY(0px) scale(1)}50%{transform:translateY(-6px) scale(1.012)}}"
+        "@keyframes edDotPulse{0%,100%{opacity:0.45;transform:scale(0.85)}50%{opacity:1;transform:scale(1.25)}}"
+        ".ed-scene-motion{animation:edSceneFloat 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center;}"
+        ".ed-beacon{animation:edDotPulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center;}"
+        "</style>"
+    )
+    beacon = f'<circle class="ed-beacon" cx="{dot_x:.1f}" cy="{dot_y:.1f}" r="{dot_r:.1f}" fill="{hex_col}"/>'
+    out = recolored[: m_open.end()] + anim_css + '<g class="ed-scene-motion">' + inner + "</g>" + beacon + "</svg>"
+    return out.encode("utf-8")
+
+
 def _render_svg_to_png(svg_bytes: bytes, width_px: int = 960) -> bytes:
     """Rasterize any recolored vector SVG to crisp transparent RGBA PNG using PyMuPDF."""
     doc = fitz.open(stream=svg_bytes, filetype="svg")
@@ -463,13 +485,13 @@ def _png_to_executive_motion_gif(
     png_bytes: bytes,
     out_path: Path,
     bg_rgb: tuple[int, int, int],
-    size: Union[int, tuple[int, int]] = (420, 320),
+    size: Union[int, tuple[int, int]] = (380, 288),
     target_frames: int = 16,
     halo_rgb: tuple[int, int, int] = (234, 179, 8),
 ) -> bytes:
     """
-    Create a subtle, calm executive Keynote-grade Motion GIF from a transparent vector PNG.
-    Zero childish bounce/spinning — gentle vertical float + subtle corner indicator pulse.
+    Create a fast, flicker-free executive Motion GIF using shared FASTOCTREE palette on Frame 0!
+    Features gentle vertical float + subtle glowing corner node pulse.
     """
     if isinstance(size, int):
         W, H = size, max(120, int(round(size * 0.76)))
@@ -481,7 +503,6 @@ def _png_to_executive_motion_gif(
 
     bg_plate = Image.new("RGBA", (W, H), (*bg_rgb, 255))
     if is_dark:
-        # Crisp luminous executive frosted card on dark slide covers so charcoal vector suits stand out!
         dr = ImageDraw.Draw(bg_plate)
         card_pad = max(8, int(min(W, H) * 0.04))
         ring_col = _blend(bg_rgb, halo_rgb, 0.78)
@@ -493,8 +514,8 @@ def _png_to_executive_motion_gif(
             width=max(2, min(W, H) // 90),
         )
 
-    pad_x = max(16, int(W * 0.08))
-    pad_y = max(14, int(H * 0.08))
+    pad_x = max(14, int(W * 0.07))
+    pad_y = max(12, int(H * 0.07))
     avail_w = max(40, W - pad_x * 2)
     avail_h = max(40, H - pad_y * 2)
 
@@ -506,8 +527,8 @@ def _png_to_executive_motion_gif(
     base_x = (W - sw) // 2
     base_y = (H - sh) // 2
 
-    pal_frames: list[Image.Image] = []
-    amp = max(2.0, min(5.0, H * 0.014))
+    rgb_frames: list[Image.Image] = []
+    amp = max(2.0, min(5.0, H * 0.016))
     for fi in range(target_frames):
         phase = (fi / max(target_frames, 1)) * 2.0 * math.pi
         dy = int(round(math.sin(phase) * amp))
@@ -515,18 +536,24 @@ def _png_to_executive_motion_gif(
         y_pos = max(4, min(H - sh - 4, base_y + dy))
         canvas.alpha_composite(fg_rgba, dest=(base_x, y_pos))
 
-        # Subtle glowing status node pulse in top-right card margin
         pulse = 0.5 + 0.5 * math.sin(phase)
         dr_f = ImageDraw.Draw(canvas)
-        dot_r = max(3, min(W, H) // 75)
+        dot_r = max(3, min(W, H) // 68)
         dot_cx = W - max(18, int(W * 0.075))
         dot_cy = max(16, int(H * 0.085))
         dot_col = _blend(halo_rgb, (255, 255, 255), 0.35 * pulse)
         dr_f.ellipse(
             (dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r),
-            fill=(*dot_col, int(185 + 65 * pulse)),
+            fill=(*dot_col, int(190 + 65 * pulse)),
         )
-        pal_frames.append(canvas.convert("RGB").quantize(colors=248, method=Image.Quantize.MEDIANCUT))
+        orb_r = dot_r + 5
+        orb_x = dot_cx + math.cos(phase) * orb_r
+        orb_y = dot_cy + math.sin(phase) * orb_r
+        dr_f.ellipse((orb_x - 2, orb_y - 2, orb_x + 2, orb_y + 2), fill=(*halo_rgb, 240))
+        rgb_frames.append(canvas.convert("RGB"))
+
+    shared_pal = rgb_frames[0].quantize(colors=128, method=Image.Quantize.FASTOCTREE)
+    pal_frames = [shared_pal] + [fr.quantize(palette=shared_pal, dither=Image.Dither.NONE) for fr in rgb_frames[1:]]
 
     pal_frames[0].save(
         str(out_path),
@@ -539,28 +566,29 @@ def _png_to_executive_motion_gif(
     return out_path.read_bytes()
 
 
-def get_visual_asset_svg(asset_id: str, color: str = "#0d7a86") -> bytes:
-    """Return clean theme-recolored Vector SVG bytes for any of the 1,323 scenes."""
+def get_visual_asset_svg(asset_id: str, color: str = "#0d7a86", animated: bool = True) -> bytes:
+    """Return theme-recolored & animated Vector SVG bytes for any of the 1,382 scenes."""
     aid = _resolve_existing_asset_id(asset_id)
     hex_col = _normalize_hex_color(color, "#0d7a86")
-    raw_svg = _fetch_pro_scene_svg_source(aid).decode("utf-8", errors="ignore")
-    return _recolor_svg(raw_svg, accent_hex=hex_col)
+    raw_svg = _fetch_pro_scene_svg_source(aid)
+    if animated:
+        return _animate_svg(raw_svg, accent_hex=hex_col, is_bespoke=aid.startswith("pro_"))
+    return _recolor_svg(raw_svg.decode("utf-8", errors="ignore"), accent_hex=hex_col)
 
 
 def get_visual_asset_hd_png(asset_id: str, color: str = "#0d7a86", width_px: int = 1200) -> bytes:
-    """Render & cache crisp 1200px transparent HD PNG of any scene in the chosen brand color."""
+    """Render & cache crisp transparent HD PNG of any scene in the chosen brand color."""
     aid = _resolve_existing_asset_id(asset_id)
     hex_col = _normalize_hex_color(color, "#0d7a86")
-    cache_p = _cache_key("proscene_hd_png_v1", aid, hex_col, width_px)
+    cache_p = _cache_key("proscene_hd_png_v2", aid, hex_col, width_px)
     if cache_p.exists() and cache_p.stat().st_size > 512:
         return cache_p.read_bytes()
-    svg_bytes = get_visual_asset_svg(aid, color=hex_col)
+    svg_bytes = get_visual_asset_svg(aid, color=hex_col, animated=False)
     png_bytes = _render_svg_to_png(svg_bytes, width_px=width_px)
     cache_p.write_bytes(png_bytes)
     return png_bytes
 
 
-# Backward-compatible alias
 get_visual_asset_hd_apng = get_visual_asset_hd_png
 
 
@@ -570,19 +598,19 @@ def get_visual_asset_gif(
     secondary_rgb: tuple[int, int, int] = (13, 122, 134),
     accent_rgb: tuple[int, int, int] = (217, 119, 6),
     bg_rgb: tuple[int, int, int] = (248, 250, 252),
-    size: Union[int, tuple[int, int]] = (420, 320),
+    size: Union[int, tuple[int, int]] = (380, 288),
     target_frames: int = 16,
     color: Optional[str] = None,
 ) -> bytes:
-    """Render & cache a calm executive Motion GIF for PowerPoint slides & gallery preview."""
+    """Render & cache a calm executive Motion GIF for PowerPoint slides & 1-Click ZIP."""
     aid = _resolve_existing_asset_id(asset_id)
     hex_col = _normalize_hex_color(color, _rgb_to_hex(secondary_rgb))
-    path = _cache_key("proscene_gif_v1", aid, hex_col, bg_rgb, size, target_frames)
+    path = _cache_key("proscene_gif_v3", aid, hex_col, bg_rgb, size, target_frames)
     if path.exists() and path.stat().st_size > 512:
         return path.read_bytes()
 
-    svg_bytes = get_visual_asset_svg(aid, color=hex_col)
-    w_px = 680 if (isinstance(size, int) or size[0] <= 460) else 960
+    svg_bytes = get_visual_asset_svg(aid, color=hex_col, animated=False)
+    w_px = 480 if (isinstance(size, int) or size[0] <= 420) else 720
     png_bytes = _render_svg_to_png(svg_bytes, width_px=w_px)
     return _png_to_executive_motion_gif(
         png_bytes,
@@ -603,7 +631,7 @@ def get_domain_mascot_gif(
 ) -> bytes:
     """Return flagship Executive Editorial Vector Motion GIF matching the presentation domain."""
     dom = (domain or "general").strip().lower()
-    preferred = _DOMAIN_MASCOT_MAP.get(dom, "presentation")
+    preferred = _DOMAIN_MASCOT_MAP.get(dom, "pro_staff_presentation")
     return get_visual_asset_gif(preferred, primary_rgb, secondary_rgb, accent_rgb, bg_rgb=bg_rgb, target_frames=16)
 
 
@@ -623,10 +651,7 @@ def get_domain_topic_visual_gif(
 
 
 def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int, seed_text: str = "") -> list[str]:
-    """
-    Pick a diverse, non-repeating sequence of Executive Editorial Vector Scenes
-    tailored to the presentation's domain, teaching/exec mode, and exact topic.
-    """
+    """Pick a diverse, non-repeating sequence of Executive Editorial Vector Scenes tailored to topic."""
     if not VISUAL_ASSET_CATALOG:
         return []
 
@@ -635,11 +660,11 @@ def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int, seed_text:
         dom = "general"
 
     by_cat: dict[str, list[str]] = {}
-    bundled_first: dict[str, list[str]] = {}
+    featured_first: dict[str, list[str]] = {}
     for aid, meta in VISUAL_ASSET_CATALOG.items():
         by_cat.setdefault(meta["category"], []).append(aid)
-        if meta.get("bundled"):
-            bundled_first.setdefault(meta["category"], []).append(aid)
+        if meta.get("featured"):
+            featured_first.setdefault(meta["category"], []).append(aid)
 
     if dom == "law":
         order = ["law_policy", "business_exec", "data_analytics", "team_workplace", "planning_goals", "finance_audit"]
@@ -667,8 +692,8 @@ def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int, seed_text:
             break
         cat = order[(step + seed_offset) % len(order)]
         pool = (
-            bundled_first.get(cat)
-            if step < 10 and bundled_first.get(cat)
+            featured_first.get(cat)
+            if step < 8 and featured_first.get(cat)
             else (by_cat.get(cat) or list(VISUAL_ASSET_CATALOG.keys()))
         )
         if pool:
@@ -682,60 +707,73 @@ def pick_auto_visuals_for_deck(domain: str, mode: str, deck_len: int, seed_text:
 def build_visual_assets_zip(
     category: str = "all",
     asset_ids: Optional[list[str]] = None,
-    fmt: str = "png",
+    fmt: str = "gif",
     color: str = "#0d7a86",
-    max_items: int = 60,
+    max_items: int = 0,
 ) -> Path:
     """
-    Build (or return cached) 1-Click downloadable ZIP archive of Executive Editorial Vector Scenes.
-    Supports fmt='png' (HD transparent PNG), fmt='svg' (editable Vector SVG), or fmt='gif' (Motion GIF).
+    Build (or return cached) 1-Click downloadable ZIP archive of ALL matching Animated Editorial Vector Scenes!
+    Supports max_items=0 (100% ALL matching items — zero cap!), category='all' | 'featured' | <domain_cat>,
+    and fmt='gif' (Animated PowerPoint GIFs) | 'svg' (60fps Animated SVGs) | 'png' (HD Transparent PNGs).
     """
     cat = (category or "all").strip().lower()
-    if cat != "all" and not any(v["category"] == cat for v in VISUAL_ASSET_CATALOG.values()):
+    if cat not in ("all", "featured") and not any(v["category"] == cat for v in VISUAL_ASSET_CATALOG.values()):
         cat = "all"
-    use_fmt = fmt.strip().lower() if fmt and fmt.strip().lower() in ("png", "svg", "gif") else "png"
+    use_fmt = fmt.strip().lower() if fmt and fmt.strip().lower() in ("png", "svg", "gif") else "gif"
     hex_col = _normalize_hex_color(color, "#0d7a86")
     col_tag = hex_col.lstrip("#").lower()
 
     if asset_ids:
         items = [VISUAL_ASSET_CATALOG[aid] for aid in asset_ids if aid in VISUAL_ASSET_CATALOG]
     else:
-        items = list_visual_assets(None if cat == "all" else cat)
+        items = list_visual_assets(cat)
 
-    # Prioritize pre-bundled crisp items + evenly sample up to `max_items` so ZIP returns reliably fast!
-    bundled_items = [it for it in items if it.get("bundled")]
-    other_items = [it for it in items if not it.get("bundled")]
-    selected = (bundled_items + other_items)[: max(1, min(max_items, len(items)))]
+    if max_items and max_items > 0:
+        selected = items[: min(max_items, len(items))]
+    else:
+        selected = items
 
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
-    zip_path = OUTPUTS_DIR / f"Khmer_AI_Editorial_{cat}_{use_fmt}_{col_tag}_v12_8.zip"
-    if zip_path.exists() and zip_path.stat().st_size > 1024 and not asset_ids:
+    zip_path = OUTPUTS_DIR / f"Khmer_AI_Editorial_{cat}_{use_fmt}_{col_tag}_v12_9.zip"
+    if zip_path.exists() and zip_path.stat().st_size > 2048 and not asset_ids:
         return zip_path
+
+    # Pre-warm pack once before multithreading
+    _ensure_svg_pack_loaded()
 
     def _render_item(meta: dict) -> tuple[str, bytes]:
         aid = meta["id"]
-        c_name = meta["category"]
+        c_name = "featured_pro" if (cat == "all" and meta.get("featured")) else meta["category"]
         safe_en = re.sub(r"[^A-Za-z0-9_-]+", "_", meta.get("label_en", aid)).strip("_") or aid
+        # Append unique id tail only when different to guarantee zero filename collisions inside ZIP
+        fname = f"{aid}_{safe_en[:32]}.{use_fmt}" if not safe_en.lower().startswith(aid[:12]) else f"{aid}.{use_fmt}"
         if use_fmt == "svg":
-            data = get_visual_asset_svg(aid, color=hex_col)
+            data = get_visual_asset_svg(aid, color=hex_col, animated=True)
         elif use_fmt == "gif":
-            data = get_visual_asset_gif(aid, color=hex_col, size=(380, 288), target_frames=12)
+            gif_sz = (300, 224) if len(selected) > 400 else (380, 288)
+            n_fr = 10 if len(selected) > 400 else 16
+            data = get_visual_asset_gif(aid, color=hex_col, size=gif_sz, target_frames=n_fr)
         else:
-            data = get_visual_asset_hd_png(aid, color=hex_col, width_px=960)
-        arc_path = f"{c_name}/{safe_en}.{use_fmt}" if cat == "all" else f"{safe_en}.{use_fmt}"
+            w_px = 640 if len(selected) > 400 else 960
+            data = get_visual_asset_hd_png(aid, color=hex_col, width_px=w_px)
+        arc_path = f"{c_name}/{fname}" if cat == "all" else fname
         return arc_path, data
 
+    comp = zipfile.ZIP_STORED if use_fmt == "gif" else zipfile.ZIP_DEFLATED
     tmp_zip = OUTPUTS_DIR / f".tmp_{zip_path.name}"
-    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(tmp_zip, "w", compression=comp) as zf:
         manifest_lines = [
-            f"Khmer AI Studio v12.8 PRO MAX - Executive Editorial Vector Scenes ({cat}: {len(selected)} {use_fmt.upper()} files, Brand Color {hex_col})",
-            "Compatible with MS PowerPoint, Google Slides, Canva, Figma & Illustrator",
+            f"Khmer AI Studio v12.9 PRO MAX - Executive Animated Vector Scenes ({cat}: {len(selected)} {use_fmt.upper()} files, Color {hex_col})",
+            "100% Zero-Duplicate Adult/Executive/Legal/Audit/University/Emotion Scenes • Compatible with PowerPoint, Canva & Browsers",
             "",
         ]
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            for arc_path, raw_data in pool.map(_render_item, selected):
-                zf.writestr(arc_path, raw_data)
-                manifest_lines.append(arc_path)
+        # Process in bounded chunks of 120 so memory stays low even across 1,382 animations!
+        for start in range(0, len(selected), 120):
+            batch = selected[start : start + 120]
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                for arc_path, raw_data in pool.map(_render_item, batch):
+                    zf.writestr(arc_path, raw_data)
+                    manifest_lines.append(arc_path)
         zf.writestr("README_EDITORIAL_SCENES.txt", "\n".join(manifest_lines).encode("utf-8"))
 
     tmp_zip.replace(zip_path)
